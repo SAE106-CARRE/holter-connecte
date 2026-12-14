@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Holter connecté en 3D</title>
+<meta name="claude:search" content="Schéma 3D animé et interactif d'un holter ECG connecté : simulateur d'ECG, carte Arduino LoRa, Raspberry Pi, passerelle, The Things Network, serveur Node-RED, alertes Telegram et page médecin. Des paquets lumineux circulent entre les équipements ; on suit une visite guidée en huit étapes ou on clique sur un équipement pour lire son rôle. Ressemble à une maquette isométrique d'architecture IoT sur fond sombre.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#f4f6f8;--panel:#ffffff;--ink:#0d0f11;--doux:#4f5962;--trait:#d3dae0;--rouge:#e8251a;--scene:#eaeff3;--bleu:#1f63c6}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;line-height:1.05;margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--rouge);outline-offset:2px}
+.mur{max-width:1240px;margin:0 auto;padding:0 20px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{padding:30px 0 22px;border-top:6px solid var(--ink)}
+header .surtitre{font-weight:600;color:var(--rouge);margin:0 0 8px;font-size:15px}
+header h1{font-size:clamp(32px,5vw,52px);font-weight:700;max-width:24ch}
+header p{color:var(--doux);margin:10px 0 0;max-width:62ch}
+</style>
+<header class="mur">
+  <p class="surtitre">Holter ECG connecté · architecture</p>
+  <h1>Le trajet d'un battement, du cœur au médecin</h1>
+  <p>Chaque équipement du holter connecté, ce qu'il reçoit, ce qu'il calcule et ce qu'il transmet. Suis la visite en 8 étapes, ou clique sur un équipement de la maquette.</p>
+</header>
+
+<style>
+.scene-bloc{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:0;background:var(--scene);color:var(--ink);border-top:1px solid var(--trait);border-bottom:1px solid var(--trait)}
+@media(max-width:900px){.scene-bloc{grid-template-columns:minmax(0,1fr)}}
+.vue{position:relative;height:min(68vh,640px);min-height:420px;overflow:hidden}
+@media(max-width:600px){.vue{height:60vh;min-height:380px}}
+.vue canvas{display:block}
+.etq{font:600 12.5px/1.2 Inter,sans-serif;color:var(--ink);background:#fff;border:1px solid #cdd5dc;padding:5px 9px;border-radius:999px;white-space:nowrap;pointer-events:auto;cursor:pointer;box-shadow:0 2px 6px rgba(13,15,17,.08);transition:background .3s,border-color .3s,color .3s}
+.etq:hover{border-color:var(--rouge)}
+.etq.actif{background:var(--rouge);border-color:var(--rouge);color:#fff}
+.etq.eteint{opacity:.45}
+.secours{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:var(--doux)}
+.aide{position:absolute;left:14px;bottom:12px;font-size:13px;color:var(--doux);pointer-events:none}
+.legende{position:absolute;right:14px;top:12px;display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--ink);pointer-events:none;background:rgba(255,255,255,.82);border:1px solid var(--trait);border-radius:10px;padding:8px 12px}
+.legende span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;vertical-align:-1px;background:var(--c)}
+@media(max-width:600px){.legende{display:none}}
+.panneau{background:var(--panel);border-left:1px solid var(--trait);padding:24px 22px;display:flex;flex-direction:column;gap:12px}
+@media(max-width:900px){.panneau{border-left:0;border-top:1px solid var(--trait)}}
+.panneau .num{font:700 44px/1 "Inter Tight",sans-serif;color:var(--rouge)}
+.panneau h2{font-size:24px}
+.panneau .equip{font-size:13px;color:var(--doux)}
+.panneau p{margin:0}
+.panneau .detail{align-self:flex-start;min-height:44px;padding:0 16px;border-radius:999px;border:0;background:var(--rouge);color:#fff;font-weight:600;margin-top:4px}
+.panneau .detail:hover{background:#c71d13}
+.panneau dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:4px 0 0;font-size:14px}
+.panneau dt{color:var(--doux)}
+.panneau dd{margin:0}
+.etapes{display:flex;flex-wrap:wrap;gap:6px;padding:12px 20px;background:var(--panel);border-bottom:1px solid var(--trait)}
+.etapes button{min-height:44px;min-width:44px;padding:0 14px;border-radius:999px;border:1px solid var(--trait);background:#fff;color:var(--ink);font-weight:600}
+.etapes button:hover{border-color:var(--rouge)}
+.etapes button[aria-pressed=true]{background:var(--rouge);border-color:var(--rouge);color:#fff}
+.etapes .lecture{margin-left:auto}
+</style>
+<section aria-label="Maquette 3D animée">
+  <div class="scene-bloc">
+    <div class="vue" id="vue">
+      <div class="secours" id="secours">Chargement de la maquette 3D…</div>
+      <div class="legende" aria-hidden="true">
+        <span style="--c:#10b981">Signal ECG analogique</span>
+        <span style="--c:#38bdf8">ECG brut par USB</span>
+        <span style="--c:#e8251a">Résumé montant (uplink)</span>
+        <span style="--c:#f5a524">Seuils descendants (downlink)</span>
+        <span style="--c:#a78bfa">Page médecin et Telegram</span>
+      </div>
+      <div class="aide">Glisser pour tourner · molette pour zoomer · clic sur un équipement pour ses détails</div>
+    </div>
+    <aside class="panneau" id="panneau" aria-live="polite"></aside>
+  </div>
+  <div class="etapes" id="etapes" role="toolbar" aria-label="Étapes de la visite">
+    <button type="button" data-etape="0" aria-pressed="true">Vue d'ensemble</button>
+    <button type="button" data-etape="1" aria-pressed="false">1</button>
+    <button type="button" data-etape="2" aria-pressed="false">2</button>
+    <button type="button" data-etape="3" aria-pressed="false">3</button>
+    <button type="button" data-etape="4" aria-pressed="false">4</button>
+    <button type="button" data-etape="5" aria-pressed="false">5</button>
+    <button type="button" data-etape="6" aria-pressed="false">6</button>
+    <button type="button" data-etape="7" aria-pressed="false">7</button>
+    <button type="button" data-etape="8" aria-pressed="false">8</button>
+    <button type="button" class="lecture" id="lecture" aria-pressed="false">▶ Visite automatique</button>
+  </div>
+</section>
+
+<style>
+.chiffres{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:0;border-bottom:1px solid var(--trait);margin-top:36px}
+.chiffres div{padding:14px 16px 16px 0;border-top:3px solid var(--ink)}
+.chiffres b{display:block;font:700 40px/1 "Inter Tight",sans-serif}
+.chiffres b em{font-style:normal;color:var(--rouge)}
+.chiffres span{font-size:14px;color:var(--doux)}
+</style>
+<section class="mur" aria-label="Les chiffres du trajet">
+  <div class="chiffres">
+    <div><b>250<em>/s</em></b><span>mesures de l'ECG lues par l'Arduino</span></div>
+    <div><b>6 <em>octets</em></b><span>envoyés par LoRa à chaque résumé, au lieu de 30 000</span></div>
+    <div><b>30 <em>s</em></b><span>d'émission radio autorisées par jour sur TTN</span></div>
+    <div><b>5 <em>s</em></b><span>entre deux mises à jour de la page médecin</span></div>
+    <div><b>3 <em>min</em></b><span>de silence avant l'alerte « holter muet » (démo)</span></div>
+  </div>
+</section>
+
+<style>
+.procedes{padding:40px 0 56px}
+.procedes h2{font-size:clamp(26px,3.4vw,36px);margin-bottom:6px}
+.procedes>p{color:var(--doux);margin:0 0 22px;max-width:65ch}
+.grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,350px),1fr));gap:16px}
+.grille article{background:var(--panel);border:1px solid var(--trait);border-radius:14px;box-shadow:0 1px 2px rgba(13,15,17,.04);padding:18px 18px 16px;display:flex;flex-direction:column;gap:8px}
+.grille article .tete{display:flex;align-items:baseline;gap:12px}
+.grille article .num{font:700 34px/1 "Inter Tight",sans-serif;color:var(--rouge)}
+.grille h3{font-size:20px}
+.grille .equip{font-size:13px;color:var(--doux)}
+.grille p{margin:0}
+.grille dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 12px;margin:4px 0 0;font-size:14px}
+.grille dt{color:var(--doux)}
+.grille dd{margin:0}
+.grille .voir{align-self:flex-start;margin-top:auto;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--trait);background:#fff;font-weight:600}
+.grille .voir:hover{border-color:var(--rouge);color:var(--rouge)}
+</style>
+<section class="mur procedes" aria-labelledby="t-procedes">
+  <h2 id="t-procedes">Les 8 procédés, dans l'ordre du trajet</h2>
+  <p>De la tension électrique du cœur au message sur le téléphone du médecin, puis le chemin du retour quand il règle les seuils.</p>
+  <div class="grille" id="grille">
+    <article data-etape="1">
+      <div class="tete"><span class="num">1</span><h3>Le signal cardiaque</h3></div>
+      <div class="equip">PicoECG-Sim (Raspberry Pi Pico + DAC), ou électrodes + AD8232</div>
+      <p>Le simulateur rejoue un vrai ECG de la base MIT-BIH (10 s à 360 Hz) sur une sortie analogique, toujours le même : le BPM attendu est connu, idéal pour tester. En situation réelle, trois électrodes et l'amplificateur AD8232 transforment le millivolt du cœur en une tension de 0 à 3,3 V.</p>
+      <dl><dt>Entrée</dt><dd>Fichier CSV de 3 600 valeurs (ou le cœur du patient)</dd><dt>Sortie</dt><dd>Tension analogique vers la broche A0</dd><dt>Techno</dt><dd>MicroPython, DMA, convertisseur numérique-analogique</dd></dl>
+      <button type="button" class="voir" data-etape="1">Voir dans la maquette</button>
+    </article>
+    <article data-etape="2">
+      <div class="tete"><span class="num">2</span><h3>Mesure et détection</h3></div>
+      <div class="equip">The Things Uno (Arduino Leonardo + module radio RN2483)</div>
+      <p>L'Arduino lit A0 250 fois par seconde. Il suit la moyenne du signal et la hauteur des pics, place un seuil à 60 % entre les deux, et compte un battement à chaque pic R qui le franchit. Le BPM est la moyenne des 8 derniers intervalles. Il gère aussi les alarmes : vigilance après 10 s hors seuils, alerte après 1 min, critique au-delà des seuils extrêmes. Par USB, l'ECG complet peut partir vers le Raspberry Pi pour l'interface locale.</p>
+      <dl><dt>Entrée</dt><dd>Tension sur A0</dd><dt>Sortie</dt><dd>BPM, niveau d'alarme, lignes série B, A, S</dd><dt>Principe</dt><dd>Traitement en périphérie : on calcule là où naît la donnée</dd></dl>
+      <button type="button" class="voir" data-etape="2">Voir dans la maquette</button>
+    </article>
+    <article data-etape="3">
+      <div class="tete"><span class="num">3</span><h3>Émission LoRa</h3></div>
+      <div class="equip">Module RN2483, bande 868 MHz</div>
+      <p>Une fois par minute en démonstration (15 min en usage réel), l'Arduino envoie un résumé binaire de 6 octets : BPM moyen, minimum, maximum, nombre d'alertes, niveau actuel et version des seuils. LoRa porte à plusieurs kilomètres avec très peu d'énergie, mais son débit est minuscule : d'où le résumé plutôt que l'ECG.</p>
+      <dl><dt>Entrée</dt><dd>Statistiques de la minute</dd><dt>Sortie</dt><dd>Uplink de 6 octets, port 1</dd><dt>Contrainte</dt><dd>30 s d'émission par jour sur TTN</dd></dl>
+      <button type="button" class="voir" data-etape="3">Voir dans la maquette</button>
+    </article>
+    <article data-etape="4">
+      <div class="tete"><span class="num">4</span><h3>La passerelle</h3></div>
+      <div class="equip">Passerelle LoRaWAN du CERI</div>
+      <p>La passerelle capte tous les paquets LoRa à portée, y ajoute la qualité de réception (RSSI, SNR) et les relaie par Internet vers TTN. Elle ne lit pas le contenu : il est chiffré de bout en bout en AES-128 entre le holter et le serveur.</p>
+      <dl><dt>Entrée</dt><dd>Ondes radio 868 MHz</dd><dt>Sortie</dt><dd>Paquet + RSSI + SNR, par Internet</dd><dt>Exemple</dt><dd>RSSI −63 dBm, SNR 9 dB, SF7 : excellente liaison</dd></dl>
+      <button type="button" class="voir" data-etape="4">Voir dans la maquette</button>
+    </article>
+    <article data-etape="5">
+      <div class="tete"><span class="num">5</span><h3>The Things Network</h3></div>
+      <div class="equip">Serveur réseau LoRaWAN (cluster eu1)</div>
+      <p>TTN reconnaît le holter grâce à ses clés (connexion OTAA), déchiffre le paquet, puis le payload formatter transforme les 6 octets en données lisibles : bpm_moy, niveau, cfg_ver… Il les publie aussitôt en MQTT, chiffré en TLS. C'est aussi lui qui met en file d'attente les downlinks.</p>
+      <dl><dt>Entrée</dt><dd>Paquet chiffré relayé par la passerelle</dd><dt>Sortie</dt><dd>JSON décodé sur le topic MQTT …/up</dd><dt>Sécurité</dt><dd>Clé d'API à droits limités, port 8883</dd></dl>
+      <button type="button" class="voir" data-etape="5">Voir dans la maquette</button>
+    </article>
+    <article data-etape="6">
+      <div class="tete"><span class="num">6</span><h3>Node-RED et la base SQLite</h3></div>
+      <div class="equip">Serveur de l'application, sur le PC</div>
+      <p>Node-RED reçoit chaque message, vérifie son contenu, le rattache au bon patient et l'enregistre dans SQLite. Il décide ensuite s'il faut alerter (anti-spam de 15 min, sauf aggravation), repère les holters muets après 3 min de silence, et sert une API où chaque requête passe par le contrôle d'accès : session et rôle.</p>
+      <dl><dt>Entrée</dt><dd>Uplinks MQTT</dd><dt>Sortie</dt><dd>Mesures en base, alertes, API JSON</dd><dt>Sécurité</dt><dd>Mots de passe scrypt, cookie HttpOnly, requêtes SQL préparées</dd></dl>
+      <button type="button" class="voir" data-etape="6">Voir dans la maquette</button>
+    </article>
+    <article data-etape="7">
+      <div class="tete"><span class="num">7</span><h3>Le médecin et Telegram</h3></div>
+      <div class="equip">Téléphone du médecin, navigateur de la page médecin</div>
+      <p>En cas d'alerte, de BPM nul, de holter muet ou de retour à la normale, un message Telegram arrive en quelques secondes. La page médecin interroge l'API toutes les 5 s : cartes des patients triées par gravité, cœur qui bat à 60/BPM secondes, historique sur la période choisie, qualité de la liaison radio.</p>
+      <dl><dt>Entrée</dt><dd>API protégée, API Telegram</dd><dt>Sortie</dt><dd>Ce que voit et reçoit le médecin</dd><dt>Délai</dt><dd>Moins de 10 s après l'arrivée du résumé</dd></dl>
+      <button type="button" class="voir" data-etape="7">Voir dans la maquette</button>
+    </article>
+    <article data-etape="8">
+      <div class="tete"><span class="num">8</span><h3>Le retour des seuils</h3></div>
+      <div class="equip">Chemin descendant : Node-RED, TTN, passerelle, Arduino</div>
+      <p>Le médecin règle 4 seuils sur la fiche du patient. Node-RED les vérifie, les enregistre et demande à TTN un downlink de 5 octets sur le port 10. LoRaWAN classe A : le holter ne l'écoute que juste après son propre envoi, donc au prochain résumé. L'Arduino les applique, les sauve en EEPROM et renvoie leur version : la page affiche « appliqués ».</p>
+      <dl><dt>Entrée</dt><dd>Formulaire de la page médecin</dd><dt>Sortie</dt><dd>Nouveaux seuils actifs dans le holter</dd><dt>Limite</dt><dd>10 downlinks par jour sur TTN (8 autorisés par l'application)</dd></dl>
+      <button type="button" class="voir" data-etape="8">Voir dans la maquette</button>
+    </article>
+  </div>
+</section>
+
+<style>
+dialog.det{width:min(980px,calc(100vw - 32px));max-height:calc(100dvh - 32px);padding:0;border:0;border-radius:18px;background:var(--panel);color:var(--ink);box-shadow:0 24px 60px rgba(13,15,17,.25)}
+dialog.det::backdrop{background:rgba(13,15,17,.45)}
+.det-tete{display:flex;align-items:center;gap:14px;padding:18px 20px;border-bottom:1px solid var(--trait);position:sticky;top:0;background:var(--panel);z-index:1}
+.det-tete .pastille{width:14px;height:44px;border-radius:7px;background:var(--c,var(--rouge));flex:none}
+.det-tete h2{font-size:clamp(22px,3vw,30px)}
+.det-tete p{margin:2px 0 0;color:var(--doux);font-size:14px}
+.det-tete .fermer{margin-left:auto;width:44px;height:44px;border-radius:50%;border:1px solid var(--trait);background:#fff;font-size:22px;line-height:1;flex:none}
+.det-corps{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;padding:20px}
+@media(max-width:760px){.det-corps{grid-template-columns:minmax(0,1fr)}}
+.det-visuel{display:flex;flex-direction:column;gap:10px}
+.det-visuel figure{margin:0;background:#f7f9fb;border:1px solid var(--trait);border-radius:14px;padding:14px}
+.det-visuel figcaption{font-size:13px;color:var(--doux);margin-top:8px}
+.det-visuel svg{display:block;width:100%;height:auto}
+.det-texte h3{font-size:16px;margin:16px 0 6px}
+.det-texte h3:first-child{margin-top:0}
+.det-texte p{margin:0 0 8px}
+.det-texte ol,.det-texte ul{margin:0;padding-left:20px}
+.det-texte li{margin:0 0 6px}
+.cles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:6px}
+.cles div{border-top:3px solid var(--ink);padding-top:6px}
+.cles b{display:block;font:700 24px/1.1 "Inter Tight",sans-serif}
+.cles span{font-size:12.5px;color:var(--doux)}
+.trace{fill:none;stroke-width:2.2;stroke-linejoin:round;stroke-dasharray:1400;stroke-dashoffset:1400;animation:dessin 2.4s ease-out forwards}
+@keyframes dessin{to{stroke-dashoffset:0}}
+.balayage{animation:balaye 3.2s linear infinite}
+@keyframes balaye{from{transform:translateX(0)}to{transform:translateX(480px)}}
+.echelle{display:flex;flex-direction:column;gap:4px;font-size:13.5px}
+.echelle div{display:grid;grid-template-columns:110px minmax(0,1fr);gap:10px;align-items:center;padding:6px 10px;border-radius:8px;background:var(--f)}
+.echelle b{color:var(--t)}
+.terminal{background:#0f1317;color:#c8f7dc;font:13px/1.5 ui-monospace,Consolas,monospace;border-radius:12px;height:210px;overflow:hidden;position:relative;padding:10px 14px}
+.terminal .defile{animation:defile 9s linear infinite}
+.terminal .b{color:#ff8a80;font-weight:700}
+@keyframes defile{from{transform:translateY(0)}to{transform:translateY(-50%)}}
+.barres{display:flex;flex-direction:column;gap:6px;font-size:13.5px}
+.barres div{display:grid;grid-template-columns:44px minmax(0,1fr) 120px;gap:10px;align-items:center}
+.barres i{display:block;height:16px;border-radius:4px;background:#c9d2da;width:var(--w)}
+.barres .nous i{background:var(--rouge)}
+.barres em{font-style:normal;color:var(--doux);text-align:right}
+.octets{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.octets div{border:2px solid var(--c);border-radius:10px;text-align:center;padding:8px 2px;background:#fff}
+.octets code{display:block;font:700 18px ui-monospace,Consolas,monospace;color:var(--c)}
+.octets span{font-size:11.5px;color:var(--doux)}
+.fleche{text-align:center;color:var(--doux);font-size:13px;margin:4px 0}
+.json{background:#0f1317;color:#e6edf3;font:13px/1.55 ui-monospace,Consolas,monospace;border-radius:12px;padding:12px 14px;margin:0;overflow-x:auto}
+.json .k{color:#7dd3fc}.json .v{color:#fca5a5}
+.chaine{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px}
+.chaine span{padding:7px 10px;border-radius:999px;background:#fff;border:1px solid var(--trait);font-weight:600}
+.chaine span.fort{background:var(--rouge);border-color:var(--rouge);color:#fff}
+.chaine b{color:var(--doux);font-weight:400}
+.chaine-titre{font-size:12.5px;color:var(--doux);margin:10px 0 6px}
+.telephone{width:240px;margin:0 auto;border:10px solid #1b1f24;border-radius:30px;background:#e7f0f7;padding:12px 10px;display:flex;flex-direction:column;gap:8px;min-height:330px}
+.telephone .haut{font-weight:700;font-size:13px;text-align:center;padding-bottom:6px;border-bottom:1px solid #cfdbe6}
+.bulle{background:#fff;border-radius:12px 12px 12px 4px;padding:8px 10px;font-size:12.5px;line-height:1.4;box-shadow:0 1px 1px rgba(0,0,0,.08);white-space:pre-line}
+.bulle time{display:block;text-align:right;font-size:11px;color:#7b8794}
+.mini{border:1px solid var(--trait);border-radius:12px;overflow:hidden;background:#fff;font-size:12.5px}
+.mini .barre{background:#fff;border-bottom:1px solid var(--trait);padding:8px 12px;font-weight:700}
+.mini .corps{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:10px;padding:10px;background:#f3f5f8}
+.mini .carte{background:#fff;border:1px solid var(--trait);border-radius:10px;padding:8px;display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.mini .carte b{margin-left:auto;font-size:16px}
+.mini .badge{font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:999px}
+.det-visuel .coeur-bat{width:26px;height:26px;flex:none;fill:var(--rouge);animation:bat .67s ease-in-out infinite;transform-origin:50% 55%}
+.det-visuel .coeur-bat.lent{fill:#8a94a3;animation:none}
+@keyframes bat{0%,55%,100%{transform:scale(1)}12%{transform:scale(1.2)}24%{transform:scale(1)}36%{transform:scale(1.1)}}
+</style>
+<dialog class="det" id="detail" aria-labelledby="det-titre">
+  <div class="det-tete">
+    <span class="pastille" id="det-pastille"></span>
+    <div><h2 id="det-titre"></h2><p id="det-sous"></p></div>
+    <button type="button" class="fermer" id="det-fermer" aria-label="Fermer">×</button>
+  </div>
+  <div class="det-corps" id="det-corps"></div>
+</dialog>
+
+<!-- ============ Détails des équipements ============ -->
+<template id="t-pico" data-titre="PicoECG-Sim" data-sous="Le cœur du banc de test : un ECG connu, rejoué à l'identique" data-couleur="#1f8a55">
+  <div class="det-visuel">
+    <figure>
+      <svg viewBox="0 0 520 200" role="img" aria-label="Trois battements d'ECG avec les ondes P, QRS et T">
+        <defs><pattern id="papier" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#f4c7c3" stroke-width="1"/></pattern></defs>
+        <rect width="520" height="200" fill="#fff8f7"/><rect width="520" height="200" fill="url(#papier)"/>
+        <path class="trace" data-ecg="130,95" stroke="#0d0f11"/>
+        <text x="40" y="108" font-size="13" fill="#1f8a55" font-weight="700">P</text>
+        <text x="66" y="26" font-size="13" fill="#e8251a" font-weight="700">R</text>
+        <text x="58" y="158" font-size="12" fill="#4f5962">Q</text><text x="78" y="162" font-size="12" fill="#4f5962">S</text>
+        <text x="103" y="94" font-size="13" fill="#1f63c6" font-weight="700">T</text>
+        <path d="M71 176V186M231 176V186M71 181H231" stroke="#e8251a" stroke-width="2" fill="none"/>
+        <text x="151" y="198" font-size="12.5" fill="#e8251a" text-anchor="middle" font-weight="600">0,67 s → 90 BPM</text>
+      </svg>
+      <figcaption>Un battement : onde P (contraction des oreillettes), complexe QRS dont le pic R (ventricules), onde T (relâchement).</figcaption>
+    </figure>
+    <div class="cles"><div><b>360 Hz</b><span>fréquence de rejeu</span></div><div><b>3 600</b><span>valeurs par fichier (10 s)</span></div><div><b>16 bits</b><span>valeurs de 0 à 65 535</span></div></div>
+  </div>
+  <div class="det-texte">
+    <h3>Rôle</h3>
+    <p>Fournir au holter un vrai signal cardiaque, toujours le même : le BPM attendu est connu à l'avance, ce qui permet de vérifier que la détection est juste.</p>
+    <h3>Comment ça marche</h3>
+    <ol>
+      <li>Le PC envoie au Pico un fichier CSV de 3 600 valeurs, tiré de la base médicale MIT-BIH.</li>
+      <li>Le Pico les rejoue en boucle grâce au DMA et au PIO, sans occuper son processeur.</li>
+      <li>La carte DAC transforme chaque valeur en tension ; elle arrive sur la broche A0 de l'Arduino.</li>
+    </ol>
+    <h3>En situation réelle</h3>
+    <p>Trois électrodes collées sur le thorax et l'amplificateur AD8232 remplacent le simulateur : ils captent le millivolt du cœur, le filtrent et l'amplifient en une tension de 0 à 3,3 V.</p>
+    <h3>Dans le projet</h3>
+    <p>Fichiers testés : NSR (rythme normal, 90 BPM), SVTA (tachycardie), IVR (rythme lent). Le BPM attendu se mesure avec les marqueurs A et B de l'interface du simulateur.</p>
+  </div>
+</template>
+
+<template id="t-uno" data-titre="The Things Uno" data-sous="Arduino Leonardo + radio LoRa RN2483 : mesurer, détecter, décider, résumer" data-couleur="#1f63c6">
+  <div class="det-visuel">
+    <figure>
+      <svg viewBox="0 0 520 220" role="img" aria-label="Détection des battements : signal, moyenne, seuil et intervalle RR">
+        <rect width="520" height="220" fill="#fff"/>
+        <path class="trace" data-ecg="140,100" stroke="#1f63c6"/>
+        <path d="M20 133H500" stroke="#8a94a3" stroke-width="1.5" stroke-dasharray="2 4"/>
+        <text x="500" y="128" font-size="12" fill="#4f5962" text-anchor="end">moyenne</text>
+        <path d="M20 78H500" stroke="#e8251a" stroke-width="1.8" stroke-dasharray="7 5"/>
+        <text x="311" y="72" font-size="12" fill="#e8251a" text-anchor="middle" font-weight="600">seuil = moyenne + 60 %</text>
+        <g fill="#e8251a"><path d="M70 168l-6 10h12z"/><path d="M230 168l-6 10h12z"/><path d="M390 168l-6 10h12z"/></g>
+        <path d="M70 196H230M70 191V201M230 191V201" stroke="#0d0f11" stroke-width="1.6" fill="none"/>
+        <text x="150" y="214" font-size="12.5" text-anchor="middle" fill="#0d0f11" font-weight="600">RR = 667 ms</text>
+        <text x="300" y="200" font-size="12.5" fill="#0d0f11">60 000 / 667 = <tspan font-weight="700" fill="#e8251a">90 BPM</tspan></text>
+        <rect class="balayage" x="20" y="10" width="2" height="160" fill="#1f63c6" opacity=".35"/>
+      </svg>
+      <figcaption>Chaque passage du signal au-dessus du seuil compte un battement (triangles rouges). Deux battements ne peuvent pas être à moins de 250 ms.</figcaption>
+    </figure>
+    <div class="echelle">
+      <div style="--f:#e6f4ec;--t:#1d6b3f"><b>Normal</b><span>BPM entre 50 et 100</span></div>
+      <div style="--f:#fff1d6;--t:#8a5600"><b>Vigilance</b><span>hors 50–100 depuis 10 s</span></div>
+      <div style="--f:#ffe1dc;--t:#a0261b"><b>Alerte</b><span>toujours hors 50–100 après 1 min</span></div>
+      <div style="--f:#a0261b;--t:#fff"><b>Critique</b><span style="color:#fff">hors 40–150 depuis 10 s, ou aucun battement</span></div>
+    </div>
+  </div>
+  <div class="det-texte">
+    <h3>Rôle</h3>
+    <p>C'est le cerveau du holter : il transforme une tension électrique en informations médicales, puis les résume pour la radio. On appelle ça le traitement en périphérie.</p>
+    <h3>Comment ça marche</h3>
+    <ol>
+      <li>Toutes les 4 ms, il lit la broche A0 (250 mesures par seconde, de 0 à 1023).</li>
+      <li>Il suit la moyenne du signal et la hauteur de ses pics, et place un seuil à 60 % entre les deux.</li>
+      <li>Un passage au-dessus du seuil est un pic R, donc un battement.</li>
+      <li>BPM = 60 000 × 8 / somme des 8 derniers intervalles RR (en ms).</li>
+      <li>Il compare le BPM aux seuils et fait monter ou descendre le niveau d'alarme.</li>
+      <li>Chaque minute, il envoie un résumé de 6 octets par LoRa ; juste après, il écoute les nouveaux seuils et les sauve en EEPROM.</li>
+    </ol>
+    <div class="cles"><div><b>4 ms</b><span>entre deux mesures</span></div><div><b>250 ms</b><span>période réfractaire</span></div><div><b>2,5 Ko</b><span>de mémoire vive seulement</span></div></div>
+  </div>
+</template>
+
+<template id="t-pi" data-titre="Raspberry Pi" data-sous="Interface locale : l'ECG complet, battement par battement" data-couleur="#2f9a52">
+  <div class="det-visuel">
+    <div class="terminal" aria-label="Exemple de lignes reçues par le port série">
+      <div class="defile">
+        <div>E,1201,108</div><div>E,1202,111</div><div>E,1203,130</div><div>E,1204,226</div><div class="b">B,90</div><div>E,1205,392</div><div>E,1206,458</div><div>E,1207,400</div><div>E,1208,213</div><div>E,1209,137</div><div>E,1210,119</div><div>E,1211,113</div><div>E,1212,110</div><div>E,1213,112</div><div>E,1214,118</div><div>E,1215,124</div>
+        <div>E,1201,108</div><div>E,1202,111</div><div>E,1203,130</div><div>E,1204,226</div><div class="b">B,90</div><div>E,1205,392</div><div>E,1206,458</div><div>E,1207,400</div><div>E,1208,213</div><div>E,1209,137</div><div>E,1210,119</div><div>E,1211,113</div><div>E,1212,110</div><div>E,1213,112</div><div>E,1214,118</div><div>E,1215,124</div>
+      </div>
+    </div>
+    <p style="margin:0;font-size:13px;color:var(--doux)">Lignes réellement envoyées par l'Arduino : <b>E</b>,compteur,valeur pour chaque mesure, <b>B</b>,bpm à chaque battement.</p>
+  </div>
+  <div class="det-texte">
+    <h3>Rôle prévu</h3>
+    <p>Le cahier des charges demande une interface locale : l'ECG en direct et son historique, consultables sur place. LoRa ne peut pas transporter l'ECG ; le câble USB, si.</p>
+    <h3>Comment ça marche</h3>
+    <ol>
+      <li>L'Arduino envoie chaque mesure par USB, 250 lignes par seconde.</li>
+      <li>Le Pi les lit, repère les pertes grâce au compteur, et les enregistre.</li>
+      <li>Il sert un site local : tracé de l'ECG en direct et sur une période choisie, RSSI et SNR de la liaison.</li>
+    </ol>
+    <h3>Pourquoi sur place</h3>
+    <p>Une minute d'ECG pèse environ 30 000 octets : 5 000 fois plus que le résumé LoRa. Le détail reste donc local, seul l'essentiel part à distance.</p>
+    <div class="cles"><div><b>115 200</b><span>bauds sur l'USB</span></div><div><b>250</b><span>lignes par seconde</span></div><div><b>0</b><span>octet de l'ECG par radio</span></div></div>
+  </div>
+</template>
+
+<template id="t-gw" data-titre="Passerelle LoRa" data-sous="Le relais radio entre le holter et Internet" data-couleur="#8a94a3">
+  <div class="det-visuel">
+    <figure>
+      <div class="barres" role="img" aria-label="Temps d'émission d'un résumé selon le facteur d'étalement">
+        <div class="nous"><b>SF7</b><i style="--w:4%"></i><em>52 ms · 583/jour</em></div>
+        <div><b>SF8</b><i style="--w:7%"></i><em>93 ms · 323/jour</em></div>
+        <div><b>SF9</b><i style="--w:14%"></i><em>185 ms · 161/jour</em></div>
+        <div><b>SF10</b><i style="--w:25%"></i><em>330 ms · 90/jour</em></div>
+        <div><b>SF11</b><i style="--w:50%"></i><em>660 ms · 45/jour</em></div>
+        <div><b>SF12</b><i style="--w:100%"></i><em>1 319 ms · 22/jour</em></div>
+      </div>
+      <figcaption>Temps d'antenne d'un résumé (18 octets sur l'air, calcul par la formule LoRa) et nombre de résumés possibles dans les 30 s par jour de TTN. En rouge : le cas du projet, SF7 avec un RSSI de −63 dBm.</figcaption>
+    </figure>
+  </div>
+  <div class="det-texte">
+    <h3>Rôle</h3>
+    <p>Écouter en permanence la bande 868 MHz, capter tous les paquets LoRa à portée et les transmettre par Internet au serveur de TTN. Elle relaie aussi, dans l'autre sens, les downlinks vers le holter.</p>
+    <h3>Comment ça marche</h3>
+    <ol>
+      <li>Elle reçoit le paquet radio et mesure sa qualité : RSSI (puissance) et SNR (rapport signal sur bruit).</li>
+      <li>Elle l'horodate et l'envoie par Internet à TTN, sans pouvoir le lire : il est chiffré en AES-128.</li>
+      <li>Pour un downlink, elle émet juste après l'uplink du holter (fenêtres de réception RX1 et RX2).</li>
+    </ol>
+    <h3>Le facteur d'étalement (SF)</h3>
+    <p>Plus la liaison est mauvaise, plus le SF monte : le message porte plus loin, mais occupe la radio plus longtemps. L'ADR de LoRaWAN choisit le SF automatiquement.</p>
+    <div class="cles"><div><b>868 MHz</b><span>bande libre en Europe</span></div><div><b>−63 dBm</b><span>RSSI mesuré au CERI</span></div><div><b>9 dB</b><span>SNR mesuré</span></div></div>
+  </div>
+</template>
+
+<template id="t-ttn" data-titre="The Things Network" data-sous="Le serveur réseau : authentifier, déchiffrer, décoder, publier" data-couleur="#0b6fb8">
+  <div class="det-visuel">
+    <figure>
+      <div class="octets" role="img" aria-label="Les 6 octets du résumé et leur signification">
+        <div style="--c:#e8251a"><code>5A</code><span>BPM moyen</span></div>
+        <div style="--c:#e8251a"><code>58</code><span>BPM min</span></div>
+        <div style="--c:#e8251a"><code>5B</code><span>BPM max</span></div>
+        <div style="--c:#d98a00"><code>00</code><span>alertes</span></div>
+        <div style="--c:#d98a00"><code>00</code><span>niveau</span></div>
+        <div style="--c:#1f63c6"><code>01</code><span>version seuils</span></div>
+      </div>
+      <div class="fleche">↓ payload formatter (JavaScript dans TTN)</div>
+<pre class="json"><span class="k">"bpm_moy"</span>: <span class="v">90</span>,  <span class="k">"bpm_min"</span>: <span class="v">88</span>,  <span class="k">"bpm_max"</span>: <span class="v">91</span>,
+<span class="k">"nb_alertes"</span>: <span class="v">0</span>,  <span class="k">"niveau"</span>: <span class="v">0</span>,
+<span class="k">"niveau_texte"</span>: <span class="v">"normal"</span>,  <span class="k">"cfg_ver"</span>: <span class="v">1</span></pre>
+      <figcaption>Exemple réel : 5A en hexadécimal vaut 90 en décimal.</figcaption>
+    </figure>
+  </div>
+  <div class="det-texte">
+    <h3>Rôle</h3>
+    <p>Le serveur de réseau LoRaWAN : il sait quels appareils ont le droit d'émettre, déchiffre leurs messages et les met à disposition des applications.</p>
+    <h3>Comment ça marche</h3>
+    <ol>
+      <li><b>Join OTAA</b> : au démarrage, le holter prouve son identité avec son AppKey ; TTN lui donne une adresse et des clés de session.</li>
+      <li>À chaque uplink, TTN vérifie la signature (MIC), déchiffre le contenu et élimine les doublons reçus par plusieurs passerelles.</li>
+      <li>Le payload formatter transforme les 6 octets en champs lisibles.</li>
+      <li>Le résultat est publié en MQTT sur <code>v3/holter-ecg-enzo@ttn/devices/holter-01-enzo/up</code>.</li>
+    </ol>
+    <h3>Sécurité</h3>
+    <p>Node-RED se connecte en TLS (port 8883) avec une clé d'API aux droits limités : lire les uplinks, écrire les downlinks, rien d'autre.</p>
+  </div>
+</template>
+
+<template id="t-nr" data-titre="Node-RED + SQLite" data-sous="Le serveur de l'application : enregistrer, alerter, servir les pages" data-couleur="#8f1c1c">
+  <div class="det-visuel">
+    <figure>
+      <div class="chaine-titre">Chemin d'un uplink (onglets 2 et 3)</div>
+      <div class="chaine"><span>Uplink MQTT</span><b>→</b><span>Valider</span><b>→</b><span>Trouver le patient</span><b>→</b><span>Enregistrer</span><b>→</b><span class="fort">Décider</span><b>→</b><span>Telegram</span></div>
+      <div class="chaine-titre">Chemin d'une requête de la page médecin (onglets 4 et 5)</div>
+      <div class="chaine"><span>Requête</span><b>→</b><span class="fort">Contrôle d'accès</span><b>→</b><span>Droit sur le patient</span><b>→</b><span>SQLite</span><b>→</b><span>JSON</span></div>
+      <div class="chaine-titre">Base SQLite</div>
+      <div class="chaine"><span>patients</span><span>mesures</span><span>notifications</span><span>utilisateurs</span><span>sessions</span></div>
+    </figure>
+    <div class="cles"><div><b>15 min</b><span>anti-spam par alerte</span></div><div><b>3 min</b><span>avant « holter muet »</span></div><div><b>8 h</b><span>durée d'une session</span></div></div>
+  </div>
+  <div class="det-texte">
+    <h3>Rôle</h3>
+    <p>Recevoir les résumés, les garder, décider d'alerter le médecin et lui servir sa page, en vérifiant à chaque fois qui demande quoi.</p>
+    <h3>Comment ça marche</h3>
+    <ol>
+      <li>Chaque uplink est vérifié (port, contenu, valeurs bornées) puis rattaché au patient qui porte ce holter.</li>
+      <li>La mesure est enregistrée ; un holter inconnu est simplement journalisé.</li>
+      <li>Le bloc « Décider » envoie une alerte Telegram si c'est nécessaire, une fois par 15 min sauf aggravation.</li>
+      <li>Toutes les 30 s, il cherche les holters silencieux depuis plus de 3 min.</li>
+      <li>L'API ne répond qu'après le contrôle d'accès : session valide, bon rôle, patient bien suivi par ce médecin.</li>
+    </ol>
+    <h3>Sécurité</h3>
+    <ul>
+      <li>Mots de passe hachés en scrypt avec un sel unique.</li>
+      <li>Cookie de session HttpOnly et SameSite=Strict.</li>
+      <li>Requêtes SQL préparées : pas d'injection possible.</li>
+      <li>Jetons et clés dans des variables d'environnement, jamais dans les flux.</li>
+    </ul>
+  </div>
+</template>
+
+<template id="t-tel" data-titre="Telegram du médecin" data-sous="Les alertes qui viennent au médecin, sans qu'il ait à regarder la page" data-couleur="#2aabee">
+  <div class="det-visuel">
+    <div class="telephone" aria-label="Exemple de messages reçus">
+      <div class="haut">Holter Enzo Alertes</div>
+      <div class="bulle">🔴 CRITIQUE — Patient test
+BPM moyen 156 (min 150, max 162)
+Niveau 3 à 17:45.<time>17:45</time></div>
+      <div class="bulle">✅ Patient test
+Retour à la normale : 90 BPM à 17:58.<time>17:58</time></div>
+      <div class="bulle">⚪ HOLTER MUET — Patient test
+Aucun message depuis 4 min.
+Batterie, portée radio ou panne : à vérifier.<time>18:12</time></div>
+    </div>
+  </div>
+  <div class="det-texte">
+    <h3>Rôle</h3>
+    <p>Prévenir le médecin en quelques secondes, même s'il n'a pas la page ouverte.</p>
+    <h3>Quand un message part</h3>
+    <ul>
+      <li><b>Alerte</b> (niveau 2) ou <b>critique</b> (niveau 3).</li>
+      <li><b>BPM nul</b> : arrêt cardiaque ou électrodes décollées.</li>
+      <li><b>Holter muet</b> : plus aucun résumé depuis 2 périodes + 1 min.</li>
+      <li><b>Retour à la normale</b>, ou holter qui réémet.</li>
+      <li><b>Liaison dégradée</b> : RSSI ou SNR trop faibles 3 fois de suite.</li>
+    </ul>
+    <h3>Comment ça marche</h3>
+    <p>Node-RED appelle l'API de Telegram (<code>sendMessage</code>) avec le jeton du bot et l'identifiant de la discussion, lus dans les variables d'environnement. Chaque message est enregistré dans la base et visible sur la page médecin.</p>
+  </div>
+</template>
+
+<template id="t-pc" data-titre="Page médecin" data-sous="L'espace web où le médecin suit ses patients et règle leurs seuils" data-couleur="#7c3aed">
+  <div class="det-visuel">
+    <div class="mini" aria-label="Aperçu de la page médecin">
+      <div class="barre">Holter connecté · Espace médecin</div>
+      <div class="corps">
+        <div>
+          <div class="carte"><svg class="coeur-bat" viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.5 3 4.5 6.8 4.5c2.1 0 3.6 1.1 4.2 2.5.6-1.4 2.1-2.5 4.2-2.5 3.8 0 5.9 4 4.4 7.3C19.5 16.4 12 21 12 21z"/></svg><span>Patient test<br><span class="badge" style="background:#e3f4ea;color:#1d6b3f">Normal</span></span><b>90</b></div>
+          <div class="carte"><svg class="coeur-bat lent" viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.5 3 4.5 6.8 4.5c2.1 0 3.6 1.1 4.2 2.5.6-1.4 2.1-2.5 4.2-2.5 3.8 0 5.9 4 4.4 7.3C19.5 16.4 12 21 12 21z"/></svg><span>Patient 2<br><span class="badge" style="background:#e7eaee;color:#4b5563">Holter muet</span></span><b>–</b></div>
+        </div>
+        <div style="background:#fff;border:1px solid var(--trait);border-radius:10px;padding:8px">
+          <div style="font-weight:700;margin-bottom:4px">BPM sur 24 h</div>
+          <svg viewBox="0 0 220 90" aria-hidden="true"><path d="M0 30H220M0 66H220" stroke="#d98a00" stroke-dasharray="4 3"/><path d="M0 52 L20 50 L40 54 L60 49 L80 51 L100 28 L115 26 L130 50 L150 52 L170 48 L190 51 L220 50" fill="none" stroke="#c62839" stroke-width="2"/><circle cx="108" cy="27" r="3.5" fill="#a0261b"/></svg>
+          <div style="color:var(--doux)">Seuils : 50–100, critique 40–150</div>
+        </div>
+      </div>
+    </div>
+    <div class="cles"><div><b>5 s</b><span>entre deux mises à jour</span></div><div><b>60/BPM</b><span>secondes par battement du cœur</span></div><div><b>31 j</b><span>d'historique par requête</span></div></div>
+  </div>
+  <div class="det-texte">
+    <h3>Rôle</h3>
+    <p>Donner au médecin une vue claire de tous ses patients, du plus grave au plus calme, et lui permettre d'agir sur leurs seuils.</p>
+    <h3>Ce qu'elle affiche</h3>
+    <ul>
+      <li>Une carte par patient : cœur animé, BPM moyen, statut en couleur, ancienneté du dernier message.</li>
+      <li>Un bandeau rouge dès qu'un patient est en alerte.</li>
+      <li>La fiche : BPM min et max, niveau, liaison radio (RSSI, SNR, SF), historique sur une période choisie, épisodes d'alerte, messages Telegram.</li>
+      <li>Le formulaire des seuils, avec l'état « envoyés » puis « appliqués par le holter ».</li>
+    </ul>
+    <h3>Comment ça marche</h3>
+    <p>La page ne contient aucune donnée : toutes les 5 s, elle les demande à l'API, qui vérifie la session. Le cœur bat à 60/BPM secondes et change de vitesse à la fin du battement en cours.</p>
+  </div>
+</template>
+
+<template id="vue-ensemble">
+  <div class="num">0</div>
+  <h2>Vue d'ensemble</h2>
+  <div class="equip">Huit équipements, deux sens de circulation</div>
+  <p>Le signal du cœur monte de gauche à droite : mesuré et résumé par l'Arduino, il traverse la radio LoRa, Internet et TTN jusqu'au serveur Node-RED, qui alerte le médecin. Les seuils qu'il règle redescendent par le même chemin, en orange.</p>
+  <dl><dt>Montant</dt><dd>1 résumé de 6 octets par minute</dd><dt>Descendant</dt><dd>5 octets, au rythme des réglages</dd><dt>Local</dt><dd>L'ECG complet reste sur place, par USB</dd></dl>
+</template>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+<script type="module">
+{
+  // ---------- Textes : copiés des cartes de la page ----------
+  const panneau = document.getElementById('panneau');
+  const boutons = [...document.querySelectorAll('#etapes [data-etape]')];
+  const EQUIP_ETAPE = { 1: 'pico', 2: 'uno', 3: 'uno', 4: 'gw', 5: 'ttn', 6: 'nr', 7: 'pc', 8: 'uno' };
+  function remplirPanneau(n) {
+    if (n === 0) { panneau.replaceChildren(document.getElementById('vue-ensemble').content.cloneNode(true)); return; }
+    const a = document.querySelector(`#grille article[data-etape="${n}"]`);
+    const c = a.cloneNode(true);
+    c.querySelector('.voir').remove();
+    const num = c.querySelector('.num'), titre = c.querySelector('h3');
+    const h2 = document.createElement('h2'); h2.textContent = titre.textContent;
+    const id = EQUIP_ETAPE[n];
+    const bouton = document.createElement('button');
+    bouton.type = 'button'; bouton.className = 'detail';
+    bouton.textContent = `Détails : ${document.getElementById('t-' + id).dataset.titre} →`;
+    bouton.addEventListener('click', () => ouvrirDetail(id));
+    panneau.replaceChildren(num, h2, ...[...c.children].filter(e => !e.classList.contains('tete')), bouton);
+  }
+
+  // ---------- Fenêtre de détail d'un équipement ----------
+  const fenetre = document.getElementById('detail');
+  function cheminEcg(base, amp) {                  // 3 battements d'ECG synthétique, 160 px par battement
+    const g = (k, c, w, h) => h * Math.exp(-0.5 * ((k - c) / w) ** 2);
+    let d = '';
+    for (let i = 0; i <= 600; i++) {
+      const x = 20 + i * 0.8, k = ((x - 20) / 160) % 1;
+      const v = g(k, .18, .03, .12) + g(k, .30, .008, -.12) + g(k, .32, .01, 1) + g(k, .34, .008, -.25) + g(k, .55, .05, .28);
+      d += (i ? 'L' : 'M') + x.toFixed(1) + ',' + (base - amp * v).toFixed(1);
+    }
+    return d;
+  }
+  function ouvrirDetail(id) {
+    const t = document.getElementById('t-' + id);
+    if (!t) return;
+    arreterLecture();
+    document.getElementById('det-titre').textContent = t.dataset.titre;
+    document.getElementById('det-sous').textContent = t.dataset.sous;
+    document.getElementById('det-pastille').style.setProperty('--c', t.dataset.couleur);
+    const corps = document.getElementById('det-corps');
+    corps.replaceChildren(t.content.cloneNode(true));
+    corps.querySelectorAll('path[data-ecg]').forEach(p => { const [b, a] = p.dataset.ecg.split(',').map(Number); p.setAttribute('d', cheminEcg(b, a)); });
+    corps.scrollTop = 0;
+    if (!fenetre.open) fenetre.showModal();
+  }
+  document.getElementById('det-fermer').addEventListener('click', () => fenetre.close());
+  fenetre.addEventListener('click', e => { if (e.target === fenetre) fenetre.close(); });
+
+  const reduit = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let changerEtape = (n) => { etapeActuelle = n; marquer(n); remplirPanneau(n); };
+  let etapeActuelle = 0;
+  function marquer(n) { boutons.forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.etape) === n))); }
+  remplirPanneau(0);
+
+  boutons.forEach(b => b.addEventListener('click', () => { arreterLecture(); changerEtape(Number(b.dataset.etape)); }));
+  document.querySelectorAll('.voir').forEach(b => b.addEventListener('click', () => {
+    arreterLecture(); changerEtape(Number(b.dataset.etape));
+    document.getElementById('vue').scrollIntoView({ behavior: reduit ? 'auto' : 'smooth', block: 'center' });
+  }));
+
+  // ---------- Visite automatique ----------
+  const lecture = document.getElementById('lecture');
+  let minuteur = null;
+  function arreterLecture() { clearInterval(minuteur); minuteur = null; lecture.setAttribute('aria-pressed', 'false'); lecture.textContent = '▶ Visite automatique'; }
+  lecture.addEventListener('click', () => {
+    if (minuteur) { arreterLecture(); return; }
+    lecture.setAttribute('aria-pressed', 'true'); lecture.textContent = '❚❚ Pause';
+    changerEtape(etapeActuelle >= 8 ? 1 : etapeActuelle + 1);
+    minuteur = setInterval(() => changerEtape(etapeActuelle >= 8 ? 0 : etapeActuelle + 1), 7000);
+  });
+
+  // ---------- Scène 3D ----------
+  try {
+    const THREE = await import('three');
+    const { OrbitControls } = await import('three/addons/controls/OrbitControls.js');
+    const { CSS2DRenderer, CSS2DObject } = await import('three/addons/renderers/CSS2DRenderer.js');
+
+    const vue = document.getElementById('vue');
+    document.getElementById('secours').remove();
+    const rendu = new THREE.WebGLRenderer({ antialias: true });
+    rendu.setPixelRatio(Math.min(devicePixelRatio, 2));
+    rendu.shadowMap.enabled = true;
+    rendu.shadowMap.type = THREE.PCFSoftShadowMap;
+    vue.prepend(rendu.domElement);
+    const etiquettes = new CSS2DRenderer();
+    Object.assign(etiquettes.domElement.style, { position: 'absolute', top: '0', left: '0', pointerEvents: 'none' });
+    vue.appendChild(etiquettes.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xeaeff3);
+    scene.fog = new THREE.Fog(0xeaeff3, 40, 80);
+    const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 200);
+    camera.position.set(0.8, 15.5, 23.5);
+    const commandes = new OrbitControls(camera, rendu.domElement);
+    commandes.enableDamping = true;
+    commandes.target.set(1, 0.5, 0);
+    commandes.maxPolarAngle = Math.PI * 0.46;
+    commandes.minDistance = 7; commandes.maxDistance = 48;
+    commandes.autoRotate = !reduit; commandes.autoRotateSpeed = 0.35;
+
+    // Lumières
+    scene.add(new THREE.HemisphereLight(0xffffff, 0xb9c3cc, 1.25));
+    const soleil = new THREE.DirectionalLight(0xffffff, 1.5);
+    soleil.position.set(8, 18, 10); soleil.castShadow = true;
+    soleil.shadow.mapSize.set(2048, 2048);
+    Object.assign(soleil.shadow.camera, { left: -22, right: 22, top: 14, bottom: -14 });
+    scene.add(soleil);
+
+    // Sol
+    const sol = new THREE.Mesh(new THREE.PlaneGeometry(80, 50), new THREE.ShadowMaterial({ opacity: 0.12 }));
+    sol.rotation.x = -Math.PI / 2; sol.receiveShadow = true; scene.add(sol);
+    const grille = new THREE.GridHelper(80, 80, 0xc3ccd4, 0xd8dee4); grille.position.y = 0.01; scene.add(grille);
+
+    const mat = (couleur, opts = {}) => new THREE.MeshStandardMaterial({ color: couleur, roughness: 0.55, metalness: 0.1, ...opts });
+    const boite = (l, h, p, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(l, h, p), m); o.castShadow = o.receiveShadow = true; return o; };
+    const cyl = (r1, r2, h, m, s = 24) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, s), m); o.castShadow = true; return o; };
+
+    // ---------- Équipements ----------
+    const equipements = [];
+    function equipement(id, nom, etapes, pos, construire) {
+      const g = new THREE.Group(); g.position.set(...pos);
+      construire(g);
+      const socle = new THREE.Mesh(new THREE.RingGeometry(1.9, 2.15, 64), new THREE.MeshBasicMaterial({ color: 0xe8251a, transparent: true, opacity: 0 }));
+      socle.rotation.x = -Math.PI / 2; socle.position.y = 0.03 - pos[1]; g.add(socle);
+      const div = document.createElement('div'); div.className = 'etq'; div.textContent = nom;
+      div.addEventListener('click', () => { arreterLecture(); changerEtape(etapes[0]); ouvrirDetail(id); });
+      const lab = new CSS2DObject(div); lab.position.set(0, g.userData.hauteur || 2.4, 0); g.add(lab);
+      g.userData = { ...g.userData, id, nom, etapes, socle, div };
+      g.traverse(o => { if (o.isMesh) o.userData.racine = g; });
+      scene.add(g); equipements.push(g);
+      return g;
+    }
+    const carte = (g, couleur, l, p) => { const b = boite(l, 0.14, p, mat(couleur, { roughness: 0.7 })); b.position.y = 0.6; g.add(b);
+      const pied = boite(l * 0.9, 0.5, p * 0.9, mat(0xf7f9fb)); pied.position.y = 0.27; g.add(pied); return b; };
+    const puce = (g, x, z, l = 0.5, p = 0.5, c = 0x111418) => { const o = boite(l, 0.12, p, mat(c, { roughness: 0.4 })); o.position.set(x, 0.73, z); g.add(o); return o; };
+
+    // 1. Simulateur PicoECG-Sim
+    const pico = equipement('pico', 'PicoECG-Sim', [1], [-13, 0, 2.5], g => {
+      carte(g, 0x1f7a4d, 2.4, 1.4); puce(g, -0.5, 0, 0.6, 0.6); puce(g, 0.6, 0.1, 0.4, 0.4, 0x3a3f45);
+      const pts = []; for (let i = 0; i <= 60; i++) { const x = -1 + i / 30; const t = i / 60; const pic = Math.exp(-((t - 0.5) ** 2) / 0.0009); pts.push(new THREE.Vector3(x, 1.25 + pic * 0.75 + 0.06 * Math.sin(t * 25), 0)); }
+      const ecran = boite(2.3, 1.2, 0.06, mat(0xf3fbf6, { emissive: 0x0b2a18, emissiveIntensity: 0.05 })); ecran.position.set(0, 1.45, -0.55); g.add(ecran);
+      const trace = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x1f8a55 }));
+      trace.position.set(0, -0.15, -0.5); g.add(trace); g.userData.trace = trace;
+      g.userData.hauteur = 2.8;
+    });
+    // 2. The Things Uno
+    const uno = equipement('uno', 'The Things Uno', [2, 3, 8], [-7.5, 0, 2.5], g => {
+      carte(g, 0x1d5fae, 2.8, 2.0); puce(g, -0.6, 0.2, 0.7, 0.7); puce(g, 0.75, -0.35, 0.8, 0.5, 0x2e3a46);
+      const ant = cyl(0.06, 0.06, 1.6, mat(0x111418)); ant.position.set(1.15, 1.5, -0.75); g.add(ant);
+      const led = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 16), new THREE.MeshBasicMaterial({ color: 0xe8251a }));
+      led.position.set(-1.1, 0.78, 0.75); g.add(led); g.userData.led = led;
+      g.userData.antenne = new THREE.Vector3(1.15, 2.3, -0.75); g.userData.hauteur = 2.9;
+    });
+    // Raspberry Pi (interface locale)
+    const pi = equipement('pi', 'Raspberry Pi (local)', [2], [-7.5, 0, -3.5], g => {
+      carte(g, 0x2f8f4a, 2.4, 1.6); puce(g, -0.3, 0, 0.6, 0.6); puce(g, 0.75, 0.3, 0.5, 0.4, 0x8c939a); puce(g, 0.75, -0.3, 0.5, 0.4, 0x8c939a);
+    });
+    // 4. Passerelle LoRa
+    const gw = equipement('gw', 'Passerelle LoRa', [3, 4, 8], [-1, 0, 0], g => {
+      const corps = boite(1.5, 1.1, 1.5, mat(0xd9dee2, { roughness: 0.35 })); corps.position.y = 0.55; g.add(corps);
+      const mat2 = cyl(0.07, 0.1, 3.4, mat(0xb9c0c6)); mat2.position.set(0, 2.8, 0); g.add(mat2);
+      const tete = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 16), new THREE.MeshBasicMaterial({ color: 0xe8251a })); tete.position.y = 4.55; g.add(tete);
+      g.userData.anneaux = [0, 1, 2].map(i => { const a = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.025, 8, 48), new THREE.MeshBasicMaterial({ color: 0xe8251a, transparent: true, opacity: 0 }));
+        a.rotation.x = Math.PI / 2; a.position.y = 4.3; g.add(a); a.userData.phase = i / 3; return a; });
+      g.userData.hauteur = 5.2;
+    });
+    // 5. TTN (nuage)
+    const ttn = equipement('ttn', 'The Things Network', [5, 8], [4.5, 3.6, 0], g => {
+      const m = mat(0xffffff, { roughness: 0.95 });
+      [[0, 0, 0, 1.2], [1.1, -0.2, 0.2, 0.9], [-1.1, -0.25, 0.1, 0.85], [0.4, 0.55, -0.1, 0.85], [-0.5, 0.4, 0.3, 0.75], [0.2, -0.3, 0.8, 0.7]]
+        .forEach(([x, y, z, r]) => { const s = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 18), m); s.position.set(x, y, z); s.castShadow = true; g.add(s); });
+      g.userData.hauteur = 2.1;
+    });
+    // 6. Node-RED + SQLite
+    const nr = equipement('nr', 'Node-RED + SQLite', [6, 8], [9.5, 0, 0], g => {
+      const tour = boite(1.8, 3.2, 1.8, mat(0x2a2f35, { roughness: 0.4, metalness: 0.4 })); tour.position.y = 1.6; g.add(tour);
+      for (let i = 0; i < 4; i++) { const fente = boite(1.5, 0.08, 0.02, new THREE.MeshBasicMaterial({ color: i === 0 ? 0xe8251a : 0x8f2a2a })); fente.position.set(0, 2.7 - i * 0.45, 0.91); g.add(fente); }
+      [0, 1, 2].forEach(i => { const d = cyl(0.55, 0.55, 0.32, mat(0x3b82f6, { roughness: 0.35, emissive: 0x0b2a5c })); d.position.set(1.85, 0.2 + i * 0.36, 0.3); g.add(d); });
+      g.userData.hauteur = 3.9;
+    });
+    // 7a. Téléphone Telegram
+    const tel = equipement('tel', 'Telegram du médecin', [7], [14.5, 0, 3.6], g => {
+      const corps = boite(1.0, 1.9, 0.12, mat(0x111418, { roughness: 0.3 })); corps.position.y = 1.2; corps.rotation.x = -0.25; g.add(corps);
+      const ecran = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 1.7), new THREE.MeshBasicMaterial({ color: 0x2aabee })); ecran.position.set(0, 1.205, 0.08); ecran.rotation.x = -0.25; g.add(ecran);
+      const pied = boite(0.8, 0.3, 0.6, mat(0xf7f9fb)); pied.position.y = 0.15; g.add(pied);
+      g.userData.ecran = ecran; g.userData.hauteur = 2.6;
+    });
+    // 7b. Page médecin (ordinateur)
+    const pc = equipement('pc', 'Page médecin', [7, 8], [14.5, 0, -3.4], g => {
+      const base = boite(2.4, 0.1, 1.6, mat(0xb9c0c6, { metalness: 0.5, roughness: 0.35 })); base.position.y = 0.6; g.add(base);
+      const ecr = boite(2.4, 1.55, 0.08, mat(0xb9c0c6, { metalness: 0.5, roughness: 0.35 })); ecr.position.set(0, 1.35, -0.8); ecr.rotation.x = -0.18; g.add(ecr);
+      const dalle = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.35), new THREE.MeshBasicMaterial({ color: 0xffffff })); dalle.position.set(0, 1.35, -0.75); dalle.rotation.x = -0.18; g.add(dalle);
+      const forme = new THREE.Shape(); forme.moveTo(0, -0.3); forme.bezierCurveTo(-0.5, 0, -0.35, 0.35, 0, 0.15); forme.bezierCurveTo(0.35, 0.35, 0.5, 0, 0, -0.3);
+      const coeur = new THREE.Mesh(new THREE.ShapeGeometry(forme), new THREE.MeshBasicMaterial({ color: 0xe8251a }));
+      coeur.position.set(0, 1.38, -0.7); coeur.rotation.x = -0.18; g.add(coeur); g.userData.coeur = coeur;
+      const pied = boite(2.0, 0.55, 1.3, mat(0xf7f9fb)); pied.position.y = 0.28; g.add(pied);
+      g.userData.hauteur = 2.7;
+    });
+
+    // ---------- Flux de données ----------
+    const flux = [];
+    function relier(nom, de, vers, couleur, mode, etapes, opts = {}) {
+      const a = de.clone(), b = vers.clone();
+      const milieu = a.clone().lerp(b, 0.5); milieu.y += opts.arc ?? Math.max(1, a.distanceTo(b) * 0.22);
+      const courbe = new THREE.QuadraticBezierCurve3(a, milieu, b);
+      const tube = new THREE.Mesh(new THREE.TubeGeometry(courbe, 64, opts.epaisseur ?? 0.035, 8), new THREE.MeshBasicMaterial({ color: couleur, transparent: true, opacity: 0.35 }));
+      scene.add(tube);
+      const n = mode === 'flot' ? 16 : 1;
+      const r = mode === 'flot' ? 0.07 : 0.2;
+      const paquets = Array.from({ length: n }, (_, i) => {
+        const p = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), new THREE.MeshBasicMaterial({ color: couleur, transparent: true }));
+        const halo = new THREE.Mesh(new THREE.SphereGeometry(r * 2.2, 16, 12), new THREE.MeshBasicMaterial({ color: couleur, transparent: true, opacity: 0.18 }));
+        p.add(halo); p.userData.decal = i / n; scene.add(p); return p;
+      });
+      const f = { nom, courbe, tube, paquets, mode, etapes, periode: opts.periode ?? 4, duree: opts.duree ?? 1.6, decalage: opts.decalage ?? 0, vitesse: opts.vitesse ?? 0.25, force: 1, cible: 1 };
+      flux.push(f); return f;
+    }
+    const haut = (g, y) => g.position.clone().add(new THREE.Vector3(0, y, 0));
+    const V = (x, y, z) => new THREE.Vector3(x, y, z);
+    relier('ecg', haut(pico, 0.8).add(V(1.2, 0, 0)), haut(uno, 0.8).add(V(-1.4, 0, 0)), 0x10b981, 'flot', [0, 1, 2], { arc: 0.6, vitesse: 0.45 });
+    relier('usb', haut(uno, 0.8).add(V(0, 0, -1)), haut(pi, 0.8).add(V(0, 0, 0.8)), 0x38bdf8, 'flot', [0, 2], { arc: 0.8, vitesse: 0.35 });
+    relier('lora', uno.position.clone().add(uno.userData.antenne), haut(gw, 4.4), 0xe8251a, 'rafale', [0, 3], { periode: 4, duree: 1.4, decalage: 0 });
+    relier('internet', haut(gw, 4.4), haut(ttn, -0.4).add(V(-1.4, 0, 0)), 0xe8251a, 'rafale', [0, 4], { periode: 4, duree: 1.1, decalage: 1.4 });
+    relier('mqtt', haut(ttn, -0.4).add(V(1.4, 0, 0)), haut(nr, 3.2).add(V(-0.9, 0, 0)), 0xe8251a, 'rafale', [0, 5, 6], { periode: 4, duree: 1.1, decalage: 2.5 });
+    relier('telegram', haut(nr, 2.6).add(V(0.9, 0, 0.5)), haut(tel, 2.2), 0xa78bfa, 'rafale', [0, 7], { periode: 8, duree: 1.2, decalage: 3.6 });
+    relier('http', haut(pc, 2.1), haut(nr, 2.0).add(V(0.9, 0, -0.5)), 0xa78bfa, 'flot', [0, 7], { arc: 1.2, vitesse: 0.3, epaisseur: 0.025 });
+    relier('desc1', haut(nr, 3.4).add(V(-0.6, 0, 0.3)), haut(ttn, -0.6).add(V(1.2, 0, 0.4)), 0xf5a524, 'rafale', [0, 8], { periode: 12, duree: 1.2, decalage: 6, arc: 2.2 });
+    relier('desc2', haut(ttn, -0.6).add(V(-1.2, 0, 0.4)), haut(gw, 4.6), 0xf5a524, 'rafale', [0, 8], { periode: 12, duree: 1.0, decalage: 7.4, arc: 1.8 });
+    relier('desc3', haut(gw, 4.6), uno.position.clone().add(uno.userData.antenne).add(V(0, 0.15, 0)), 0xf5a524, 'rafale', [0, 8], { periode: 12, duree: 1.2, decalage: 8.6, arc: 2.6 });
+
+    // ---------- Caméra par étape ----------
+    const vues = {
+      0: { pos: V(0.8, 15.5, 23.5), cible: V(0.8, 1.2, 0) },
+      1: { pos: V(-14, 6, 10), cible: V(-11, 1, 2.5) },
+      2: { pos: V(-9, 8, 9), cible: V(-7.5, 0.8, -0.5) },
+      3: { pos: V(-6, 8, 11), cible: V(-4, 2.5, 1.2) },
+      4: { pos: V(-1, 7, 10), cible: V(0.5, 2.6, 0) },
+      5: { pos: V(4, 8, 10), cible: V(4.5, 2.8, 0) },
+      6: { pos: V(9, 7, 10), cible: V(9, 1.6, 0) },
+      7: { pos: V(16, 7, 10), cible: V(13, 1.4, 0) },
+      8: { pos: V(3, 11.5, 17), cible: V(2.5, 1.8, 0) }
+    };
+    let transition = null;
+    changerEtape = (n) => {
+      etapeActuelle = n; marquer(n); remplirPanneau(n);
+      commandes.autoRotate = n === 0 && !reduit && !minuteur;
+      for (const f of flux) f.cible = f.etapes.includes(n) ? 1 : 0.08;
+      for (const e of equipements) {
+        const actif = n === 0 || e.userData.etapes.includes(n);
+        e.userData.div.classList.toggle('actif', n !== 0 && actif);
+        e.userData.div.classList.toggle('eteint', !actif);
+        e.userData.socle.material.opacity = n !== 0 && actif ? 0.9 : 0;
+      }
+      // Écran étroit (téléphone) : on recule la caméra pour tout garder dans le cadre
+      const recul = Math.max(1, Math.min(1.85 / camera.aspect, 1.9));
+      const v = { cible: vues[n].cible, pos: vues[n].cible.clone().add(vues[n].pos.clone().sub(vues[n].cible).multiplyScalar(recul)) };
+      if (reduit) { camera.position.copy(v.pos); commandes.target.copy(v.cible); }
+      else transition = { t: 0, dePos: camera.position.clone(), deCible: commandes.target.clone(), versPos: v.pos, versCible: v.cible };
+    };
+
+    // ---------- Clic sur un équipement ----------
+    const rayon = new THREE.Raycaster(), souris = new THREE.Vector2();
+    let pointeur = null;
+    rendu.domElement.addEventListener('pointerdown', e => { pointeur = { x: e.clientX, y: e.clientY }; });
+    rendu.domElement.addEventListener('pointerup', e => {
+      if (!pointeur || Math.hypot(e.clientX - pointeur.x, e.clientY - pointeur.y) > 5) return;
+      const r = rendu.domElement.getBoundingClientRect();
+      souris.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      rayon.setFromCamera(souris, camera);
+      const touche = rayon.intersectObjects(equipements, true).find(i => i.object.userData.racine);
+      if (touche) { const u = touche.object.userData.racine.userData; arreterLecture(); changerEtape(u.etapes[0]); ouvrirDetail(u.id); }
+    });
+    commandes.addEventListener('start', () => { commandes.autoRotate = false; transition = null; });
+
+    // ---------- Taille ----------
+    function dimensionner() {
+      const l = vue.clientWidth, h = vue.clientHeight;
+      rendu.setSize(l, h); etiquettes.setSize(l, h);
+      camera.aspect = l / h; camera.updateProjectionMatrix();
+    }
+    const ro = new ResizeObserver(dimensionner); ro.observe(vue);
+    dimensionner();
+    changerEtape(etapeActuelle);
+
+    // ---------- Animation ----------
+    const horloge = new THREE.Clock();
+    const lisse = t => t * t * (3 - 2 * t);
+    function image() {
+      const dt = Math.min(horloge.getDelta(), 0.05), t = reduit ? 1.2 : horloge.elapsedTime;
+      if (transition) {
+        transition.t = Math.min(1, transition.t + dt / 1.3);
+        const k = lisse(transition.t);
+        camera.position.lerpVectors(transition.dePos, transition.versPos, k);
+        commandes.target.lerpVectors(transition.deCible, transition.versCible, k);
+        if (transition.t >= 1) transition = null;
+      }
+      for (const f of flux) {
+        f.force += (f.cible - f.force) * Math.min(1, dt * 4);
+        f.tube.material.opacity = 0.1 + 0.5 * f.force;
+        for (const p of f.paquets) {
+          let u, visible = 1;
+          if (f.mode === 'flot') u = (t * f.vitesse + p.userData.decal) % 1;
+          else { const c = ((t - f.decalage) % f.periode + f.periode) % f.periode; u = c / f.duree; visible = u <= 1 ? 1 : 0; u = Math.min(u, 1); }
+          p.position.copy(f.courbe.getPoint(u));
+          const o = visible * f.force * (f.mode === 'flot' ? 0.9 : 1);
+          p.material.opacity = o; p.children[0].material.opacity = o * 0.25;
+          p.visible = o > 0.02;
+        }
+      }
+      // Battement : LED de l'Arduino et cœur de la page médecin à 90 BPM
+      const battement = Math.max(0, Math.sin(t * Math.PI * 2 * 1.5)) ** 8;
+      uno.userData.led.scale.setScalar(1 + battement * 0.8);
+      pc.userData.coeur.scale.setScalar(1 + battement * 0.25);
+      // Ondes radio autour de l'antenne de la passerelle
+      for (const a of gw.userData.anneaux) { const k = (t * 0.6 + a.userData.phase) % 1; a.scale.setScalar(1 + k * 3); a.material.opacity = (1 - k) * 0.55; }
+      // Écran Telegram qui s'allume à chaque alerte
+      const flash = ((t - 4.8) % 8 + 8) % 8;
+      tel.userData.ecran.material.color.setHex(flash < 1.2 ? 0xbae6fd : 0x2aabee);
+      commandes.update();
+      rendu.render(scene, camera); etiquettes.render(scene, camera);
+      if (!reduit) requestAnimationFrame(image);
+    }
+    image();
+    if (reduit) commandes.addEventListener('change', () => { rendu.render(scene, camera); etiquettes.render(scene, camera); });
+  } catch (err) {
+    const s = document.getElementById('secours');
+    if (s) s.textContent = "La maquette 3D n'a pas pu se charger sur cet appareil. Les 8 procédés sont détaillés plus bas.";
+    console.error(err);
+  }
+}
+</script>
+</body>
+</html>

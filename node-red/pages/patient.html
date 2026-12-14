@@ -1,0 +1,1013 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Holter connecté · Mon espace</title>
+<style>
+  :root {
+    --fond: #f3f5f8; --carte: #ffffff; --texte: #18212b; --doux: #5a6676; --bord: #d8dee6; --survol: #eef2f6;
+    --coeur: #d62839; --coeur-fort: #9e1222; --vigilance: #d98a00; --muet: #8a94a3;
+    --normal-fond: #e3f4ea; --normal-texte: #1d6b3f;
+    --vig-fond: #fff1d6; --vig-texte: #8a5600;
+    --alerte-fond: #ffe1dc; --alerte-texte: #a0261b;
+    --crit-fond: #a0261b; --crit-texte: #ffffff;
+    --muet-fond: #e7eaee; --muet-texte: #4b5563;
+    --ligne: #c62839; --bande: rgba(198, 40, 57, .14); --grille: #e4e8ee; --ref1: #d98a00; --ref3: #a0261b;
+    --serie2: #2563eb; --selection: #2563eb;
+    --zone-ok: rgba(34, 160, 90, .09); --zone-vig: rgba(217, 138, 0, .12); --zone-crit: rgba(198, 40, 57, .09);
+    --zone-ok-plein: #cdeedb; --zone-vig-plein: #ffe2a6; --zone-crit-plein: #f8c4bd;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fond: #0f141a; --carte: #18202a; --texte: #e6ebf1; --doux: #9aa6b5; --bord: #2a3542; --survol: #1f2934;
+      --coeur: #ef4b5d; --coeur-fort: #ff2d44; --vigilance: #f2a93b; --muet: #6b7686;
+      --normal-fond: #173826; --normal-texte: #7fdca6;
+      --vig-fond: #3d2e0d; --vig-texte: #ffcf73;
+      --alerte-fond: #4a1b17; --alerte-texte: #ffaba0;
+      --crit-fond: #d23a2d; --crit-texte: #ffffff;
+      --muet-fond: #2a323d; --muet-texte: #b4bcc8;
+      --ligne: #ff6b7a; --bande: rgba(255, 107, 122, .16); --grille: #26303c; --ref1: #f2a93b; --ref3: #ff7b6e;
+      --serie2: #6ea0ff; --selection: #6ea0ff;
+      --zone-ok: rgba(127, 220, 166, .08); --zone-vig: rgba(242, 169, 59, .11); --zone-crit: rgba(255, 107, 122, .10);
+      --zone-ok-plein: #1f4a33; --zone-vig-plein: #5a4314; --zone-crit-plein: #5e2620;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fond); color: var(--texte); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  [hidden] { display: none !important; }
+
+  header {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 20px;
+    background: var(--carte); border-bottom: 1px solid var(--bord); position: sticky; top: 0; z-index: 2;
+  }
+  .marque { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 17px; }
+  .marque svg { width: 24px; height: 24px; fill: var(--coeur); }
+  .marque small { font-weight: 500; color: var(--doux); font-size: 14px; }
+  .entete-droite { margin-left: auto; display: flex; align-items: center; gap: 14px; color: var(--doux); font-size: 13px; }
+  .bouton { padding: 6px 12px; border: 1px solid var(--bord); border-radius: 8px; background: var(--carte); }
+  .bouton:hover { background: var(--survol); }
+  .bouton.actif { border-color: var(--selection); color: var(--selection); font-weight: 600; }
+
+  .bandeau {
+    margin: 16px 20px 0; padding: 10px 14px; border-radius: 10px; font-weight: 600;
+    background: var(--crit-fond); color: var(--crit-texte);
+  }
+  .hors-ligne { background: var(--muet-fond); color: var(--muet-texte); }
+
+  .mise-en-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 20px; align-items: start; max-width: 1180px; margin: 0 auto; }
+  @media (min-width: 901px) { aside { position: sticky; top: 76px; max-height: calc(100vh - 96px); overflow: auto; } }
+  @media (max-width: 900px) { .mise-en-page { grid-template-columns: 1fr; padding: 16px; } }
+
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--doux); margin: 0 0 10px; }
+  .liste { display: flex; flex-direction: column; gap: 10px; }
+  .carte-patient {
+    display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 4px 12px; text-align: left;
+    width: 100%; padding: 12px 14px; background: var(--carte); border: 1px solid var(--bord); border-radius: 12px;
+  }
+  .carte-patient:hover { background: var(--survol); }
+  .carte-patient[aria-current="true"] { border-color: var(--selection); box-shadow: inset 3px 0 0 var(--selection); }
+  .carte-patient .nom { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .carte-patient .bpm { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; line-height: 1; }
+  .carte-patient .bpm small { font-size: 12px; font-weight: 500; color: var(--doux); }
+  .carte-patient .infos { grid-column: 2 / 4; display: flex; gap: 8px; align-items: center; font-size: 12.5px; color: var(--doux); flex-wrap: wrap; }
+  .carte-patient .coeur { grid-row: 1 / 3; width: 40px; height: 40px; }
+  .vide { color: var(--doux); padding: 20px; text-align: center; background: var(--carte); border: 1px dashed var(--bord); border-radius: 12px; }
+
+  .badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .badge[data-statut="normal"] { background: var(--normal-fond); color: var(--normal-texte); }
+  .badge[data-statut="vigilance"] { background: var(--vig-fond); color: var(--vig-texte); }
+  .badge[data-statut="alerte"] { background: var(--alerte-fond); color: var(--alerte-texte); }
+  .badge[data-statut="critique"], .badge[data-statut="bpm_nul"] { background: var(--crit-fond); color: var(--crit-texte); }
+  .badge[data-statut="muet"], .badge[data-statut="sans_donnees"] { background: var(--muet-fond); color: var(--muet-texte); }
+  .etiquette { font-size: 11px; padding: 0 6px; border: 1px solid var(--bord); border-radius: 6px; color: var(--doux); }
+
+  /* ---------- Cœur animé (exigences A1 à A4) ---------- */
+  .coeur { display: block; transform-origin: 50% 55%; fill: var(--muet); }
+  .coeur[data-statut="normal"] { fill: var(--coeur); }
+  .coeur[data-statut="vigilance"] { fill: var(--vigilance); }
+  .coeur[data-statut="alerte"], .coeur[data-statut="critique"] { fill: var(--coeur-fort); }
+  .coeur.bat { animation: battement var(--duree, 0.8s) ease-in-out infinite; }
+  .coeur.bat.fort { animation-name: battement-fort; }
+  @keyframes battement {
+    0% { transform: scale(1); } 12% { transform: scale(1.16); } 24% { transform: scale(1); }
+    36% { transform: scale(1.08); } 55%, 100% { transform: scale(1); }
+  }
+  @keyframes battement-fort {
+    0% { transform: scale(1); } 12% { transform: scale(1.28); } 24% { transform: scale(.98); }
+    36% { transform: scale(1.16); } 55%, 100% { transform: scale(1); }
+  }
+  @media (prefers-reduced-motion: reduce) { .coeur.bat { animation: none; } }
+
+  .fiche { background: transparent; min-width: 0; }
+  .accueil { text-align: center; color: var(--doux); padding: 60px 20px; background: var(--carte); border: 1px solid var(--bord); border-radius: 16px; }
+  .fiche-entete { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 16px; }
+  .fiche-entete h1 { margin: 0; font-size: 28px; line-height: 1.1; letter-spacing: -.01em; }
+  .fiche-entete .sous { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; color: var(--doux); font-size: 14px; margin-top: 6px; }
+  .fiche-entete .sous b { color: var(--texte); font-weight: 600; }
+
+  .haut { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 16px; }
+  @media (max-width: 760px) { .haut { grid-template-columns: minmax(0, 1fr); } }
+  .carte-coeur { border-radius: 18px; padding: 18px 16px; text-align: center; background: var(--carte); border: 1px solid var(--bord);
+                 display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+  .carte-coeur[data-statut="normal"] { background: linear-gradient(var(--normal-fond), var(--carte) 70%); }
+  .carte-coeur[data-statut="vigilance"] { background: linear-gradient(var(--vig-fond), var(--carte) 70%); }
+  .carte-coeur[data-statut="alerte"] { background: linear-gradient(var(--alerte-fond), var(--carte) 70%); }
+  .carte-coeur[data-statut="critique"], .carte-coeur[data-statut="bpm_nul"] { background: linear-gradient(var(--alerte-fond), var(--carte) 60%); border-color: var(--crit-fond); }
+  .carte-coeur svg { width: 120px; height: 120px; }
+  .carte-coeur .valeur { font-size: 56px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+  .carte-coeur .valeur small { font-size: 16px; color: var(--doux); font-weight: 600; margin-left: 4px; }
+  .carte-coeur .legende { font-size: 12.5px; color: var(--doux); }
+  @media (max-width: 760px) {
+    .carte-coeur { display: grid; grid-template-columns: 84px 1fr; text-align: left; column-gap: 16px; }
+    .carte-coeur svg { width: 84px; height: 84px; grid-row: 1 / 3; }
+    .carte-coeur .valeur { font-size: 48px; }
+  }
+
+  .tuiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .tuile { background: var(--carte); border: 1px solid var(--bord); border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; }
+  .tuile .libelle { font-size: 12.5px; color: var(--doux); font-weight: 600; }
+  .tuile .grand { font-size: 28px; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; }
+  .tuile .petit { font-size: 13px; color: var(--doux); }
+  .tuile[data-statut="vigilance"] { background: var(--vig-fond); border-color: transparent; }
+  .tuile[data-statut="alerte"] { background: var(--alerte-fond); border-color: transparent; }
+  .tuile[data-statut="critique"], .tuile[data-statut="bpm_nul"] { background: var(--crit-fond); color: var(--crit-texte); border-color: transparent; }
+  .tuile[data-statut="critique"] .libelle, .tuile[data-statut="critique"] .petit,
+  .tuile[data-statut="bpm_nul"] .libelle, .tuile[data-statut="bpm_nul"] .petit { color: var(--crit-texte); }
+  .barres-signal { display: inline-flex; align-items: flex-end; gap: 3px; height: 18px; margin-left: 8px; vertical-align: -2px; }
+  .barres-signal i { width: 5px; border-radius: 2px; background: var(--bord); }
+  .barres-signal i:nth-child(1) { height: 5px; } .barres-signal i:nth-child(2) { height: 9px; }
+  .barres-signal i:nth-child(3) { height: 13px; } .barres-signal i:nth-child(4) { height: 18px; }
+  .barres-signal i.on { background: var(--serie2); }
+
+  .carte-bloc { background: var(--carte); border: 1px solid var(--bord); border-radius: 16px; padding: 18px; margin-top: 16px; min-width: 0; }
+  .bloc-tete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-bottom: 14px; }
+  .bloc-tete h3 { margin: 0; font-size: 18px; }
+  .pastille-etat { font-size: 12.5px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: var(--normal-fond); color: var(--normal-texte); }
+  .pastille-etat.attente { background: var(--vig-fond); color: var(--vig-texte); }
+  .pastille-etat.apercu { background: var(--survol); color: var(--doux); }
+
+  /* Règle des seuils : les 5 zones sur une échelle de 30 à 200 BPM */
+  .regle { position: relative; height: 34px; border-radius: 10px; overflow: hidden; display: flex; }
+  .regle span { height: 100%; display: grid; place-items: center; font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; }
+  .regle .z-crit { background: var(--zone-crit-plein); color: var(--alerte-texte); }
+  .regle .z-vig { background: var(--zone-vig-plein); color: var(--vig-texte); }
+  .regle .z-ok { background: var(--zone-ok-plein); color: var(--normal-texte); }
+  .regle-axe { position: relative; height: 22px; font-size: 12px; color: var(--doux); font-variant-numeric: tabular-nums; }
+  .regle-axe b { position: absolute; top: 4px; transform: translateX(-50%); font-weight: 600; }
+  .repere { position: absolute; top: 16px; height: 44px; width: 0; border-left: 3px solid var(--texte); transform: translateX(-1.5px); pointer-events: none; }
+  .repere em { position: absolute; top: -18px; left: 50%; transform: translateX(-50%); font-style: normal; font-size: 12px; font-weight: 800;
+               background: var(--texte); color: var(--carte); padding: 0 6px; border-radius: 6px; white-space: nowrap; }
+  .regle-cadre { position: relative; padding-top: 22px; margin-top: 18px; }
+
+  .reglage { margin-top: 14px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) auto; gap: 10px; align-items: end; }
+  @media (max-width: 760px) { .reglage { grid-template-columns: repeat(2, minmax(0, 1fr)); } .reglage .principal { grid-column: 1 / -1; } }
+  .reglage label { display: flex; flex-direction: column; font-size: 12.5px; color: var(--doux); gap: 4px; font-weight: 600; }
+  .reglage input { font: inherit; font-size: 16px; color: var(--texte); background: var(--fond); border: 1px solid var(--bord); border-radius: 10px; padding: 8px 10px; width: 100%; }
+  .reglage input:focus { outline: 2px solid var(--selection); outline-offset: 1px; }
+  .reglage .principal { min-height: 42px; padding: 0 18px; border-radius: 999px; background: var(--selection); color: #fff; border: 0; font-weight: 700; }
+  .reglage .info { grid-column: 1 / -1; font-size: 13px; color: var(--doux); margin: 0; min-height: 1.2em; }
+  .reglage .info.erreur { color: var(--alerte-texte); }
+
+  .periode { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+  .segments { display: inline-flex; background: var(--fond); border: 1px solid var(--bord); border-radius: 999px; padding: 3px; }
+  .segments button { border: 0; background: transparent; padding: 6px 14px; border-radius: 999px; font-weight: 600; color: var(--doux); }
+  .segments button.actif { background: var(--carte); color: var(--texte); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .periode label { display: flex; flex-direction: column; font-size: 12px; color: var(--doux); gap: 2px; }
+  .periode input { font: inherit; font-size: 14px; color: var(--texte); background: var(--fond); border: 1px solid var(--bord); border-radius: 10px; padding: 5px 8px; }
+  .stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; border-top: 1px solid var(--bord); border-bottom: 1px solid var(--bord); margin-bottom: 14px; }
+  @media (max-width: 760px) { .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .stats div { padding: 10px 12px 10px 0; }
+  .stats b { display: block; font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .stats span { font-size: 12.5px; color: var(--doux); }
+  .resume { font-size: 14px; color: var(--doux); margin: 0 0 8px; }
+  .erreur { color: var(--alerte-texte); font-size: 14px; }
+
+  .graphique { position: relative; }
+  .graphique svg { display: block; width: 100%; height: 300px; touch-action: pan-y; }
+  .graphique.petit svg { height: 170px; }
+  .duo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; margin-top: 18px; }
+  @media (max-width: 760px) { .duo { grid-template-columns: minmax(0, 1fr); } }
+  .titre-graphique { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 14px; font-weight: 700; margin: 0 0 6px; }
+  .legende-g { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; color: var(--doux); font-weight: 500; }
+  .legende-g i { display: inline-block; width: 14px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+  .infobulle { position: absolute; pointer-events: none; background: var(--texte); color: var(--carte); font-size: 12.5px; line-height: 1.45;
+               padding: 7px 10px; border-radius: 10px; white-space: nowrap; font-variant-numeric: tabular-nums; transform: translate(-50%, calc(-100% - 12px)); }
+  .g-zone-ok { fill: var(--zone-ok); } .g-zone-vig { fill: var(--zone-vig); } .g-zone-crit { fill: var(--zone-crit); }
+  .g-zone-texte { font-size: 11.5px; font-weight: 600; }
+  .g-zone-texte.ok { fill: var(--normal-texte); } .g-zone-texte.vig { fill: var(--vig-texte); } .g-zone-texte.crit { fill: var(--alerte-texte); }
+  .g-grille { stroke: var(--grille); stroke-width: 1; }
+  .g-texte { fill: var(--doux); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .g-jour { fill: var(--texte); font-size: 12px; font-weight: 700; }
+  .g-ligne { fill: none; stroke: var(--ligne); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+  .g-ligne.serie2 { stroke: var(--serie2); }
+  .g-bande { fill: var(--bande); stroke: none; }
+  .g-pt { stroke: var(--carte); stroke-width: 1.5; fill: var(--ligne); }
+  .g-pt.serie2 { fill: var(--serie2); }
+  .g-pt.n1 { fill: var(--vigilance); } .g-pt.n2 { fill: #e8590c; } .g-pt.n3, .g-pt.nul { fill: var(--crit-fond); }
+  .g-curseur { stroke: var(--texte); stroke-width: 1; stroke-dasharray: 3 3; }
+  .g-focus { fill: var(--carte); stroke: var(--texte); stroke-width: 2.5; }
+  .duo-blocs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+  @media (max-width: 1000px) { .duo-blocs { grid-template-columns: minmax(0, 1fr); } }
+  .g-frontiere { stroke: var(--carte); stroke-width: 1.5; opacity: .9; }
+  .g-seuil { font-weight: 600; }
+  .g-axe { stroke: var(--bord); stroke-width: 1; }
+  .g-trou { fill: var(--muet-fond); opacity: .65; }
+  .g-trou-texte { fill: var(--muet-texte); font-size: 12px; font-style: italic; }
+  .g-halo { fill: var(--ligne); opacity: .18; }
+  .g-halo.serie2 { fill: var(--serie2); }
+  .infobulle strong { display: block; font-weight: 700; }
+  .infobulle.dessous { transform: translate(-50%, 14px); }
+  .infobulle div { opacity: .85; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 8px; border-bottom: 1px solid var(--bord); }
+  th { color: var(--doux); font-weight: 600; font-size: 12.5px; }
+  tbody tr:last-child td { border-bottom: 0; }
+  td.nombre { font-variant-numeric: tabular-nums; }
+  .notifs { list-style: none; padding: 0; margin: 0; font-size: 14px; max-height: 360px; overflow: auto; }
+  .notifs li { padding: 10px 0; border-bottom: 1px solid var(--bord); white-space: pre-line; }
+  .notifs li:last-child { border-bottom: 0; }
+  .notifs time { display: block; font-size: 12.5px; color: var(--doux); font-weight: 600; }
+  .principal-btn { min-height: 42px; padding: 0 18px; border-radius: 999px; background: var(--selection); color: #fff; border: 0; font-weight: 700; }
+  .principal-btn:disabled { opacity: .6; }
+  .acces-resultat { margin-top: 12px; padding: 14px 16px; border-radius: 12px; background: var(--vig-fond); color: var(--vig-texte);
+                    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 20px; }
+  .acces-resultat span { display: block; font-size: 12.5px; font-weight: 600; }
+  .acces-resultat b { font: 700 20px/1.3 ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: .04em; user-select: all; }
+  .acces-resultat p { grid-column: 1 / -1; margin: 4px 0 0; font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="marque">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.5 3 4.5 6.8 4.5c2.1 0 3.6 1.1 4.2 2.5.6-1.4 2.1-2.5 4.2-2.5 3.8 0 5.9 4 4.4 7.3C19.5 16.4 12 21 12 21z"/></svg>
+    Holter connecté <small>Mon espace patient</small>
+  </div>
+  <div class="entete-droite">
+    <span id="medecin"></span>
+    <span id="maj" aria-live="polite"></span>
+    <button id="deconnexion" class="bouton" type="button">Se déconnecter</button>
+  </div>
+</header>
+
+
+
+<div class="mise-en-page">
+
+
+  <main class="fiche">
+    <div id="accueil" class="accueil">Chargement de votre fiche…</div>
+
+    <div id="detail" hidden>
+      <div class="fiche-entete">
+        <div>
+          <h1 id="d-nom"></h1>
+          <div class="sous">
+            <span id="d-statut" class="badge"></span>
+            <span id="d-virtuel" class="etiquette" hidden>virtuel</span>
+            <span>Holter <b id="d-device"></b></span>
+            <span>Dernier message <b id="d-age">–</b></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="haut">
+        <div class="carte-coeur" id="d-carte-coeur">
+          <svg id="d-coeur" class="coeur" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.5 3 4.5 6.8 4.5c2.1 0 3.6 1.1 4.2 2.5.6-1.4 2.1-2.5 4.2-2.5 3.8 0 5.9 4 4.4 7.3C19.5 16.4 12 21 12 21z"/></svg>
+          <div class="valeur"><span id="d-bpm">–</span><small>BPM</small></div>
+          <div class="legende">votre rythme moyen sur la dernière minute</div>
+        </div>
+        <div class="tuiles">
+          <div class="tuile"><span class="libelle">Plage de la période</span><span class="grand" id="d-minmax">–</span><span class="petit">BPM minimum – maximum</span></div>
+          <div class="tuile" id="d-tuile-niveau"><span class="libelle">Niveau d'alarme</span><span class="grand" id="d-niveau">–</span><span class="petit" id="d-alertes">–</span></div>
+          <div class="tuile"><span class="libelle">Liaison radio</span><span class="grand"><span id="d-rssi">–</span><span class="barres-signal" id="d-barres" aria-hidden="true"><i></i><i></i><i></i><i></i></span></span><span class="petit" id="d-qualite">–</span></div>
+          <div class="tuile"><span class="libelle">Rapport signal / bruit</span><span class="grand" id="d-snr">–</span><span class="petit" id="d-sf">–</span></div>
+        </div>
+      </div>
+
+      <section class="carte-bloc">
+        <div class="bloc-tete"><h3>Seuils d'alarme</h3><span id="d-seuils-etat" class="pastille-etat"></span></div>
+        <div class="regle-cadre">
+          <div class="regle" id="regle" aria-hidden="true"></div>
+          <div class="regle-axe" id="regle-axe" aria-hidden="true"></div>
+        </div>
+        <p class="resume" id="d-seuils"></p>
+
+      </section>
+
+      <section class="carte-bloc">
+        <div class="bloc-tete">
+          <h3>Historique</h3>
+          <div class="periode">
+            <div class="segments" role="group" aria-label="Période">
+              <button type="button" data-heures="auto">Auto</button>
+              <button type="button" data-heures="1">1 h</button>
+              <button type="button" data-heures="24">24 h</button>
+              <button type="button" data-heures="168">7 j</button>
+            </div>
+            <label>Début <input id="h-debut" type="datetime-local"></label>
+            <label>Fin <input id="h-fin" type="datetime-local"></label>
+            <button id="h-afficher" class="bouton" type="button">Afficher</button>
+          </div>
+        </div>
+        <div class="stats" id="h-stats"></div>
+        <p id="h-fenetre" class="resume"></p>
+        <p id="h-erreur" class="erreur" hidden></p>
+        <div class="titre-graphique">Fréquence cardiaque
+          <span class="legende-g">
+            <span><i style="background:var(--ligne);height:3px"></i>BPM moyen</span>
+            <span><i style="background:var(--bande)"></i>plage min–max</span>
+            <span><i style="background:var(--zone-ok-plein)"></i>normal</span>
+            <span><i style="background:var(--zone-vig-plein)"></i>vigilance</span>
+            <span><i style="background:var(--zone-crit-plein)"></i>critique</span>
+          </span>
+        </div>
+        <div class="graphique"><svg id="g-bpm" role="img" aria-label="Évolution du BPM sur la période"></svg><div id="i-bpm" class="infobulle" hidden></div></div>
+        <div class="duo">
+          <div>
+            <div class="titre-graphique">Puissance reçue (RSSI, dBm)</div>
+            <div class="graphique petit"><svg id="g-rssi" role="img" aria-label="Évolution du RSSI"></svg><div id="i-rssi" class="infobulle" hidden></div></div>
+          </div>
+          <div>
+            <div class="titre-graphique">Signal / bruit (SNR, dB)</div>
+            <div class="graphique petit"><svg id="g-snr" role="img" aria-label="Évolution du SNR"></svg><div id="i-snr" class="infobulle" hidden></div></div>
+          </div>
+        </div>
+      </section>
+
+      <div>
+        <section class="carte-bloc">
+          <div class="bloc-tete"><h3>Mes épisodes d'alerte</h3></div>
+          <div id="h-alertes"></div>
+        </section>
+
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+'use strict';
+// ====================================================================
+// Page médecin : interroge l'API toutes les 5 s (exigence N1).
+// Tout texte venant du serveur passe par textContent, jamais innerHTML (S5).
+// ====================================================================
+const ESPACE = 'patient';                       // 'medecin' ou 'patient' : même code pour les deux pages
+const RAFRAICHISSEMENT_MS = 5000;
+const $ = (id) => document.getElementById(id);
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const COEUR_PATH = 'M12 21s-7.5-4.6-9.6-9.2C.9 8.5 3 4.5 6.8 4.5c2.1 0 3.6 1.1 4.2 2.5.6-1.4 2.1-2.5 4.2-2.5 3.8 0 5.9 4 4.4 7.3C19.5 16.4 12 21 12 21z';
+const LIBELLES = { bpm_nul: 'BPM nul', critique: 'Critique', alerte: 'Alerte', muet: 'Holter muet',
+                   vigilance: 'Vigilance', normal: 'Normal', sans_donnees: 'Sans données' };
+const NIVEAUX = ['Normal', 'Vigilance', 'Alerte', 'Critique'];
+const TYPES_NOTIF = { critique: 'Critique', alerte: 'Alerte', bpm_nul: 'BPM nul', muet: 'Holter muet',
+                      retour: 'Retour à la normale', liaison: 'Liaison dégradée' };
+
+const etat = { patients: [], selection: null, ecart: 0, periode_s: 60,
+               cartes: new Map(), dernierT: null, periode: { glissante: true, heures: 'auto' }, histo: null, apercu: null };
+
+// ---------- Utilitaires ----------
+function creer(tag, attributs = {}, texte) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attributs)) el.setAttribute(k, v);
+  if (texte !== undefined) el.textContent = texte;
+  return el;
+}
+function svgEl(tag, attributs = {}) {
+  const el = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attributs)) el.setAttribute(k, v);
+  return el;
+}
+function maintenantServeur() { return Date.now() + etat.ecart; }
+function age(t) {
+  const s = Math.max(0, Math.round((maintenantServeur() - t) / 1000));
+  if (s < 60) return `il y a ${s} s`;
+  if (s < 3600) return `il y a ${Math.round(s / 60)} min`;
+  if (s < 86400) return `il y a ${Math.round(s / 3600)} h`;
+  return `il y a ${Math.round(s / 86400)} j`;
+}
+function heure(t, avecDate) {
+  const d = new Date(t);
+  return avecDate ? d.toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+                  : d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+}
+function versChampDate(t) {
+  const d = new Date(t - new Date(t).getTimezoneOffset() * 60000);
+  return d.toISOString().slice(0, 16);
+}
+async function api(url) {
+  const r = await fetch(url, { cache: 'no-store' });
+  if (r.status === 401) { location.href = '/login?expire=1'; throw new Error('non connecté'); }
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.erreur || `Erreur ${r.status}`);
+  return d;
+}
+
+// ---------- Cœur animé ----------
+// A1 : un battement dure 60 / BPM secondes. A3 : la nouvelle vitesse s'applique à la fin du battement en cours.
+function creerCoeur(classe) {
+  const svg = svgEl('svg', { viewBox: '0 0 24 24', class: 'coeur ' + (classe || ''), 'aria-hidden': 'true' });
+  svg.appendChild(svgEl('path', { d: COEUR_PATH }));
+  brancherCoeur(svg);
+  return svg;
+}
+function brancherCoeur(svg) {
+  svg.addEventListener('animationiteration', () => {
+    if (svg.dataset.prochaine) { svg.style.setProperty('--duree', svg.dataset.prochaine); delete svg.dataset.prochaine; }
+  });
+}
+function reglerCoeur(svg, patient) {
+  const d = patient.dernier;
+  const statut = patient.statut;
+  svg.setAttribute('data-statut', statut);                                   // A2 : couleur
+  const bat = d && d.bpm_moy > 0 && !['muet', 'sans_donnees', 'bpm_nul'].includes(statut);
+  if (!bat) { svg.classList.remove('bat', 'fort'); delete svg.dataset.prochaine; return; }   // A2 : gris immobile
+  svg.classList.toggle('fort', statut === 'alerte' || statut === 'critique');
+  const duree = (60 / d.bpm_moy).toFixed(3) + 's';
+  if (!svg.classList.contains('bat')) { svg.style.setProperty('--duree', duree); svg.classList.add('bat'); }
+  else if (svg.style.getPropertyValue('--duree') !== duree) svg.dataset.prochaine = duree;
+}
+
+// ---------- Liste des patients (M1, M2, M3) ----------
+function carte(patient) {
+  let c = etat.cartes.get(patient.id);
+  if (!c) {
+    const bouton = creer('button', { type: 'button', class: 'carte-patient' });
+    const coeur = creerCoeur();
+    const nom = creer('span', { class: 'nom' });
+    const bpm = creer('span', { class: 'bpm' });
+    const infos = creer('span', { class: 'infos' });
+    const badge = creer('span', { class: 'badge' });
+    const quand = creer('span');
+    const virtuel = creer('span', { class: 'etiquette' }, 'virtuel');
+    infos.append(badge, quand, virtuel);
+    bouton.append(coeur, nom, bpm, infos);
+    bouton.addEventListener('click', () => selectionner(patient.id));
+    c = { bouton, coeur, nom, bpm, badge, quand, virtuel };
+    etat.cartes.set(patient.id, c);
+  }
+  return c;
+}
+function afficherListe() {
+  const liste = $('liste');
+  if (!liste) return;                                      // page patient : pas de liste
+  const vus = new Set();
+  if (etat.patients.length === 0) {
+    liste.replaceChildren(creer('div', { class: 'vide' }, 'Aucun patient ne vous est attribué.'));
+    return;
+  }
+  const ordre = [];
+  for (const p of etat.patients) {
+    const c = carte(p);
+    vus.add(p.id);
+    c.nom.textContent = p.nom;
+    c.bpm.replaceChildren(document.createTextNode(p.dernier && p.statut !== 'sans_donnees' ? p.dernier.bpm_moy : '–'),
+                          creer('small', {}, ' BPM'));
+    c.badge.textContent = LIBELLES[p.statut];
+    c.badge.setAttribute('data-statut', p.statut);
+    c.quand.textContent = p.dernier ? age(p.dernier.t) : 'jamais reçu';
+    c.virtuel.hidden = !p.virtuel;
+    c.bouton.setAttribute('aria-current', String(p.id === etat.selection));
+    c.bouton.setAttribute('aria-label', `${p.nom}, ${LIBELLES[p.statut]}`);
+    reglerCoeur(c.coeur, p);
+    ordre.push(c.bouton);
+  }
+  for (const [id, c] of etat.cartes) if (!vus.has(id)) { c.bouton.remove(); etat.cartes.delete(id); }
+  // Réordonne seulement si l'ordre a changé (déplacer un élément relancerait son animation)
+  const actuel = Array.from(liste.children);
+  if (actuel.length !== ordre.length || actuel.some((el, i) => el !== ordre[i])) liste.replaceChildren(...ordre);
+}
+function afficherBandeau() {
+  if (ESPACE !== 'medecin') return;
+  const graves = etat.patients.filter(p => ['critique', 'bpm_nul', 'alerte'].includes(p.statut));
+  const bandeau = $('bandeau');
+  bandeau.classList.remove('hors-ligne');
+  if (graves.length === 0) { bandeau.hidden = true; return; }
+  bandeau.hidden = false;
+  bandeau.textContent = graves.length === 1
+    ? `⚠ ${graves[0].nom} : ${LIBELLES[graves[0].statut]}`
+    : `⚠ ${graves.length} patients en alerte : ${graves.map(p => p.nom).join(', ')}`;     // M6
+}
+
+// ---------- Fiche détaillée (M4) ----------
+const STATUT_NIVEAU = ['normal', 'vigilance', 'alerte', 'critique'];
+// Qualité de la liaison LoRa d'après le RSSI (repères usuels en dBm)
+const QUALITE = [ { min: -90, barres: 4, mot: 'excellente' }, { min: -100, barres: 3, mot: 'bonne' },
+                  { min: -115, barres: 2, mot: 'moyenne' }, { min: -Infinity, barres: 1, mot: 'faible' } ];
+function selectionner(id, defiler = true) {
+  etat.selection = id;
+  etat.dernierT = null;
+  etat.periode = { glissante: true, heures: 'auto' };
+  etat.histo = null;
+  afficherListe();
+  afficherFiche();
+  remplirSeuils();
+  chargerHistorique();
+  if (defiler && window.matchMedia('(max-width: 900px)').matches) $('detail').scrollIntoView({ behavior: 'smooth' });
+}
+function afficherFiche() {
+  const p = etat.patients.find(x => x.id === etat.selection);
+  $('accueil').hidden = !!p;
+  $('detail').hidden = !p;
+  if (!p) return;
+  const d = p.dernier;
+  $('d-nom').textContent = p.nom;
+  $('d-statut').textContent = LIBELLES[p.statut];
+  $('d-statut').setAttribute('data-statut', p.statut);
+  $('d-virtuel').hidden = !p.virtuel;
+  $('d-device').textContent = p.device_id;
+  $('d-age').textContent = d ? age(d.t) : 'jamais';
+  $('d-carte-coeur').setAttribute('data-statut', p.statut);
+  reglerCoeur($('d-coeur'), p);
+  $('d-bpm').textContent = d ? d.bpm_moy : '–';
+  $('d-minmax').textContent = d ? `${d.bpm_min} – ${d.bpm_max}` : '–';
+  $('d-niveau').textContent = d ? NIVEAUX[d.niveau] || d.niveau : '–';
+  $('d-tuile-niveau').setAttribute('data-statut', d ? (d.bpm_moy === 0 ? 'bpm_nul' : STATUT_NIVEAU[d.niveau] || 'normal') : 'normal');
+  $('d-alertes').textContent = !d ? 'aucune mesure reçue'
+    : d.nb_alertes === 0 ? 'aucune alerte sur la dernière minute' : `${d.nb_alertes} alerte(s) sur la dernière minute`;
+  const barres = $('d-barres').children;
+  if (d && d.rssi !== null) {
+    const q = QUALITE.find(x => d.rssi >= x.min);
+    $('d-rssi').textContent = `${d.rssi} dBm`;
+    for (let i = 0; i < barres.length; i++) barres[i].classList.toggle('on', i < q.barres);
+    $('d-qualite').textContent = `Liaison ${q.mot}`;
+  } else {
+    $('d-rssi').textContent = '–';
+    for (const b of barres) b.classList.remove('on');
+    $('d-qualite').textContent = 'pas encore de mesure radio';
+  }
+  if (d && d.snr !== null) {
+    $('d-snr').textContent = `${Number(d.snr).toFixed(1)} dB`;
+    $('d-sf').textContent = `Étalement SF${d.sf ?? '?'} · ${d.snr >= 0 ? 'au-dessus du bruit' : 'sous le bruit (normal en LoRa)'}`;
+  } else { $('d-snr').textContent = '–'; $('d-sf').textContent = '–'; }
+
+  const s = p.seuils;
+  const pastille = $('d-seuils-etat');
+  if (ESPACE === 'patient') { pastille.textContent = 'Réglés par votre médecin'; pastille.className = 'pastille-etat'; }
+  else if (etat.apercu) { pastille.textContent = 'Aperçu : pas encore envoyé'; pastille.className = 'pastille-etat apercu'; }
+  else if (s.etat === 'applique') { pastille.textContent = '✓ Appliqués par le holter'; pastille.className = 'pastille-etat'; }
+  else { pastille.textContent = 'Envoyés : en attente du prochain message du holter'; pastille.className = 'pastille-etat attente'; }
+  dessinerRegle(etat.apercu || s, d && p.statut !== 'muet' ? d.bpm_moy : null);
+  $('d-seuils').textContent = ESPACE === 'patient'
+    ? `Zone normale : ${s.bas1} à ${s.haut1} BPM. En dehors, votre holter le signale ; en dessous de ${s.bas3} ou au-dessus de ${s.haut3} BPM, votre médecin est prévenu immédiatement.`
+    : `Hors de la zone verte (${s.bas1}–${s.haut1} BPM) : vigilance, puis alerte si cela dure. ` +
+      `Hors de ${s.bas3}–${s.haut3} BPM : critique.`;
+  afficherAcces(p);
+  // Nouvelle mesure reçue en mode « période glissante » : on recharge l'historique
+  if (d && etat.dernierT !== null && d.t !== etat.dernierT && etat.periode.glissante) chargerHistorique();
+  etat.dernierT = d ? d.t : null;
+}
+
+// Règle des seuils : les cinq zones sur une échelle de 30 à 200 BPM, avec un repère pour le BPM actuel
+function dessinerRegle(s, bpm) {
+  const min = 30, max = Math.max(200, s.haut3 + 20);
+  const pc = (v) => (Math.min(max, Math.max(min, v)) - min) / (max - min) * 100;
+  const zones = [[min, s.bas3, 'z-crit', 'critique'], [s.bas3, s.bas1, 'z-vig', 'vigilance'], [s.bas1, s.haut1, 'z-ok', 'normal'],
+                 [s.haut1, s.haut3, 'z-vig', 'vigilance'], [s.haut3, max, 'z-crit', 'critique']];
+  $('regle').replaceChildren(...zones.map(([a, b, cls, nom]) => {
+    const largeur = pc(b) - pc(a);
+    const el = creer('span', { class: cls, style: `width:${largeur}%`, title: `${nom} : ${a}–${b} BPM` }, largeur > 9 ? nom : '');
+    return el;
+  }));
+  const axe = $('regle-axe');
+  axe.replaceChildren(...[s.bas3, s.bas1, s.haut1, s.haut3].map(v => creer('b', { style: `left:${pc(v)}%` }, String(v))));
+  const cadre = $('regle').parentElement;
+  cadre.querySelector('.repere')?.remove();
+  if (bpm !== null && bpm !== undefined) {
+    const r = creer('div', { class: 'repere', style: `left:${pc(bpm)}%` });
+    r.appendChild(creer('em', {}, `${bpm} BPM`));
+    cadre.appendChild(r);
+  }
+}
+
+
+// ---------- Accès du patient à sa page (créé par son médecin) ----------
+function afficherAcces(p) {
+  if (!$('bloc-acces')) return;
+  if (etat.accesPour !== p.id) {                           // autre patient : on efface le mot de passe affiché
+    etat.accesPour = p.id; etat.accesConfirmer = false;
+    $('a-resultat').hidden = true; $('a-info').textContent = ''; $('a-info').classList.remove('erreur');
+  }
+  const etatAcces = $('a-etat');
+  if (p.acces) {
+    etatAcces.textContent = '✓ Accès activé'; etatAcces.className = 'pastille-etat';
+    $('a-texte').textContent = `Le patient se connecte avec l'identifiant « ${p.acces} » et ne voit que ses propres données.`;
+    $('a-creer').textContent = etat.accesConfirmer ? 'Confirmer : nouveau mot de passe' : 'Réinitialiser le mot de passe';
+  } else {
+    etatAcces.textContent = 'Pas encore créé'; etatAcces.className = 'pastille-etat apercu';
+    $('a-texte').textContent = 'Crée un compte pour que le patient suive son rythme sur sa propre page (lecture seule).';
+    $('a-creer').textContent = 'Créer l\'accès du patient';
+  }
+}
+if ($('a-creer')) $('a-creer').addEventListener('click', async () => {
+  const p = etat.patients.find(x => x.id === etat.selection);
+  if (!p) return;
+  if (p.acces && !etat.accesConfirmer) { etat.accesConfirmer = true; afficherAcces(p); return; }   // 2e clic pour confirmer
+  etat.accesConfirmer = false;
+  $('a-creer').disabled = true;
+  const info = $('a-info'); info.textContent = ''; info.classList.remove('erreur');
+  try {
+    const r = await fetch(`/api/patients/${p.id}/acces`, { method: 'POST' });
+    if (r.status === 401) { location.href = '/login?expire=1'; return; }
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.erreur || `Erreur ${r.status}`);
+    $('a-ident').textContent = d.identifiant;
+    $('a-mdp').textContent = d.mdp;
+    $('a-resultat').hidden = false;
+    await rafraichir();
+  } catch (err) {
+    info.textContent = err.message; info.classList.add('erreur');
+  } finally {
+    $('a-creer').disabled = false;
+    afficherAcces(etat.patients.find(x => x.id === etat.selection) || p);
+  }
+});
+
+// ---------- Seuils à distance (M5, S8) ----------
+const CHAMPS_SEUILS = ['bas3', 'bas1', 'haut1', 'haut3'];
+function lireChamps() { return Object.fromEntries(CHAMPS_SEUILS.map(c => [c, Number($('s-' + c).value)])); }
+function seuilsValides(v) {
+  return CHAMPS_SEUILS.every(c => Number.isInteger(v[c])) &&
+         v.bas3 >= 30 && v.bas3 < v.bas1 && v.bas1 < v.haut1 && v.haut1 < v.haut3 && v.haut3 <= 220;
+}
+function remplirSeuils() {
+  const p = etat.patients.find(x => x.id === etat.selection);
+  if (!p || !$('f-seuils')) return;
+  etat.apercu = null;
+  for (const c of CHAMPS_SEUILS) $('s-' + c).value = p.seuils[c];
+  $('s-info').textContent = '';
+  $('s-info').classList.remove('erreur');
+  afficherFiche();
+}
+// Aperçu en direct : la règle se redessine pendant la saisie, avant l'envoi
+if ($('f-seuils')) $('f-seuils').addEventListener('input', () => {
+  const p = etat.patients.find(x => x.id === etat.selection);
+  if (!p) return;
+  const v = lireChamps();
+  const identique = CHAMPS_SEUILS.every(c => v[c] === p.seuils[c]);
+  etat.apercu = seuilsValides(v) && !identique ? v : null;
+  afficherFiche();
+});
+if ($('f-seuils')) $('f-seuils').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const v = lireChamps();
+  const info = $('s-info');
+  info.classList.remove('erreur');
+  // Même règle que le serveur et l'Arduino : 30 ≤ critique bas < vigilance bas < vigilance haut < critique haut ≤ 220
+  if (!seuilsValides(v)) {
+    info.textContent = 'Il faut 30 ≤ critique bas < vigilance bas < vigilance haut < critique haut ≤ 220.';
+    info.classList.add('erreur');
+    return;
+  }
+  $('s-envoyer').disabled = true;
+  try {
+    const r = await fetch(`/api/patients/${etat.selection}/seuils`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(v)
+    });
+    if (r.status === 401) { location.href = '/login?expire=1'; return; }
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.erreur || `Erreur ${r.status}`);
+    etat.apercu = null;
+    info.textContent = d.message;
+    await rafraichir();
+    tracerTout();                                           // les zones du graphique suivent les nouveaux seuils
+  } catch (err) {
+    info.textContent = err.message;
+    info.classList.add('erreur');
+  } finally {
+    $('s-envoyer').disabled = false;
+  }
+});
+
+// ---------- Historique (P3, P4, P5) ----------
+function bornesPeriode() {
+  if (etat.periode.glissante) {
+    const fin = maintenantServeur();
+    const heures = etat.periode.heures === 'auto' ? 24 : etat.periode.heures;
+    return { debut: fin - heures * 3600000, fin };
+  }
+  return { debut: etat.periode.debut, fin: etat.periode.fin };
+}
+async function chargerHistorique() {
+  const id = etat.selection;
+  if (!id) return;
+  const { debut, fin } = bornesPeriode();
+  $('h-debut').value = versChampDate(debut);
+  $('h-fin').value = versChampDate(fin);
+  document.querySelectorAll('[data-heures]').forEach(b =>
+    b.classList.toggle('actif', etat.periode.glissante && String(etat.periode.heures) === b.dataset.heures));
+  $('h-erreur').hidden = true;
+  try {
+    const q = `debut=${Math.round(debut)}&fin=${Math.round(fin)}`;
+    const avecMessages = !!$('h-notifs');                     // les messages Telegram ne concernent que le médecin
+    const [h, n] = await Promise.all([
+      api(`/api/patients/${id}/historique?${q}`),
+      avecMessages ? api(`/api/patients/${id}/notifications?${q}`) : null
+    ]);
+    if (id !== etat.selection) return;                       // l'utilisateur a changé de patient entre-temps
+    afficherHistorique(h);
+    if (avecMessages) afficherNotifications(n.notifications);
+  } catch (e) {
+    $('h-erreur').textContent = e.message;
+    $('h-erreur').hidden = false;
+  }
+}
+// Mode « Auto » : on charge 24 h mais on zoome sur la partie où il y a des mesures (au moins 10 min)
+function fenetreAffichee(h) {
+  if (!(etat.periode.glissante && etat.periode.heures === 'auto') || !h.mesures.length) return { debut: h.debut, fin: h.fin, zoom: false };
+  const etendue = Math.max((h.fin - h.mesures[0].t) * 1.08, 10 * 60000);
+  const debut = Math.max(h.debut, h.fin - etendue);
+  return { debut, fin: h.fin, zoom: debut > h.debut };
+}
+function afficherHistorique(h) {
+  etat.histo = h;
+  const r = h.resume;
+  const pc = r.nb_mesures ? Math.round(100 * r.nb_alertes / r.nb_mesures) : 0;
+  const cases = [[r.nb_mesures, 'mesures reçues'], [r.bpm_moy ?? '–', 'BPM moyen'], [r.bpm_min ?? '–', 'BPM minimum'],
+                 [r.bpm_max ?? '–', 'BPM maximum'], [r.nb_alertes, `en alerte (${pc} %)`]];
+  $('h-stats').replaceChildren(...cases.map(([v, l]) => { const c = creer('div'); c.append(creer('b', {}, String(v)), creer('span', {}, l)); return c; }));
+  const f = fenetreAffichee(h);
+  $('h-fenetre').textContent = (f.zoom ? `Zoom automatique sur les mesures : depuis ${heure(f.debut, true)}. ` : '') +
+    (h.tronque ? 'Période tronquée à 5 000 mesures.' : '');
+  tracerTout();
+  afficherAlertes(h.alertes);
+}
+function bornesDonnees(valeurs, plancher, plafond, pas) {
+  return [Math.floor(Math.min(plancher, ...valeurs) / pas) * pas, Math.ceil(Math.max(plafond, ...valeurs) / pas) * pas];
+}
+function tracerTout() {
+  const h = etat.histo;
+  if (!h || $('detail').hidden) return;
+  const p = etat.patients.find(x => x.id === etat.selection);
+  const { debut, fin } = fenetreAffichee(h);
+  const coupure = 2.5 * etat.periode_s * 1000;               // un trou plus long = holter muet : la ligne est coupée
+  const s = p ? (etat.apercu || p.seuils) : null;
+  const visibles = h.mesures.filter(m => m.t >= debut && m.t <= fin);
+
+  // Échelle BPM : les seuils et les mesures restent toujours visibles
+  const bpms = visibles.flatMap(m => m.bpm_moy > 0 ? [m.bpm_min, m.bpm_max] : [0]);
+  let [yMin, yMax] = bornesDonnees(bpms, (s ? s.bas3 : 40) - 10, (s ? s.haut3 : 150) + 10, 10);
+  yMin = Math.max(0, yMin); yMax = Math.min(240, yMax);
+  tracer($('g-bpm'), $('i-bpm'), {
+    debut, fin, coupure, yMin, yMax, margeDroite: $('g-bpm').clientWidth < 500 ? 66 : 82,
+    zones: s ? [[-Infinity, s.bas3, 'crit', 'critique'], [s.bas3, s.bas1, 'vig', 'vigilance'], [s.bas1, s.haut1, 'ok', 'normal'],
+                [s.haut1, s.haut3, 'vig', 'vigilance'], [s.haut3, Infinity, 'crit', 'critique']] : [],
+    points: h.mesures.map(m => ({ t: m.t, v: m.bpm_moy, bas: m.bpm_min, haut: m.bpm_max,
+                                  cls: m.bpm_moy === 0 ? 'nul' : 'n' + m.niveau, signale: m.bpm_moy === 0 || m.niveau > 0 })),
+    texte: (pt) => [heure(pt.t, true), `${pt.v} BPM`, `min ${pt.bas} · max ${pt.haut}`, pt.v === 0 ? 'BPM nul' : NIVEAUX[Number(pt.cls.slice(1))] || '']
+  });
+  const radio = h.mesures.filter(m => m.rssi !== null);
+  const radioVis = radio.filter(m => m.t >= debut && m.t <= fin);
+  const [rMin, rMax] = bornesDonnees(radioVis.map(m => m.rssi), -125, -70, 10);
+  tracer($('g-rssi'), $('i-rssi'), {
+    debut, fin, coupure, serie2: true, yMin: rMin, yMax: rMax, margeDroite: 54, petit: true,
+    zones: [[-Infinity, -115, 'crit', 'faible'], [-115, -100, 'vig', 'moyen'], [-100, Infinity, 'ok', 'bon']],
+    points: radio.map(m => ({ t: m.t, v: m.rssi, sf: m.sf })),
+    texte: (pt) => [heure(pt.t, true), `${pt.v} dBm`, `Liaison ${QUALITE.find(q => pt.v >= q.min).mot}`]
+  });
+  const [nMin, nMax] = bornesDonnees(radioVis.map(m => m.snr), -15, 10, 5);
+  tracer($('g-snr'), $('i-snr'), {
+    debut, fin, coupure, serie2: true, yMin: nMin, yMax: nMax, margeDroite: 54, petit: true,
+    zones: [[-Infinity, -10, 'crit', 'faible'], [-10, 0, 'vig', 'moyen'], [0, Infinity, 'ok', 'bon']],
+    points: radio.map(m => ({ t: m.t, v: m.snr, sf: m.sf })),
+    texte: (pt) => [heure(pt.t, true), `${Number(pt.v).toFixed(1)} dB`, `SF${pt.sf ?? '?'}`]
+  });
+}
+// P4 : les mesures en alerte qui se suivent sont regroupées en un seul épisode (début, durée, pire niveau)
+function episodes(alertes, coupure) {
+  const liste = [];
+  for (const a of alertes) {
+    const gravite = a.bpm_moy === 0 ? 4 : a.niveau;
+    const e = liste[liste.length - 1];
+    if (e && a.t - e.fin <= coupure) {
+      e.fin = a.t; e.nb++;
+      e.gravite = Math.max(e.gravite, gravite);
+      e.bpm_min = Math.min(e.bpm_min, a.bpm_min); e.bpm_max = Math.max(e.bpm_max, a.bpm_max);
+    } else {
+      liste.push({ debut: a.t, fin: a.t, nb: 1, gravite, bpm_min: a.bpm_min, bpm_max: a.bpm_max });
+    }
+  }
+  return liste.reverse();                                  // le plus récent en premier
+}
+function duree(ms) {
+  const min = Math.round(ms / 60000);
+  return min < 1 ? '< 1 min' : min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}`;
+}
+function afficherAlertes(alertes) {
+  const zone = $('h-alertes');
+  const eps = episodes(alertes, 2.5 * etat.periode_s * 1000);
+  if (!eps.length) { zone.replaceChildren(creer('p', { class: 'resume' }, 'Aucune alerte sur cette période.')); return; }
+  const table = creer('table');
+  const tete = creer('tr');
+  ['Début', 'Durée', 'Pire niveau', 'BPM min – max', 'Mesures'].forEach(t => tete.appendChild(creer('th', {}, t)));
+  table.appendChild(creer('thead')).appendChild(tete);
+  const corps = table.appendChild(creer('tbody'));
+  const STATUTS = ['normal', 'vigilance', 'alerte', 'critique', 'bpm_nul'];
+  for (const e of eps.slice(0, 8)) {
+    const tr = creer('tr');
+    const statut = STATUTS[e.gravite] || 'normal';
+    tr.append(creer('td', {}, heure(e.debut, true)), creer('td', { class: 'nombre' }, duree(e.fin - e.debut + etat.periode_s * 1000)));
+    tr.appendChild(creer('td')).appendChild(creer('span', { class: 'badge', 'data-statut': statut }, LIBELLES[statut]));
+    tr.append(creer('td', { class: 'nombre' }, `${e.bpm_min} – ${e.bpm_max}`), creer('td', { class: 'nombre' }, e.nb));
+    corps.appendChild(tr);
+  }
+  zone.replaceChildren(table);
+  if (eps.length > 8) zone.appendChild(creer('p', { class: 'resume' },
+    `+ ${eps.length - 8} épisode(s) plus ancien(s) sur cette période : choisis une période plus courte pour les voir.`));
+}
+function afficherNotifications(notifs) {
+  const ul = $('h-notifs');
+  if (!notifs.length) { ul.replaceChildren(creer('li', { class: 'resume' }, 'Aucun message envoyé sur cette période.')); return; }
+  ul.replaceChildren(...notifs.map(n => {
+    const li = creer('li');
+    li.append(creer('time', {}, `${heure(n.t, true)} · ${TYPES_NOTIF[n.type] || n.type}`), document.createTextNode(n.message));
+    return li;
+  }));
+}
+
+// ---------- Graphique SVG maison (aucune bibliothèque en ligne : N5) ----------
+// Zones colorées (normal / vigilance / critique), bande min–max, points colorés par niveau,
+// trous grisés quand le holter s'est tu, infobulle qui suit le curseur.
+const PAS_TEMPS = [5, 10, 15, 30, 60, 120, 180, 360, 720, 1440, 2880].map(m => m * 60000);
+function texteSvg(svg, attributs, contenu) {
+  const t = svgEl('text', attributs); t.textContent = contenu; svg.appendChild(t); return t;
+}
+function tracer(svg, bulle, o) {
+  const L = svg.clientWidth || 600, H = svg.clientHeight || 200;
+  if (!svg.clientWidth) return;                              // fiche masquée : on redessinera plus tard
+  const m = { g: 44, d: o.margeDroite || 16, h: 10, b: 26 };
+  const larg = L - m.g - m.d, haut = H - m.h - m.b;
+  svg.setAttribute('viewBox', `0 0 ${L} ${H}`);
+  svg.replaceChildren();
+  bulle.hidden = true;
+  const x = (t) => m.g + (t - o.debut) / (o.fin - o.debut) * larg;
+  const y = (v) => H - m.b - (Math.min(o.yMax, Math.max(o.yMin, v)) - o.yMin) / (o.yMax - o.yMin) * haut;
+
+  // 1. Zones colorées + valeur des seuils et nom des zones dans la marge droite
+  let dernierRepere = -100;
+  for (const [a, b, cls, nom] of o.zones || []) {
+    const yh = y(Math.min(b, o.yMax)), yb = y(Math.max(a, o.yMin));
+    if (yb - yh <= 0) continue;
+    svg.appendChild(svgEl('rect', { x: m.g, y: yh, width: larg, height: yb - yh, class: 'g-zone-' + cls }));
+    if (yb - yh >= 34) texteSvg(svg, { x: L - m.d + 8, y: (yh + yb) / 2 + 4, class: 'g-zone-texte ' + cls }, nom);
+  }
+  for (const [a] of (o.zones || []).slice(1)) {             // frontières = seuils
+    if (a <= o.yMin || a >= o.yMax) continue;
+    svg.appendChild(svgEl('line', { x1: m.g, x2: L - m.d, y1: y(a), y2: y(a), class: 'g-frontiere' }));
+    if (Math.abs(y(a) - dernierRepere) >= 13 && !o.petit) {
+      texteSvg(svg, { x: L - m.d + 8, y: y(a) + 4, class: 'g-texte g-seuil' }, `${a}`);
+      dernierRepere = y(a);
+    }
+  }
+
+  // 2. Graduations verticales « rondes »
+  const etendue = o.yMax - o.yMin;
+  const nbMax = Math.max(3, Math.floor(haut / 42));
+  const pas = [1, 2, 5, 10, 20, 25, 50, 100].find(p => etendue / p <= nbMax) || 100;
+  for (let v = Math.ceil(o.yMin / pas) * pas; v <= o.yMax; v += pas) {
+    svg.appendChild(svgEl('line', { x1: m.g, x2: L - m.d, y1: y(v), y2: y(v), class: 'g-grille' }));
+    texteSvg(svg, { x: m.g - 8, y: y(v) + 4, 'text-anchor': 'end', class: 'g-texte' }, String(v));
+  }
+
+  // 3. Graduations de temps alignées sur des heures rondes ; minuit affiche la date
+  const nbT = Math.max(3, Math.floor(larg / 80));
+  const pasT = PAS_TEMPS.find(p => (o.fin - o.debut) / p <= nbT) || PAS_TEMPS[PAS_TEMPS.length - 1];
+  const minuit = new Date(o.debut); minuit.setHours(0, 0, 0, 0);
+  let t = minuit.getTime() + Math.ceil((o.debut - minuit.getTime()) / pasT) * pasT;
+  for (; t <= o.fin; t += pasT) {
+    const px = x(t);
+    if (px < m.g + 16 || px > L - m.d - 16) continue;
+    svg.appendChild(svgEl('line', { x1: px, x2: px, y1: m.h, y2: H - m.b, class: 'g-grille' }));
+    const dt = new Date(t);
+    const jour = dt.getHours() === 0 && dt.getMinutes() === 0;
+    texteSvg(svg, { x: px, y: H - 7, 'text-anchor': 'middle', class: jour ? 'g-jour' : 'g-texte' },
+             jour ? dt.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: '2-digit' })
+                  : dt.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }));
+  }
+  svg.appendChild(svgEl('line', { x1: m.g, x2: L - m.d, y1: H - m.b, y2: H - m.b, class: 'g-axe' }));
+
+  const pts = o.points.filter(p => p.v !== null && p.v !== undefined && p.t >= o.debut && p.t <= o.fin);
+
+  // 4. Trous : avant la première mesure, entre deux mesures trop espacées, après la dernière
+  const trous = [];
+  if (!pts.length) trous.push([o.debut, o.fin, 'aucune mesure']);
+  else {
+    if (pts[0].t - o.debut > o.coupure) trous.push([o.debut, pts[0].t, 'aucune mesure']);
+    for (let i = 1; i < pts.length; i++) if (pts[i].t - pts[i - 1].t > o.coupure) trous.push([pts[i - 1].t, pts[i].t, 'holter muet']);
+    if (o.fin - pts[pts.length - 1].t > o.coupure) trous.push([pts[pts.length - 1].t, o.fin, 'holter muet']);
+  }
+  for (const [a, b, nom] of trous) {
+    const xa = x(a), xb = x(b);
+    svg.appendChild(svgEl('rect', { x: xa, y: m.h, width: Math.max(0, xb - xa), height: haut, class: 'g-trou' }));
+    if (xb - xa > (o.petit ? 80 : 96)) texteSvg(svg, { x: (xa + xb) / 2, y: m.h + haut / 2 + 4, 'text-anchor': 'middle', class: 'g-trou-texte' }, nom);
+  }
+  if (!pts.length) return;
+
+  // 5. Courbe : coupée à chaque trou, avec la bande min–max derrière
+  const segments = [[pts[0]]];
+  for (let i = 1; i < pts.length; i++) {
+    if (pts[i].t - pts[i - 1].t > o.coupure) segments.push([]);
+    segments[segments.length - 1].push(pts[i]);
+  }
+  const serie = o.serie2 ? ' serie2' : '';
+  for (const seg of segments) {
+    if (seg[0].bas !== undefined && seg.length > 1) {
+      const dessus = seg.map(p => `${x(p.t)},${y(p.haut)}`), dessous = seg.slice().reverse().map(p => `${x(p.t)},${y(p.bas)}`);
+      svg.appendChild(svgEl('polygon', { points: dessus.concat(dessous).join(' '), class: 'g-bande' }));
+    }
+    if (seg.length > 1) svg.appendChild(svgEl('polyline', { points: seg.map(p => `${x(p.t)},${y(p.v)}`).join(' '), class: 'g-ligne' + serie }));
+  }
+  // Points : tous quand ils sont espacés, sinon seulement ceux en alerte et les points isolés
+  const espaces = pts.length * 9 < larg;
+  const r = o.petit ? 3.2 : 4;
+  for (const seg of segments) for (const p of seg) {
+    if (espaces || p.signale || seg.length === 1)
+      svg.appendChild(svgEl('circle', { cx: x(p.t), cy: y(p.v), r: p.signale ? r + 0.8 : r, class: 'g-pt ' + (p.cls || '') + serie }));
+  }
+  const der = pts[pts.length - 1];                         // dernière mesure mise en avant
+  svg.appendChild(svgEl('circle', { cx: x(der.t), cy: y(der.v), r: r + 5, class: 'g-halo' + serie }));
+  svg.appendChild(svgEl('circle', { cx: x(der.t), cy: y(der.v), r: r + 1, class: 'g-pt ' + (der.cls || '') + serie }));
+
+  // 6. Survol : ligne verticale, point entouré et infobulle près du curseur
+  const curseur = svgEl('line', { y1: m.h, y2: H - m.b, class: 'g-curseur', visibility: 'hidden' });
+  const focus = svgEl('circle', { r: r + 2.5, class: 'g-focus', visibility: 'hidden' });
+  svg.append(curseur, focus);
+  svg.onpointermove = (e) => {
+    const rect = svg.getBoundingClientRect();
+    const px = (e.clientX - rect.left) * L / rect.width;
+    let proche = pts[0];
+    for (const p of pts) if (Math.abs(x(p.t) - px) < Math.abs(x(proche.t) - px)) proche = p;
+    const cx = x(proche.t), cy = y(proche.v);
+    curseur.setAttribute('x1', cx); curseur.setAttribute('x2', cx); curseur.setAttribute('visibility', 'visible');
+    focus.setAttribute('cx', cx); focus.setAttribute('cy', cy); focus.setAttribute('visibility', 'visible');
+    const lignes = o.texte(proche).filter(Boolean);
+    bulle.replaceChildren(creer('strong', {}, lignes[0]), ...lignes.slice(1).map(l => creer('div', {}, l)));
+    bulle.hidden = false;
+    const k = rect.width / L, w = bulle.offsetWidth;
+    bulle.style.left = Math.min(rect.width - w / 2 - 4, Math.max(w / 2 + 4, cx * k)) + 'px';
+    bulle.style.top = cy * k + 'px';
+    bulle.classList.toggle('dessous', cy * k < bulle.offsetHeight + 18);
+  };
+  svg.onpointerleave = () => { curseur.setAttribute('visibility', 'hidden'); focus.setAttribute('visibility', 'hidden'); bulle.hidden = true; };
+}
+
+// ---------- Boucle de rafraîchissement ----------
+async function rafraichir() {
+  try {
+    const d = await api('/api/patients');
+    etat.ecart = d.maj - Date.now();
+    etat.periode_s = d.periode_s;
+    etat.patients = d.patients;
+    afficherListe();
+    afficherBandeau();
+    afficherFiche();
+    $('maj').textContent = `Mis à jour à ${new Date().toLocaleTimeString('fr-FR')}`;
+  } catch (e) {
+    if (e.message === 'non connecté') return;
+    $('bandeau').hidden = false;
+    $('bandeau').classList.add('hors-ligne');
+    $('bandeau').textContent = `Serveur injoignable (${e.message}) : nouvel essai dans 5 s.`;
+  }
+}
+
+document.querySelectorAll('[data-heures]').forEach(b => b.addEventListener('click', () => {
+  etat.periode = { glissante: true, heures: b.dataset.heures === 'auto' ? 'auto' : Number(b.dataset.heures) };
+  chargerHistorique();
+}));
+$('h-afficher').addEventListener('click', () => {
+  const debut = Date.parse($('h-debut').value), fin = Date.parse($('h-fin').value);
+  if (!Number.isFinite(debut) || !Number.isFinite(fin)) return;
+  etat.periode = { glissante: false, debut, fin };
+  chargerHistorique();
+});
+$('deconnexion').addEventListener('click', async () => {
+  await fetch('/api/logout', { method: 'POST' });
+  location.href = '/login';
+});
+brancherCoeur($('d-coeur'));
+// Redessine les graphiques quand leur largeur change (fenêtre redimensionnée, téléphone tourné)
+let largeurGraphe = 0;
+new ResizeObserver(() => {
+  const l = $('g-bpm').clientWidth;
+  if (l && l !== largeurGraphe) { largeurGraphe = l; requestAnimationFrame(tracerTout); }
+}).observe($('g-bpm'));
+
+(async function demarrer() {
+  try {
+    const moi = await api('/api/moi');
+    if ((moi.role === 'patient') !== (ESPACE === 'patient')) { location.href = moi.role === 'patient' ? '/patient' : '/medecin'; return; }
+    $('medecin').textContent = moi.nom;
+  } catch { return; }
+  await rafraichir();
+  if (etat.patients.length && etat.selection === null) selectionner(etat.patients[0].id, false);
+  setInterval(rafraichir, RAFRAICHISSEMENT_MS);
+  setInterval(() => {                                       // « il y a … » avance chaque seconde
+    for (const p of etat.patients) { const c = etat.cartes.get(p.id); if (c && p.dernier) c.quand.textContent = age(p.dernier.t); }
+    const p = etat.patients.find(x => x.id === etat.selection);
+    if (p && p.dernier) $('d-age').textContent = age(p.dernier.t);
+  }, 1000);
+})();
+</script>
+</body>
+</html>

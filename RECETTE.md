@@ -1,0 +1,46 @@
+# Recette du holter connecté
+
+Checklist du cahier des charges (section 9). Les lignes marquées **auto** sont vérifiées par `node tests\recette.js` ; les autres se prouvent par une capture d'écran ou une courte vidéo, à ranger dans le carnet de bord.
+
+Avant la recette : Node-RED lancé, compte médecin créé, onglet 9 : « Créer 4 patients virtuels » puis « Démarrer le générateur ».
+
+## Connexion et sécurité
+
+| ✔ | Test | Exigences | Comment | Preuve |
+|---|---|---|---|---|
+| ☐ | Le médecin se connecte et arrive sur sa liste de patients | C1 | auto + navigateur | capture de `/medecin` |
+| ☐ | Le patient se connecte et arrive sur sa propre fiche | C1 | auto + navigateur (accès créé depuis la fiche) | capture de `/patient` |
+| ☐ | Après déconnexion, le bouton « retour » ne redonne pas accès aux données | C2 | auto (ancien cookie refusé, 401) + navigateur | vidéo : déconnexion puis retour |
+| ☐ | Un patient qui remplace son numéro par celui d'un autre dans l'URL de l'API reçoit 403 | S3 | auto | capture de `/api/patients/1` ouvert par le patient |
+| ☐ | Aucun mot de passe en clair dans la base | S1 | manuel : onglet 4, « Afficher les comptes » : la colonne commence par `scrypt$` | capture du nœud debug |
+| ☐ | Aucune clé TTN dans le dépôt Git | S6 | manuel : `git grep -n -E "NNSXS\.[A-Z0-9]{10}"` ne renvoie rien | capture de la commande |
+| ☐ | 5 mauvais mots de passe bloquent le compte 5 min | C4 | auto | sortie du script |
+
+## Données et pages
+
+| ✔ | Test | Exigences | Comment | Preuve |
+|---|---|---|---|---|
+| ☐ | Un uplink du holter apparaît sur les deux pages en moins de 10 s | N1 | auto (mesure disponible en moins de 1 s, pages rafraîchies toutes les 5 s) + chronomètre avec le vrai holter | vidéo : moniteur série et page côte à côte |
+| ☐ | Fichier NSR : le cœur bat à environ 90 BPM, en rouge vif | A1, A2 | manuel, PicoECG-Sim | vidéo |
+| ☐ | Fichier SVTA ou IVR : la couleur et la vitesse du cœur changent | A2 | manuel, PicoECG-Sim | vidéo |
+| ☐ | Simulateur arrêté : « holter muet », le cœur devient gris et s'arrête | M3, A2 | manuel (ou M. Bernard, patient virtuel muet 6 min toutes les 30 min) | capture + message Telegram du vrai holter |
+| ☐ | Historique : une période choisie (début, fin) affiche le BPM et les alertes | P3, P4 | auto + navigateur | capture |
+| ☐ | RSSI, SNR et SF visibles sur les deux pages | P5 | auto + navigateur | captures |
+| ☐ | Un seuil modifié par le médecin passe de « envoyé » à « appliqué », et l'alarme de la carte change | M5 | manuel avec le vrai holter (auto pour un patient virtuel) | vidéo : page + moniteur série (ligne `S,…`) |
+| ☐ | Avec 2 patients virtuels actifs, le médecin voit les cartes triées par gravité | D3, M2 | auto | capture de la liste |
+| ☐ | Les pages s'affichent correctement sur téléphone | N4 | manuel : téléphone sur le même réseau, `http://<ip-du-PC>:1880/login` | captures |
+
+## Exigences complémentaires vérifiées par le script
+
+| Exigences | Test |
+|---|---|
+| S2 | Cookie HttpOnly et SameSite=Strict ; jeton inventé refusé ; réponse du mot de passe provisoire non mise en cache |
+| S3 | Le patient ne reçoit que sa fiche ; 403 sur l'historique d'un autre, sur les messages Telegram, sur les seuils et sur la création de compte |
+| S8 | Seuils dans le désordre ou hors de 30–220 refusés (400) |
+| N3 | Historique de 24 h servi en moins de 1 s |
+| N6 | Liste servie en moins de 1 s (à lancer avec 20 patients virtuels) |
+| D2 | Manuel : onglet 2, « Test : holter inconnu » : ligne « Holter inconnu » dans le journal, aucune erreur |
+
+## Résultat de référence
+
+Lors du développement (Node-RED 4 local, 4 patients virtuels et le holter de test) : **36 tests sur 36 réussis**, historique de 24 h servi en 8 ms, liste de 21 patients en 6 ms, mesure disponible 0,4 à 0,8 s après sa réception. À refaire sur la machine de démonstration avant la soutenance.

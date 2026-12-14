@@ -1,0 +1,38 @@
+Légendes proposées pour les figures du rapport
+===============================================
+
+Diagrammes (dossier docs/diagrammes : chaque figure en PNG haute définition et en SVG vectoriel,
+net à tout zoom, accepté par Word et par LaTeX avec le paquet svg)
+
+01-cas-utilisation      Figure 1 - Diagramme de cas d'utilisation. En vert : fonctions réalisées ; en pointillés : étape 8 et suite.
+02-architecture         Figure 2 - Architecture du système : du capteur au médecin, avec le chemin retour des seuils (pointillés bleus).
+03-sequence-mesure-alerte  Figure 3 - Diagramme de séquence : traitement d'une mesure, de l'Arduino à l'alerte Telegram.
+04-sequence-seuils      Figure 4 - Diagramme de séquence : réglage des seuils à distance et accusé d'application (cfg_ver).
+05-etats-alarme         Figure 5 - Diagramme d'états des niveaux d'alarme calculés par l'Arduino.
+06-activite-detection   Figure 6 - Diagramme d'activité : boucle de mesure et de détection des battements (250 Hz).
+07-donnees              Figure 7 - Modèle de données de la base SQLite.
+08-avancement           Figure 8 - Avancement : réalisé, prévu au cahier des charges et améliorations possibles.
+
+Schéma 3D (dossier docs/schema-3d/captures)
+
+3d-etape-0   Figure 9 - Vue d'ensemble du schéma 3D interactif (8 équipements, deux sens de circulation).
+3d-etape-1   Étape 1 - Le signal cardiaque (PicoECG-Sim).
+3d-etape-2   Étape 2 - Mesure et détection sur The Things Uno.
+3d-etape-3   Étape 3 - Émission LoRa.
+3d-etape-4   Étape 4 - La passerelle.
+3d-etape-5   Étape 5 - The Things Network.
+3d-etape-6   Étape 6 - Node-RED et la base SQLite.
+3d-etape-7   Étape 7 - Le médecin et Telegram.
+3d-etape-8   Étape 8 - Le retour des seuils (downlink).
+
+docs/schema-3d/index.html : la page 3D complète, à publier telle quelle (GitHub Pages par exemple).
+Elle charge three.js depuis Internet : il faut une connexion pour l'afficher.
+
+Captures des pages (dossier docs/captures, données de patients virtuels)
+
+page-connexion-telephone   Page de connexion sur téléphone.
+page-medecin               Espace médecin : patients triés par gravité, fiche, règle des seuils.
+page-medecin-complete      Espace médecin, page entière (graphiques, épisodes, accès du patient).
+page-patient               Espace patient : ses seules données, seuils en lecture seule.
+page-patient-complete      Espace patient, page entière.
+page-patient-telephone     Espace patient sur téléphone (exigence N4).

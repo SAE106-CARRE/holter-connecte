@@ -1,0 +1,80 @@
+# Holter connecté : contexte pour Claude Code
+
+Ce fichier est lu automatiquement par Claude Code à l'ouverture du dossier. Il résume tout le projet pour reprendre le travail sans l'historique de la conversation.
+
+## Qui et comment travailler
+
+- Projet d'Enzo Bonnin, Master Informatique (Avignon Université), UCE « Application IoT » : holter ECG connecté en LoRaWAN, avec rapport et soutenance.
+- Toujours répondre **en français**, avec des explications simples et des étapes courtes. Dire « ce que tu dois voir » après chaque action manuelle.
+- PC sous **Windows**, dossier utilisateur `C:\Users\enzob`. Utiliser **cmd**, pas PowerShell (PowerShell bloque npm et `&&`). Écrire `%USERPROFILE%` dans les commandes.
+- Après chaque modification : relancer Node-RED, puis la recette (`node tests\recette.js`), et dire ce qui a été testé.
+- Enzo doit comprendre chaque ligne pour la soutenance : expliquer les choix, ne pas cacher de complexité.
+
+## Règles de sécurité (impératives)
+
+- **Aucun secret** dans le dépôt, les commits, les flows ou le rapport : AppKey du holter, clé d'API TTN (`NNSXS.…`), jeton du bot Telegram, mots de passe.
+- Ne jamais ouvrir, modifier ni afficher : `%USERPROFILE%\.node-red\flows_cred.json`, `.config.*.json`, `settings.js` (contient `adminAuth`), `arduino/holter_ecg/secrets.h`.
+- La base `%USERPROFILE%\.node-red\holter.db` contient les données : la **copier avant** tout changement de schéma (`copy holter.db holter-sauvegarde.db`).
+- Pas de downlink TTN inutile : 10 downlinks par jour et par holter au maximum (le serveur s'arrête à 8).
+- Respecter le Fair Use TTN : 30 s de temps d'antenne par jour (1 trame de 6 octets par minute en SF7 = environ 30 s).
+
+## Architecture
+
+PicoECG-Sim (simulateur d'ECG, sur A0) → The Things Uno (Leonardo + RN2483) → LoRa 868 MHz → passerelle → The Things Network v3 (cluster eu1, application `holter-ecg-enzo`, appareil `holter-01-enzo`) → MQTT TLS 8883 → Node-RED 4 sur le PC → SQLite + Telegram + pages web.
+
+- Uplink port 1, 6 octets : `[bpm_moy, bpm_min, bpm_max, nb_alertes, niveau 0-3, cfg_ver]` (décodé par `ttn/formatter-uplink.js`).
+- Downlink port 10, 5 octets : `[bas1, haut1, bas3, haut3, version]`, envoyé avec `down/replace`, appliqué par l'Arduino au prochain uplink (classe A), écrit en EEPROM, confirmé par `cfg_ver`.
+- Alarmes de l'Arduino : vigilance si hors `[bas1 ; haut1]` depuis 10 s, alerte depuis 60 s, critique si hors `[bas3 ; haut3]` depuis 10 s ; aucun battement pendant 5 s → BPM = 0. Seuils par défaut 40 / 50 / 100 / 150.
+- Moniteur série de l'Arduino : `B,<bpm>` battement, `A,<niveau>,<sens>,<bpm>` changement d'alarme, `S,…` seuils appliqués, `G` envoi LoRa.
+
+## Fichiers
+
+| Chemin | Rôle |
+|---|---|
+| `node-red/flows.json` | Copie versionnée de tous les flows (9 onglets). La version active est `%USERPROFILE%\.node-red\flows.json`. |
+| `node-red/pages/medecin.html`, `patient.html` | Copie lisible des pages ; la référence est le nœud template dans `flows.json` (`tpl_medecin`, `tpl_patient`). Les deux pages partagent le même code, avec `const ESPACE = 'medecin'` ou `'patient'`. |
+| `arduino/holter_ecg/holter_ecg.ino` | Sketch du holter (`secrets.h` à côté, jamais versionné). |
+| `tests/recette.js` | Recette automatique (36 tests, Node 18+, sans dépendance). |
+| `RECETTE.md` | Checklist de la section 9 du cahier des charges. |
+| `docs/cahier-des-charges.md` | Exigences numérotées (C, M, P, A, D, T, S, N) : s'y référer avant d'ajouter une fonction. |
+| `docs/guide-de-realisation.md` | Guide initial du projet (chaîne locale Raspberry Pi, améliorations). |
+| `docs/diagrammes/` | Diagrammes en PNG et SVG ; à mettre à jour si le comportement change (ex. hystérésis → `05-etats-alarme`). |
+| `docs/captures/`, `docs/schema-3d/` | Captures des pages, schéma 3D (`index.html`) et ses captures. |
+| `docs/sujet/` | Sujet du prof et doc du PicoECG-Sim (local uniquement, ignoré par Git). |
+
+## Node-RED
+
+- Lancer : `node-red` dans cmd. Éditeur : http://localhost:1880. Pages : `/login`, `/medecin`, `/patient`.
+- Module : `node-red-node-sqlite`. Base : `C:/Users/enzob/.node-red/holter.db` (nœud de configuration `db_holter`).
+- Variables d'environnement (posées avec `setx`, lues avec `env.get`) : `TELEGRAM_TOKEN`, `TELEGRAM_CHAT_ID`, `HOLTER_PERIODE_S` (60), `MEDECIN_IDENTIFIANT`, `MEDECIN_NOM`, `MEDECIN_MDP` (à supprimer après la création du compte), `HOLTER_VIRTUELS`, `HOLTER_TELEGRAM_VIRTUELS`.
+- Onglets : 1 Base · 2 Ingestion · 3 Alertes Telegram · 4 Authentification · 5 API · 6 Page médecin · 7 Seuils à distance · 8 Page patient et accès · 9 Patients virtuels.
+- Nœuds clés : `fn_valider` (uplink → mesure), `fn_rattacher`, `fn_decider` (Telegram, anti-spam 15 min), `fn_muet`, sous-flow `sf_auth` (session + rôle, variable `ROLES`), `fn_formater` (statut, droits), `fn_downlink`, `fn_creer_acces`, `fn_v_generer`.
+- Routes : `GET /api/moi`, `GET /api/patients`, `GET /api/patients/:id`, `/:id/historique`, `/:id/notifications`, `POST /api/login`, `/api/logout`, `/api/patients/:id/seuils`, `/api/patients/:id/acces`.
+
+### Modifier les flows
+
+1. Modifier `node-red/flows.json` par un script (Python ou Node) qui cible les nœuds **par leur id**. Ne jamais réutiliser un id existant : deux nœuds de même id dans deux onglets ont déjà cassé `/api/patients` (requête envoyée au mauvais nœud).
+2. Vérifier : ids uniques, aucun fil vers un id inexistant, routes HTTP uniques, JavaScript des pages valide (`node --check`).
+3. Arrêter Node-RED (Ctrl+C), sauvegarder puis remplacer : `copy %USERPROFILE%\.node-red\flows.json %USERPROFILE%\.node-red\flows-sauvegarde.json`, puis `copy node-red\flows.json %USERPROFILE%\.node-red\flows.json`, puis relancer `node-red`.
+4. Pages : recharger avec Ctrl+Maj+R.
+
+## Arduino
+
+- Carte : Arduino Leonardo (`arduino:avr:leonardo`), bibliothèque TheThingsNetwork.
+- Avec arduino-cli (si installé) : `arduino-cli compile -b arduino:avr:leonardo arduino\holter_ecg` puis `arduino-cli upload -b arduino:avr:leonardo -p COMx arduino\holter_ecg` (trouver le port avec `arduino-cli board list`).
+
+## Sécurité déjà en place
+
+scrypt + sel unique, comparaison à temps constant, blocage 5 min après 5 échecs, cookie HttpOnly SameSite=Strict, session 8 h, contrôle d'accès sur chaque route (un patient ne voit que sa fiche, 403 sinon), SQL paramétré, `textContent` uniquement, seuils validés côté serveur et Arduino (30 ≤ bas3 < bas1 < haut1 < haut3 ≤ 220).
+
+## État du projet (14 décembre 2026)
+
+Réalisé : acquisition 250 Hz, détection et BPM, alarmes graduées, LoRaWAN OTAA, étapes 1 à 8 du cahier des charges (base, ingestion, Telegram, authentification, API, page médecin avec graphiques, seuils à distance, page patient, accès patient, patients virtuels, recette, dépôt Git), diagrammes UML, schéma 3D.
+
+À faire, par priorité :
+1. **Hystérésis des alarmes** (Arduino) : ne revenir au niveau inférieur que si le BPM reste au moins 3 BPM à l'intérieur du seuil pendant 10 s. Adapter le générateur virtuel (`niveauDe` dans `fn_v_creer` et `fn_v_generer`) et le diagramme d'états.
+2. **Interface locale sur Raspberry Pi** (cahier des charges) : ECG complet par USB série.
+3. Docker / docker-compose pour Node-RED (base dans un volume, variables dans un `.env` non versionné).
+4. Acquittement des alertes depuis Telegram (bouton) et commandes `/statut`.
+5. HTTPS par proxy inverse (Caddy), export CSV ou PDF de l'historique, autonomie sur batterie, tests automatiques en CI (GitHub Actions).
+6. Penser à renouveler le jeton Telegram (`/revoke` auprès de @BotFather) : il a circulé en clair.

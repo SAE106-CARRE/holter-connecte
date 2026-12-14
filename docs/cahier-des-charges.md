@@ -1,0 +1,257 @@
+# Cahier des charges — Espace médecin et patient du holter connecté
+
+Dec 8, 2026 · @Enzo
+
+## 1. Objet et périmètre
+
+L'application est un **espace web servi par Node-RED** : le médecin y suit tous ses patients, et chaque patient ne voit que sa propre page. Un cœur animé bat au rythme du dernier BPM reçu de The Things Network (TTN).
+
+**Dans le périmètre**
+
+- Réception des uplinks TTN (MQTT) de **plusieurs holters**, un holter par patient.
+- Stockage de l'historique dans une base **SQLite**.
+- **Connexion** par identifiant et mot de passe, avec deux rôles : médecin et patient.
+- **Page médecin** : vue d'ensemble de ses patients, puis fiche détaillée de chacun.
+- **Page patient** : sa propre fiche, en lecture seule.
+- **Cœur animé** dont la vitesse suit le BPM, et dont la couleur suit le niveau d'alarme.
+- **Réglage des seuils à distance** par le médecin (downlink TTN).
+- Un **générateur de patients virtuels** pour démontrer le multi-patient avec un seul holter physique.
+
+**Hors périmètre**
+
+- L'ECG brut : il ne passe pas par LoRa, il reste sur l'interface locale (Raspberry Pi).
+- Le diagnostic médical : l'application signale des dépassements de seuil, rien de plus.
+- La mise en production réelle (hébergement certifié de données de santé, HDS) : c'est un prototype, avec des patients fictifs.
+
+**Choix technique principal.** Les pages sont des pages HTML servies par des nœuds `http in` de Node-RED, et non le Dashboard Node-RED. Le Dashboard affiche la même page à tous les visiteurs : il ne sait pas montrer à chaque patient ses seules données. Avec des pages et une API maison, chaque requête est contrôlée côté serveur selon l'utilisateur connecté.
+
+## 2. Acteurs et droits d'accès
+
+La règle de base : **chaque requête est vérifiée côté serveur**. Masquer un bouton dans la page ne suffit jamais, car une requête peut être envoyée à la main.
+
+| Action | Médecin | Patient | Administrateur |
+| --- | --- | --- | --- |
+| Voir la liste des patients | Ses patients uniquement | Non | Tous |
+| Voir la fiche d'un patient (BPM, cœur, historique, alertes) | Ses patients uniquement | Sa propre fiche uniquement | Tous |
+| Voir la qualité de la liaison LoRa (RSSI, SNR, SF) | Oui | Oui, la sienne | Oui |
+| Modifier les seuils d'alarme | Ses patients uniquement | Non | Oui |
+| Créer des comptes, associer un holter à un patient | Non | Non | Oui |
+
+Le rôle administrateur n'a pas de page dans un premier temps : les comptes sont créés par un flow d'initialisation (étape 1). Un médecin peut suivre plusieurs patients ; un patient a un seul médecin référent et un seul holter.
+
+## 3. Exigences fonctionnelles
+
+Chaque exigence a un identifiant, repris dans la recette (section 9) et dans le rapport. La priorité 1 couvre le cahier des charges du sujet ; la priorité 2 sert la note.
+
+**Connexion (C)**
+
+| ID | Exigence | Priorité |
+| --- | --- | --- |
+| C1 | Page de connexion : identifiant + mot de passe. Après connexion, le médecin arrive sur sa liste de patients, le patient sur sa propre fiche | 1 |
+| C2 | Bouton de déconnexion, qui invalide la session côté serveur | 1 |
+| C3 | Session expirée après 8 h d'inactivité ; retour automatique à la page de connexion | 2 |
+| C4 | Après 5 échecs de connexion, le compte est bloqué 5 min | 2 |
+
+**Page médecin (M)**
+
+| ID | Exigence | Priorité |
+| --- | --- | --- |
+| M1 | Liste de ses patients sous forme de cartes : nom, petit cœur animé, BPM moyen, niveau d'alarme en couleur, heure du dernier message | 1 |
+| M2 | Les cartes sont triées par gravité : critique, alerte, vigilance, normal, puis « sans données » | 2 |
+| M3 | Un patient sans message depuis plus de 2 périodes d'envoi est marqué « holter muet » (gris) | 1 |
+| M4 | Clic sur une carte : fiche détaillée du patient (exigences P1 à P5, vue par le médecin) | 1 |
+| M5 | Sur la fiche : réglage des seuils bas/haut (niveaux 1 et 3), avec l'état « envoyé » puis « appliqué » | 1 |
+| M6 | Bandeau d'alerte en haut de page dès qu'un de ses patients passe en niveau 2 ou 3 | 2 |
+
+**Page patient (P)**
+
+| ID | Exigence | Priorité |
+| --- | --- | --- |
+| P1 | Grand cœur animé qui bat au rythme du dernier BPM moyen reçu (exigences A1 à A4) | 1 |
+| P2 | Valeurs du dernier message : BPM moyen, min, max, niveau d'alarme, nombre d'alertes, heure de réception | 1 |
+| P3 | Historique du BPM entre une date de début et une date de fin choisies (moyen, min et max sur un graphique) | 1 |
+| P4 | Liste des alertes de la période choisie : date, niveau, BPM | 1 |
+| P5 | Qualité de la liaison : RSSI, SNR et SF du dernier message, et leur évolution sur la période | 1 |
+
+**Cœur animé (A)**
+
+| ID | Exigence | Priorité |
+| --- | --- | --- |
+| A1 | La durée d'un battement vaut 60 / BPM secondes : à 90 BPM, le cœur bat toutes les 0,67 s | 1 |
+| A2 | Couleur selon le niveau : rouge vif (normal), orange (vigilance), rouge foncé pulsant fort (alerte, critique), gris immobile (holter muet ou BPM = 0) | 1 |
+| A3 | Chaque nouveau message change la vitesse en douceur, à la fin du battement en cours, sans saccade | 2 |
+| A4 | Le cœur reste lisible sur téléphone et respecte le réglage « réduire les animations » du système | 2 |
+
+**Données et démonstration (D)**
+
+| ID | Exigence | Priorité |
+| --- | --- | --- |
+| D1 | Chaque uplink TTN est rattaché au bon patient par l'identifiant du holter (`device_id`) | 1 |
+| D2 | Un uplink d'un holter inconnu est journalisé et ignoré, sans erreur | 1 |
+| D3 | Générateur de patients virtuels dans Node-RED (activable, désactivé par défaut) : faux uplinks au même format, marqués « virtuel » à l'écran | 2 |
+
+**Notifications Telegram au médecin (T)**
+
+| ID | Exigence | Priorité |
+| --- | --- | --- |
+| T1 | Message dès qu'un uplink arrive avec le niveau 2 (alerte) ou 3 (critique) : patient, niveau, BPM moyen, min et max, heure | 1 |
+| T2 | Message « holter muet » si aucun uplink depuis 2 périodes d'envoi + 1 min (3 min en démo, 31 min en usage réel) : batterie, portée radio, panne | 1 |
+| T3 | Message spécifique si le BPM moyen vaut 0 : arrêt cardiaque ou électrodes décollées, à vérifier en priorité | 1 |
+| T4 | Message « retour à la normale » quand le niveau redescend à 0 ou que le holter réémet | 1 |
+| T5 | Pas plus d'un message du même type pour le même patient en 15 min, sauf aggravation | 1 |
+| T6 | Message « liaison dégradée » si RSSI < −115 dBm ou SNR < −10 dB sur 3 messages de suite | 2 |
+| T7 | Jeton du bot et identifiant de la discussion en variables d'environnement, jamais dans `flows.json` | 1 |
+| T8 | Chaque notification est enregistrée dans la base et visible sur la page médecin | 2 |
+
+**Un seul cœur réel à la fois.** Le banc de test n'a qu'un simulateur PicoECG-Sim et un holter : un seul patient réel émet. L'application gère pourtant N patients ; en démonstration, les patients virtuels (D3) servent à montrer le tri et les alertes de plusieurs patients.
+
+L'animation ne montre pas chaque battement réel : LoRa ne transmet qu'un résumé par période. Le cœur bat au **BPM moyen de la dernière période**, ce qu'il faudra préciser dans le rapport et à l'écran (« rythme moyen de la dernière minute »).
+
+## 4. Données
+
+**Ce qui arrive de TTN.** L'uplink sur le port 1 fait 5 octets ; le payload formatter le décode ainsi (format validé le 10 novembre) :
+
+| Champ décodé | Octet | Signification |
+| --- | --- | --- |
+| `bpm_moy` | 0 | BPM moyen de la période |
+| `bpm_min` | 1 | BPM minimum de la période |
+| `bpm_max` | 2 | BPM maximum de la période |
+| `nb_alertes` | 3 | Alarmes déclenchées ou aggravées pendant la période |
+| `niveau` | 4 | Niveau d'alarme au moment de l'envoi : 0 normal, 1 vigilance, 2 alerte, 3 critique |
+
+Node-RED lit aussi dans le message TTN : `end_device_ids.device_id`, `received_at`, `rx_metadata[0].rssi`, `rx_metadata[0].snr` et `settings.data_rate.lora.spreading_factor`.
+
+**Tables SQLite**
+
+```sql
+CREATE TABLE utilisateurs (
+  id INTEGER PRIMARY KEY,
+  identifiant TEXT UNIQUE NOT NULL,
+  mdp_hash TEXT NOT NULL,             -- scrypt + sel, jamais le mot de passe
+  role TEXT NOT NULL CHECK (role IN ('medecin', 'patient', 'admin')),
+  nom TEXT NOT NULL,
+  echecs INTEGER DEFAULT 0,
+  bloque_jusqua INTEGER DEFAULT 0
+);
+
+CREATE TABLE patients (
+  id INTEGER PRIMARY KEY,
+  nom TEXT NOT NULL,
+  utilisateur_id INTEGER UNIQUE REFERENCES utilisateurs(id),  -- compte du patient, facultatif
+  medecin_id INTEGER REFERENCES utilisateurs(id),
+  device_id TEXT UNIQUE NOT NULL,     -- holter-01-enzo, ou virtuel-02...
+  virtuel INTEGER DEFAULT 0,
+  seuil_bas1 INTEGER DEFAULT 50, seuil_haut1 INTEGER DEFAULT 100,
+  seuil_bas3 INTEGER DEFAULT 40, seuil_haut3 INTEGER DEFAULT 150,
+  seuils_etat TEXT DEFAULT 'applique' -- 'envoye' puis 'applique'
+);
+
+CREATE TABLE mesures (
+  id INTEGER PRIMARY KEY,
+  patient_id INTEGER NOT NULL REFERENCES patients(id),
+  t INTEGER NOT NULL,                 -- horodatage en ms (received_at)
+  bpm_moy INTEGER, bpm_min INTEGER, bpm_max INTEGER,
+  nb_alertes INTEGER, niveau INTEGER,
+  rssi REAL, snr REAL, sf INTEGER
+);
+CREATE INDEX idx_mesures ON mesures(patient_id, t);
+
+CREATE TABLE notifications (          -- journal des messages Telegram (T8)
+  id INTEGER PRIMARY KEY,
+  patient_id INTEGER NOT NULL REFERENCES patients(id),
+  t INTEGER NOT NULL,
+  type TEXT NOT NULL,                 -- alerte, critique, bpm_nul, muet, retour, liaison
+  message TEXT NOT NULL
+);
+
+CREATE TABLE sessions (
+  jeton TEXT PRIMARY KEY,             -- 32 octets aléatoires, en hexadécimal
+  utilisateur_id INTEGER NOT NULL REFERENCES utilisateurs(id),
+  expire INTEGER NOT NULL
+);
+```
+
+Les alertes ne sont pas une table à part : ce sont les mesures où `nb_alertes > 0` ou `niveau > 0`. Le BPM et l'historique d'un patient se lisent donc tous dans `mesures`, avec un seul index.
+
+## 5. Architecture
+
+Tout tient dans **un seul Node-RED**, découpé en onglets : échanges TTN, authentification, API, pages, démonstration. Les navigateurs ne parlent jamais à la base ni à TTN directement.
+
+*Diagram: Chaque page passe par le contrôle d'accès de l'API (architecture de l'espace médecin et patient)*
+
+Les pages ne contiennent aucune donnée : elles demandent tout à l'API, qui vérifie la session puis le droit sur le patient avant de lire la base. Le générateur de patients virtuels (D3) injecte de faux uplinks dans « Échanges TTN », ils suivent donc exactement le même chemin que les vrais.
+
+## 6. Sécurité et confidentialité
+
+Le BPM d'une personne identifiée est une **donnée de santé** au sens du RGPD. Même pour un prototype avec des patients fictifs, l'application applique les règles suivantes, et le rapport les justifie.
+
+| ID | Mesure | Pourquoi |
+| --- | --- | --- |
+| S1 | Mots de passe stockés en **scrypt avec un sel unique** (module `crypto` de Node.js), jamais en clair ni en simple hachage | Une fuite de la base ne donne pas les mots de passe |
+| S2 | Session = jeton aléatoire de 32 octets dans un **cookie `HttpOnly`, `SameSite=Strict`** | Le JavaScript de la page ne peut pas le lire ; pas d'envoi depuis un autre site |
+| S3 | **Contrôle d'accès sur chaque route de l'API** : un sous-flow commun vérifie la session, puis le droit sur le patient demandé | Un patient qui change l'identifiant dans l'URL reçoit une erreur 403 |
+| S4 | Requêtes SQL **paramétrées** uniquement (`$id`, jamais de concaténation) | Pas d'injection SQL |
+| S5 | Valeurs affichées avec `textContent`, jamais `innerHTML` | Pas d'injection de code dans la page |
+| S6 | Clé d'API TTN dans les **identifiants chiffrés de Node-RED** (credentials), jamais dans le `flows.json` versionné | Le dépôt Git ne contient aucun secret |
+| S7 | Éditeur Node-RED protégé par mot de passe (`adminAuth`) | Personne ne modifie les flows sans compte |
+| S8 | Seuils reçus validés côté serveur : entiers, 30 ≤ bas < haut ≤ 220 | Un appel forgé ne peut pas envoyer de valeur absurde au holter |
+| S9 | **HTTPS** devant Node-RED en démonstration distante (reverse proxy Caddy) | Mot de passe et cookie chiffrés sur le réseau |
+
+S9 est une perspective : en local sur le réseau du CERI, l'application tourne en HTTP. Il faut alors l'écrire dans les limites du rapport.
+
+## 7. Exigences non fonctionnelles
+
+| ID | Exigence | Valeur cible |
+| --- | --- | --- |
+| N1 | Délai entre la réception TTN et l'affichage | 10 s au plus (les pages interrogent l'API toutes les 5 s) |
+| N2 | Période d'envoi du holter prise en compte | 1 min en démo, 15 min en usage réel (règle TTN des 30 s d'antenne par jour) : réglable par une variable, sans changer le code des pages |
+| N3 | Affichage d'un historique de 24 h | Moins de 1 s |
+| N4 | Compatibilité | Chrome, Firefox, Safari récents ; pages lisibles dès 360 px de large (téléphone) |
+| N5 | Fonctionnement hors Internet côté pages | Aucune dépendance en ligne : la bibliothèque de graphiques est servie par Node-RED |
+| N6 | Nombre de patients | Au moins 20 sans ralentissement visible |
+| N7 | Maintenabilité | Un onglet Node-RED par fonction (ingestion, authentification, API, pages, démo) ; le `flows.json` exporté et versionné dans Git à chaque étape |
+| N8 | Robustesse | Un uplink mal formé ou un holter inconnu ne bloque jamais le flow ; il est journalisé |
+
+**Pourquoi interroger l'API toutes les 5 s plutôt qu'un WebSocket ?** Les données arrivent au mieux une fois par minute ; 5 s suffisent largement. Surtout, chaque requête passe par le contrôle d'accès S3. Un WebSocket diffuse par défaut à tous les clients connectés : un patient pourrait recevoir les données d'un autre. Ce choix est à défendre en soutenance.
+
+## 8. Plan de réalisation
+
+Huit étapes, **le médecin d'abord** : la page patient arrive en dernier. Chaque étape livre un morceau qui fonctionne et se montre au prof : un fichier JSON à importer dans Node-RED, un test, une capture et un commit.
+
+| Étape | Contenu | Exigences | C'est fini quand… |
+| --- | --- | --- | --- |
+| 1 | Base SQLite : module `node-red-node-sqlite`, création des tables, enregistrement du holter réel | — | Un nœud debug affiche le patient lu dans la base |
+| 2 | Ingestion TTN : uplink MQTT → rattachement au patient → table `mesures` | D1, D2, N8 | Chaque uplink de `holter-01-enzo` crée une ligne ; un holter inconnu est journalisé |
+| 3 | Alertes Telegram : bot, détection des dysfonctionnements, anti-spam | T1 à T8 | Fichier SVTA ou IVR : le message arrive sur le téléphone ; simulateur arrêté : « holter muet » |
+| 4 | Authentification du médecin : connexion, sessions, contrôle d'accès | C1 à C4, S1 à S4 | Une requête sans cookie reçoit 401 |
+| 5 | API médecin : liste des patients, dernier état, historique, notifications | M1, M4 | Les routes répondent en JSON, testées dans le navigateur |
+| 6 | Page médecin avec cœurs animés, fiche détaillée, historique | M1 à M6, A1 à A4 | Le cœur bat à 90 BPM avec le fichier NSR ; l'historique d'une période s'affiche |
+| 7 | Seuils à distance : formulaire, downlink TTN, lecture par l'Arduino, retour « appliqué » | M5, S8 | Un seuil changé sur la page modifie les alarmes de la carte |
+| 8 | Page patient, patients virtuels, export Git, recette | P1 à P5, D3, N1 à N7 | Toute la checklist de la section 9 est cochée |
+
+L'étape 7 touche aussi le firmware : le sketch actuel ne lit pas encore les downlinks (`ttn.onMessage`). Il faudra aussi y envoyer la version des seuils dans l'uplink, pour que la page sache qu'ils sont appliqués.
+
+## 9. Recette
+
+Cocher chaque ligne avec la preuve (capture ou vidéo) dans le carnet de bord.
+
+Connexion et sécurité :
+
+- [ ] Le médecin se connecte et arrive sur sa liste de patients (C1)
+- [ ] Le patient se connecte et arrive sur sa propre fiche (C1)
+- [ ] Après déconnexion, le bouton « retour » du navigateur ne redonne pas accès aux données (C2)
+- [ ] Un patient qui remplace son numéro par celui d'un autre dans l'URL de l'API reçoit 403 (S3)
+- [ ] Aucun mot de passe en clair dans la base ; aucune clé TTN dans le dépôt Git (S1, S6)
+- [ ] 5 mauvais mots de passe bloquent le compte 5 min (C4)
+
+Données et pages :
+
+- [ ] Un uplink du holter apparaît sur les deux pages en moins de 10 s (N1)
+- [ ] Fichier NSR : le cœur bat à environ 90 BPM, en rouge vif (A1, A2)
+- [ ] Fichier SVTA ou IVR : la couleur et la vitesse du cœur changent (A2)
+- [ ] Simulateur arrêté : le patient passe « holter muet », le cœur devient gris et s'arrête (M3, A2)
+- [ ] Historique : une période choisie (début, fin) affiche le BPM et les alertes (P3, P4)
+- [ ] RSSI, SNR et SF visibles sur les deux pages (P5)
+- [ ] Un seuil modifié par le médecin passe de « envoyé » à « appliqué », et l'alarme de la carte change (M5)
+- [ ] Avec 2 patients virtuels actifs, le médecin voit 3 cartes triées par gravité (D3, M2)
+- [ ] Les pages s'affichent correctement sur téléphone (N4)

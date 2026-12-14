@@ -1,0 +1,21 @@
+# Secrets : jamais dans le dépôt (exigence S6)
+arduino/**/secrets.h
+flows_cred.json
+.env
+settings.js
+.config.*.json
+
+# Données de santé (même fictives) : la base reste sur la machine
+*.db
+*.db-shm
+*.db-wal
+
+# Documents de l'enseignant et de tiers : gardés en local
+docs/sujet/
+
+# Divers
+node_modules/
+tests/recette-resultats.md
+*.backup
+.DS_Store
+Thumbs.db
