@@ -41,6 +41,7 @@ PicoECG-Sim (simulateur d'ECG, sur A0) → The Things Uno (Leonardo + RN2483) �
 - Uplink port 1, 6 octets : `[bpm_moy, bpm_min, bpm_max, nb_alertes, niveau 0-3, cfg_ver]` (décodé par `ttn/formatter-uplink.js`).
 - Downlink port 10, 5 octets : `[bas1, haut1, bas3, haut3, version]`, envoyé avec `down/replace`, appliqué par l'Arduino au prochain uplink (classe A), écrit en EEPROM, confirmé par `cfg_ver`.
 - Alarmes de l'Arduino : vigilance si hors `[bas1 ; haut1]` depuis 10 s, alerte depuis 60 s, critique si hors `[bas3 ; haut3]` depuis 10 s ; aucun battement pendant 5 s → BPM = 0. Seuils par défaut 40 / 50 / 100 / 150.
+- Hystérésis : on ne redescend que si le BPM reste au moins 3 BPM à l'intérieur du seuil qui a déclenché le niveau (`[bas3 ; haut3]` depuis critique, `[bas1 ; haut1]` sinon) pendant 10 s ; revenir à normal demande toujours 3 BPM de marge dans `[bas1 ; haut1]` (sinon critique → vigilance). Même règle, minute par minute, dans `niveauxDe` des patients virtuels.
 - Moniteur série de l'Arduino : `B,<bpm>` battement, `A,<niveau>,<sens>,<bpm>` changement d'alarme, `S,…` seuils appliqués, `G` envoi LoRa.
 
 ## Fichiers
@@ -85,12 +86,11 @@ scrypt + sel unique, comparaison à temps constant, blocage 5 min après 5 éche
 
 ## État du projet (14 décembre 2026)
 
-Réalisé : acquisition 250 Hz, détection et BPM, alarmes graduées, LoRaWAN OTAA, étapes 1 à 8 du cahier des charges (base, ingestion, Telegram, authentification, API, page médecin avec graphiques, seuils à distance, page patient, accès patient, patients virtuels, recette, dépôt Git), diagrammes UML, schéma 3D.
+Réalisé : acquisition 250 Hz, détection et BPM, alarmes graduées avec hystérésis, LoRaWAN OTAA, étapes 1 à 8 du cahier des charges (base, ingestion, Telegram, authentification, API, page médecin avec graphiques, seuils à distance, page patient, accès patient, patients virtuels, recette, dépôt Git), diagrammes UML, schéma 3D.
 
 À faire, par priorité :
-1. **Hystérésis des alarmes** (Arduino) : ne revenir au niveau inférieur que si le BPM reste au moins 3 BPM à l'intérieur du seuil pendant 10 s. Adapter le générateur virtuel (`niveauDe` dans `fn_v_creer` et `fn_v_generer`) et le diagramme d'états.
-2. **Interface locale sur Raspberry Pi** (cahier des charges) : ECG complet par USB série.
-3. Docker / docker-compose pour Node-RED (base dans un volume, variables dans un `.env` non versionné).
-4. Acquittement des alertes depuis Telegram (bouton) et commandes `/statut`.
-5. HTTPS par proxy inverse (Caddy), export CSV ou PDF de l'historique, autonomie sur batterie, tests automatiques en CI (GitHub Actions).
-6. Penser à renouveler le jeton Telegram (`/revoke` auprès de @BotFather) : il a circulé en clair.
+1. **Interface locale sur Raspberry Pi** (cahier des charges) : ECG complet par USB série.
+2. Docker / docker-compose pour Node-RED (base dans un volume, variables dans un `.env` non versionné).
+3. Acquittement des alertes depuis Telegram (bouton) et commandes `/statut`.
+4. HTTPS par proxy inverse (Caddy), export CSV ou PDF de l'historique, autonomie sur batterie, tests automatiques en CI (GitHub Actions).
+5. Penser à renouveler le jeton Telegram (`/revoke` auprès de @BotFather) : il a circulé en clair.

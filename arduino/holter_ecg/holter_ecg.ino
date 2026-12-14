@@ -48,7 +48,9 @@ const uint8_t EEPROM_MARQUE = 0xB7;                    // adresse 0 : marque ; 1
 const unsigned long CONFIRMATION_MS = 10000UL;
 const unsigned long ESCALADE_MS = 60000UL;
 const unsigned long ABSENCE_MS = 5000UL;
+const uint8_t HYSTERESIS_BPM = 3;                      // marge à l'intérieur du seuil pour redescendre
 unsigned long horsN1Depuis = 0, horsN3Depuis = 0;
+unsigned long retourDepuis = 0;                        // début du retour « nettement dedans » (0 = pas en cours)
 uint8_t niveau = 0;
 bool apresPause = false;
 
@@ -93,13 +95,20 @@ void surDownlink(const uint8_t *payload, size_t taille, port_t port) {
   seuilBas3 = payload[2]; seuilHaut3 = payload[3];
   cfgVer = payload[4];
   sauverSeuils();
-  horsN1Depuis = 0; horsN3Depuis = 0;                  // les alarmes se réévaluent avec les nouveaux seuils
+  horsN1Depuis = 0; horsN3Depuis = 0; retourDepuis = 0; // les alarmes se réévaluent avec les nouveaux seuils
   afficherSeuils();
 }
 
 // ---------------------------------------------------------------------
-// Alarmes graduées
+// Alarmes graduées, avec hystérésis au retour
 // ---------------------------------------------------------------------
+// Vrai si v est dans [bas ; haut] avec HYSTERESIS_BPM de marge de chaque côté.
+// Si la plage est trop étroite pour cette marge, être dedans suffit (sinon on ne redescendrait jamais).
+bool nettementDedans(int v, uint8_t bas, uint8_t haut) {
+  int marge = (haut - bas > 2 * HYSTERESIS_BPM) ? HYSTERESIS_BPM : 0;
+  return v >= bas + marge && v <= haut - marge;
+}
+
 void verifierSeuils(unsigned long maintenant) {
   if (dernierBattement == 0) return;
 
@@ -118,12 +127,31 @@ void verifierSeuils(unsigned long maintenant) {
   if (horsN3) { if (!horsN3Depuis) horsN3Depuis = maintenant; }
   else horsN3Depuis = 0;
 
+  // Niveau « brut » : celui que donnent les seuils et les durées, sans tenir compte du niveau actuel
   uint8_t nouveau = 0;
   if (horsN3Depuis && maintenant - horsN3Depuis >= CONFIRMATION_MS) nouveau = 3;
   else if (horsN1Depuis && maintenant - horsN1Depuis >= ESCALADE_MS) nouveau = 2;
   else if (horsN1Depuis && maintenant - horsN1Depuis >= CONFIRMATION_MS) nouveau = 1;
 
+  // Hystérésis : une aggravation est appliquée tout de suite, mais pour redescendre il faut
+  // que le BPM soit nettement revenu dans le seuil qui a déclenché le niveau actuel
+  // (critique : [bas3 ; haut3], vigilance ou alerte : [bas1 ; haut1]) pendant CONFIRMATION_MS.
+  // Revenir à normal demande toujours d'être nettement dans [bas1 ; haut1].
+  // Un BPM qui oscille autour d'un seuil ne fait donc plus changer le niveau à chaque passage.
+  if (nouveau < niveau) {
+    bool dedans = (niveau == 3) ? nettementDedans(bpm, seuilBas3, seuilHaut3)
+                                : nettementDedans(bpm, seuilBas1, seuilHaut1);
+    if (!dedans) retourDepuis = 0;
+    else if (!retourDepuis) retourDepuis = maintenant;
+    if (!retourDepuis || maintenant - retourDepuis < CONFIRMATION_MS) nouveau = niveau;   // on garde le niveau
+    else if (niveau == 3 && nouveau == 0 && !nettementDedans(bpm, seuilBas1, seuilHaut1))
+      nouveau = 1;                                     // sortie de critique, mais BPM encore près de bas1 ou haut1 : vigilance
+  } else {
+    retourDepuis = 0;
+  }
+
   if (nouveau != niveau) {
+    retourDepuis = 0;                                  // le prochain retour repart de zéro
     if (nouveau > niveau && nbAlertes < 255) nbAlertes++;
     niveau = nouveau;
     Serial.print("A,");

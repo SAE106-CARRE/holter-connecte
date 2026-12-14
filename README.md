@@ -14,7 +14,7 @@ Un holter mesure le rythme cardiaque, détecte les anomalies sur place et envoie
 
 | Partie | Ce qui est fait |
 |---|---|
-| Holter (Arduino) | Lecture de l'ECG à 250 Hz, détection des battements (seuil adaptatif à 60 %, période réfractaire de 250 ms), BPM sur 8 intervalles, alarmes graduées (vigilance, alerte, critique), trame LoRa de 6 octets par minute, seuils reçus à distance et gardés en EEPROM |
+| Holter (Arduino) | Lecture de l'ECG à 250 Hz, détection des battements (seuil adaptatif à 60 %, période réfractaire de 250 ms), BPM sur 8 intervalles, alarmes graduées (vigilance, alerte, critique) avec hystérésis au retour, trame LoRa de 6 octets par minute, seuils reçus à distance et gardés en EEPROM |
 | Réseau | The Things Network v3 (cluster eu1), activation OTAA, décodage de la trame par un formatter, relais MQTT TLS vers le serveur |
 | Serveur (Node-RED) | Ingestion et rattachement au patient, base SQLite, alertes Telegram (anti-spam, holter muet, retour à la normale), API avec contrôle d'accès sur chaque route |
 | Page médecin `/medecin` | Cartes des patients triées par gravité avec cœur animé, fiche détaillée, graphiques avec zones de seuils, épisodes d'alerte, messages envoyés, réglage des seuils (« envoyé » puis « appliqué »), création de l'accès du patient |
@@ -128,7 +128,6 @@ Le script vérifie la connexion, les sessions, les droits d'accès (un patient n
 ## Limites et perspectives
 
 - En local, l'application tourne en HTTP : en démonstration distante, il faudrait HTTPS devant Node-RED (proxy inverse Caddy).
-- Les alarmes n'ont pas d'hystérésis : un BPM qui oscille autour d'un seuil fait changer le niveau à chaque passage.
 - Le signal vient d'un simulateur ; il reste à valider la détection avec un vrai capteur AD8232.
 - L'interface locale sur Raspberry Pi n'est pas encore réalisée.
 - Pistes : déploiement par Docker, acquittement des alertes depuis Telegram, export de l'historique, estimation de l'autonomie sur batterie.
