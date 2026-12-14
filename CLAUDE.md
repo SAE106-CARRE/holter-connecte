@@ -10,6 +10,22 @@ Ce fichier est lu automatiquement par Claude Code à l'ouverture du dossier. Il 
 - Après chaque modification : relancer Node-RED, puis la recette (`node tests\recette.js`), et dire ce qui a été testé.
 - Enzo doit comprendre chaque ligne pour la soutenance : expliquer les choix, ne pas cacher de complexité.
 
+## Façon de travailler dans VS Code
+
+Pour chaque demande d'Enzo :
+1. Relire les fichiers concernés (et l'exigence du cahier des charges si besoin).
+2. Annoncer en 3 à 5 lignes ce qui va changer et pourquoi.
+3. Faire les changements.
+4. Tester : `node --check` sur le JavaScript modifié, contrôles de `flows.json` (ids uniques, fils valides, routes uniques), `arduino-cli compile` pour le sketch, puis la recette si Node-RED tourne.
+5. Faire un `git commit` avec un message clair en français (un commit par demande).
+6. Terminer par un court résumé : ce qui a changé, ce qui a été testé, et ce qu'Enzo doit faire lui-même (relancer Node-RED, téléverser le sketch, faire une capture pour la recette).
+
+- Ne jamais faire `git push` sans qu'Enzo le demande : une règle de `.claude/settings.json` le fait confirmer.
+- Tes propres commandes peuvent utiliser ton shell habituel ; les commandes que tu donnes à Enzo sont pour **cmd**.
+- Node-RED : si Enzo l'a lancé dans sa propre fenêtre, lui demander de l'arrêter (Ctrl+C) avant de remplacer `flows.json`, puis de le relancer. Tu peux aussi le lancer toi-même en tâche de fond.
+- La recette a besoin du mot de passe médecin : demander à Enzo de faire `set MEDECIN_MDP=…` dans son terminal ; ne jamais l'écrire dans un fichier ni dans un commit.
+- Le matériel (carte branchée, PicoECG-Sim, téléphone) reste à Enzo : lui dire exactement quoi faire et quoi observer.
+
 ## Règles de sécurité (impératives)
 
 - **Aucun secret** dans le dépôt, les commits, les flows ou le rapport : AppKey du holter, clé d'API TTN (`NNSXS.…`), jeton du bot Telegram, mots de passe.

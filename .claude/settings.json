@@ -1,0 +1,20 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(//c/Users/enzob/.node-red/flows_cred.json)",
+      "Edit(//c/Users/enzob/.node-red/flows_cred.json)",
+      "Read(//c/Users/enzob/.node-red/.config*.json)",
+      "Read(//c/Users/enzob/.node-red/settings.js)",
+      "Edit(//c/Users/enzob/.node-red/settings.js)",
+      "Read(./arduino/holter_ecg/secrets.h)",
+      "Edit(./arduino/holter_ecg/secrets.h)",
+      "Read(./.env)",
+      "Bash(git push --force *)",
+      "Bash(git push -f *)",
+      "Bash(git reset --hard *)"
+    ],
+    "ask": [
+      "Bash(git push *)"
+    ]
+  }
+}
