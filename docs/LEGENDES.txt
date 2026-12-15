@@ -19,6 +19,8 @@ net à tout zoom, accepté par Word et par LaTeX avec le paquet svg)
                         création de la session et cookie HttpOnly / SameSite=Strict / Secure, contrôle d'accès (401 / 403).
 11-trames               Trames LoRaWAN octet par octet : uplink de 6 octets (vraie trame du 15/12/2026), downlink de 5 octets,
                         accusé version → cfg_ver, et comparaison avec la même mesure en JSON (81 octets).
+12-cablage              Câblage du banc : sortie ECG du PicoECG-Sim vers A0, masse commune, USB vers le PC (COM3 simulateur,
+                        COM7 holter : alimentation et moniteur série), RN2483 sur Serial1, antenne et passerelle.
 
 Les diagrammes ont un source : docs/diagrammes/sources/NN-nom.js (un module par figure, sans dépendance).
 Pour les régénérer (SVG et PNG dans docs/diagrammes, PDF vectoriel dans rapport/images) :

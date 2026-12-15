@@ -14,6 +14,7 @@
 % Couleurs reprises des diagrammes et des pages web.
 \usepackage{booktabs}
 \usepackage{array}
+\usepackage{adjustbox}
 % Colonne de texte alignée à gauche (pas de grands espaces entre les mots)
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
 \usepackage[most]{tcolorbox}
@@ -184,7 +185,7 @@ Cette section présente l'architecture d'ensemble (Section~\ref{sec:VueEnsemble}
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \subsection{Vue d'ensemble}
 \label{sec:VueEnsemble}
-La Figure~\ref{fig:architecture} présente l'architecture du système. Les informations circulent dans deux sens.
+La Figure~\ref{fig:architecture} présente l'architecture du système, et la Figure~\ref{fig:vue3d} en donne une vue en trois dimensions, tirée d'une page interactive du dépôt (\texttt{docs/schema-3d}). Les informations circulent dans deux sens.
 
 \paragraph{Sens montant.} Le PicoECG-Sim produit un signal analogique lu sur l'entrée \texttt{A0} de la The Things Uno. La carte calcule la fréquence cardiaque et le niveau d'alarme, puis envoie chaque minute une trame LoRa de 6~octets sur la bande des 868~MHz. La passerelle relaie la trame vers TTN, qui la décode et la publie en MQTT sur une connexion chiffrée (TLS, port 8883)~\cite{TTSMqtt}. Node-RED, qui tourne dans un conteneur Docker (Section~\ref{sec:Deploiement}), reçoit la mesure, l'enregistre dans SQLite, décide s'il faut prévenir le médecin sur Telegram, et la met à disposition des pages web.
 
@@ -195,6 +196,13 @@ La Figure~\ref{fig:architecture} présente l'architecture du système. Les infor
 	\includegraphics[width=\linewidth]{images/02-architecture.pdf}
 	\caption[Architecture du système]{Architecture du système, du capteur au médecin. Les pointillés bleus représentent le retour des seuils vers le holter ; le serveur tourne en conteneurs Docker (Figure~\ref{fig:deploiement}) ; le Raspberry Pi (interface locale) n'est pas encore réalisé.}
 	\label{fig:architecture}
+\end{figure}
+
+\begin{figure}[htb!]
+	\centering
+	\adjustbox{trim={0} {.15\height} {.247\width} {0},clip,width=\linewidth}{\includegraphics{images/vue-3d.png}}
+	\caption[Vue 3D de l'architecture]{Vue en trois dimensions de la chaîne : signal ECG analogique (vert), ECG brut par USB vers l'interface locale (bleu clair, à venir), résumé montant (rouge), seuils descendants (orange), pages et Telegram (violet).}
+	\label{fig:vue3d}
 \end{figure}
 
 
@@ -325,9 +333,16 @@ Cette section suit le chemin d'une mesure : le banc de test (Section~\ref{sec:Ba
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \subsection{Banc de test}
 \label{sec:Banc}
-Le PicoECG-Sim reçoit un enregistrement depuis le PC par USB, puis le rejoue en boucle de façon autonome~\cite{PicoECG2026}. Sa sortie analogique est reliée à l'entrée \texttt{A0} de la The Things Uno, avec une masse commune. Avant de relier ces deux cartes, il faut vérifier que la tension de sortie reste entre 0 et 3,3~V, pour ne pas endommager l'entrée de la carte. Les enregistrements fournis avec le simulateur (rythme sinusal normal, tachycardie, etc.) servent de cas de test : chacun correspond à une fréquence cardiaque connue d'avance.
+Le PicoECG-Sim reçoit un enregistrement depuis le PC par USB, puis le rejoue en boucle de façon autonome~\cite{PicoECG2026}. Sa sortie analogique est reliée à l'entrée \texttt{A0} de la The Things Uno, avec une masse commune. Avant de relier ces deux cartes, il faut vérifier que la tension de sortie reste entre 0 et 3,3~V, pour ne pas endommager l'entrée de la carte. La Figure~\ref{fig:cablage} montre le câblage complet : deux fils entre les cartes, et deux câbles USB vers le PC, qui les alimente. Les enregistrements fournis avec le simulateur (rythme sinusal normal, tachycardie, etc.) servent de cas de test : chacun correspond à une fréquence cardiaque connue d'avance.
 
 Le simulateur rejoue 10~s en boucle : au raccord, un battement peut être coupé ou doublé, ce qui peut décaler ponctuellement le BPM d'une ou deux unités. Ce n'est pas une erreur du holter.
+
+\begin{figure}[htb!]
+	\centering
+	\includegraphics[width=\linewidth]{images/12-cablage.pdf}
+	\caption[Câblage du banc]{Câblage du banc de test. Le PC alimente les deux cartes par USB ; le moniteur série de la The Things Uno (COM7) affiche les battements et les alarmes.}
+	\label{fig:cablage}
+\end{figure}
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

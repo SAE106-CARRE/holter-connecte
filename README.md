@@ -211,8 +211,9 @@ Le script vérifie la connexion, les sessions, les droits d'accès (un patient n
 | ![Activité de détection](docs/diagrammes/06-activite-detection.svg) | ![Modèle de données](docs/diagrammes/07-donnees.svg) |
 | ![Avancement](docs/diagrammes/08-avancement.svg) | ![Déploiement Docker](docs/diagrammes/09-deploiement.svg) |
 | ![Connexion en HTTPS](docs/diagrammes/10-sequence-connexion.svg) | ![Trames LoRaWAN](docs/diagrammes/11-trames.svg) |
+| ![Câblage du banc](docs/diagrammes/12-cablage.svg) | |
 
-Les diagrammes 02 et 07 à 11 sont générés par `node docs/diagrammes/sources/generer.js` (SVG, PNG et PDF du rapport).
+Les diagrammes 01, 02 et 07 à 12 sont générés par `node docs/diagrammes/sources/generer.js` (SVG, PNG et PDF du rapport).
 
 ---
 
