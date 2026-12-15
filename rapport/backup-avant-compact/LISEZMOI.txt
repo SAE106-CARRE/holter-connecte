@@ -1,0 +1,2 @@
+Backup avant compact (15/12/2026) : copie du rapport avant suppression de références, condensation et retrait de schémas.
+Ce dossier ne se compile pas seul : les images et la classe CERI sont dans le dossier parent.
