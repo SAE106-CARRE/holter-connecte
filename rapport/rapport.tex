@@ -13,6 +13,9 @@
 % (booktabs sobre, pastilles colorées, barres proportionnelles, cartes de résultats).
 % Couleurs reprises des diagrammes et des pages web.
 \usepackage{booktabs}
+\usepackage{array}
+% Colonne de texte alignée à gauche (pas de grands espaces entre les mots)
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
 \usepackage[most]{tcolorbox}
 \definecolor{nvNormal}{RGB}{47,138,85}
 \definecolor{nvVigilance}{RGB}{217,138,0}
@@ -39,7 +42,7 @@
 % Encadré « retour d'expérience »
 \newtcolorbox{retex}[1]{enhanced,breakable,colback=fgVeryLightRed!45,colframe=fgRed,boxrule=0.6pt,leftrule=3pt,arc=2pt,left=8pt,right=8pt,top=4pt,bottom=4pt,fonttitle=\bfseries\small,coltitle=fgDarkRed,colbacktitle=fgVeryLightRed,title={#1}}
 % Carte de résultat chiffré
-\newtcolorbox{carte}[1]{enhanced,colback=white,colframe=#1,boxrule=0.6pt,toprule=3pt,arc=2pt,left=6pt,right=6pt,top=5pt,bottom=5pt,halign=center,width=\linewidth}
+\newtcolorbox{carte}[2][]{#1,enhanced,colback=white,colframe=#2,boxrule=0.6pt,toprule=3pt,arc=2pt,left=6pt,right=6pt,top=5pt,bottom=5pt,halign=center,width=\linewidth}
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -133,7 +136,7 @@ La Figure~\ref{fig:casUtilisation} présente les acteurs et les cas d'utilisatio
 \begin{figure}[htb!]
 	\centering
 	\includegraphics[width=\linewidth]{images/01-cas-utilisation.pdf}
-	\caption[Cas d'utilisation]{Diagramme de cas d'utilisation. Les cas en vert sont réalisés ; les cas en pointillés gris (interface locale, gestion des comptes par une page) ne le sont pas encore.}
+	\caption[Cas d'utilisation]{Diagramme de cas d'utilisation. Les cas en vert sont réalisés ; les cas en pointillés gris (interface locale sur le Raspberry Pi) ne le sont pas encore.}
 	\label{fig:casUtilisation}
 \end{figure}
 
@@ -143,26 +146,26 @@ Le sujet ne parle que d'un patient. Or un médecin suit en pratique plusieurs pa
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \subsection{Cahier des charges}
 \label{sec:CahierCharges}
-Avant de développer la partie serveur, nous avons rédigé un cahier des charges : 56 exigences numérotées, réparties en neuf familles (Table~\ref{tab:exigences}). Chaque exigence a une priorité : la priorité~1 couvre le sujet, la priorité~2 améliore le prototype. Les identifiants (C1, S3, N1, etc.) sont repris dans la recette automatique (Section~\ref{sec:Recette}). Les tests sont ainsi reliés aux exigences qu'ils vérifient.
+Avant de développer la partie serveur, nous avons rédigé un cahier des charges : 56 exigences, réparties en neuf familles (Table~\ref{tab:exigences}). Chaque exigence a une priorité : la priorité~1 couvre le sujet, la priorité~2 améliore le prototype. La recette automatique (Section~\ref{sec:Recette}) vérifie ces exigences une à une.
 
 \begin{table}[htb!]
 	\centering
 	\renewcommand{\arraystretch}{1.25}
-	\begin{tabular}{c l r l p{5.6cm}}
+	\begin{tabular}{l r l L{6.2cm}}
 		\toprule
-		 & \textbf{Domaine} & \multicolumn{2}{l}{\textbf{Exigences}} & \textbf{Exemple} \\
+		\textbf{Domaine} & \multicolumn{2}{l}{\textbf{Exigences}} & \textbf{Exemple} \\
 		\midrule
-		\pastille{fgRed}{C} & Connexion & 4 & \jauge{4}{11}{fgRed} & C4 : compte bloqué 5~min après 5 échecs \\
-		\pastille{fgRed}{M} & Page médecin & 7 & \jauge{7}{11}{fgRed} & M2 : patients triés par gravité \\
-		\pastille{fgRed}{P} & Page patient & 6 & \jauge{6}{11}{fgRed} & P3 : historique entre deux dates choisies \\
-		\pastille{fgRed}{A} & Cœur animé & 4 & \jauge{4}{11}{fgRed} & A1 : un battement dure $60/f$ secondes \\
-		\pastille{fgRed}{D} & Données et démonstration & 3 & \jauge{3}{11}{fgRed} & D2 : un holter inconnu est ignoré sans erreur \\
-		\pastille{fgRed}{T} & Alertes Telegram & 8 & \jauge{8}{11}{fgRed} & T5 : un seul message du même type en 15~min \\
-		\pastille{fgRed}{S} & Sécurité & 11 & \jauge{11}{11}{fgRed} & S3 : contrôle d'accès sur chaque route \\
-		\pastille{fgRed}{N} & Non fonctionnelles & 8 & \jauge{8}{11}{fgRed} & N1 : affichage moins de 10~s après réception \\
-		\pastille{fgRed}{G} & Administration & 5 & \jauge{5}{11}{fgRed} & G4 : affecter un patient à son médecin \\
+		Connexion & 4 & \jauge{4}{11}{fgRed} & Compte bloqué 5~min après 5 échecs \\
+		Page médecin & 7 & \jauge{7}{11}{fgRed} & Patients triés par gravité \\
+		Page patient & 6 & \jauge{6}{11}{fgRed} & Historique entre deux dates choisies \\
+		Cœur animé & 4 & \jauge{4}{11}{fgRed} & Un battement dure $60/f$ secondes \\
+		Données et démonstration & 3 & \jauge{3}{11}{fgRed} & Un holter inconnu est ignoré sans erreur \\
+		Alertes Telegram & 8 & \jauge{8}{11}{fgRed} & Un seul message du même type en 15~min \\
+		Sécurité & 11 & \jauge{11}{11}{fgRed} & Contrôle d'accès sur chaque route \\
+		Non fonctionnelles & 8 & \jauge{8}{11}{fgRed} & Affichage moins de 10~s après réception \\
+		Administration & 5 & \jauge{5}{11}{fgRed} & Affecter un patient à son médecin \\
 		\midrule
-		 & \textbf{Total} & \textbf{56} & & \\
+		\textbf{Total} & \textbf{56} & & \\
 		\bottomrule
 	\end{tabular}
 	\caption[Familles d'exigences]{Familles d'exigences du cahier des charges, avec un exemple pour chacune ($f$ désigne la fréquence cardiaque en BPM).}
@@ -277,7 +280,7 @@ Trois conclusions en découlent.
 
 \paragraph{Pages web et API plutôt que le Dashboard.} Le Dashboard de Node-RED affiche la même page à tous les visiteurs : il ne sait pas montrer à chaque patient ses seules données. Nous avons donc écrit deux pages HTML, servies par des nœuds \texttt{http in}. Ces pages ne contiennent aucune donnée : elles appellent une API qui vérifie, à chaque requête, la session puis le droit de l'utilisateur sur le patient demandé.
 
-\paragraph{Interrogation toutes les 5~s plutôt qu'un WebSocket.} Les pages interrogent l'API toutes les 5~secondes. Un WebSocket aurait été plus réactif, mais il diffuse par défaut le même message à tous les clients connectés : un patient pourrait recevoir les données d'un autre. Comme les mesures arrivent au plus une fois par minute, 5~s de délai suffisent largement (exigence N1 : affichage en moins de 10~s). Chaque requête passe ainsi par le contrôle d'accès.
+\paragraph{Interrogation toutes les 5~s plutôt qu'un WebSocket.} Les pages interrogent l'API toutes les 5~secondes. Un WebSocket aurait été plus réactif, mais il diffuse par défaut le même message à tous les clients connectés : un patient pourrait recevoir les données d'un autre. Comme les mesures arrivent au plus une fois par minute, 5~s de délai suffisent largement (affichage exigé en moins de 10~s). Chaque requête passe ainsi par le contrôle d'accès.
 
 \paragraph{SQLite.} La base tient dans un seul fichier, sans serveur à administrer~\cite{SQLite}. Avec un index sur le couple (patient, date), un historique de 24~h se lit en quelques millisecondes (Section~\ref{sec:Recette}). La Figure~\ref{fig:donnees} présente le modèle de données. Les alertes ne forment pas une table à part : ce sont les mesures dont le niveau est supérieur à 0. L'historique et les alertes se lisent donc dans la même table, avec un seul index.
 
@@ -471,33 +474,34 @@ Une fois la bonne clé en place, la console de TTN montrait \og Accept join-requ
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \subsection{Serveur Node-RED}
 \label{sec:Serveur}
-Le serveur compte 202 nœuds répartis en neuf onglets (Table~\ref{tab:onglets}). Chaque onglet correspond à une fonction et contient des boutons de test, qui permettent de vérifier une étape sans matériel : simuler un uplink, une alerte, un holter inconnu, etc.
+Le serveur compte 281 nœuds répartis en dix onglets (Table~\ref{tab:onglets}). Chaque onglet correspond à une fonction et contient des boutons de test, qui permettent de vérifier une étape sans matériel : simuler un uplink, une alerte, un holter inconnu, etc.
 
 \begin{table}[htb!]
 	\centering
 	\renewcommand{\arraystretch}{1.2}
-	\begin{tabular}{c l r l p{5.6cm}}
+	\begin{tabular}{c l r l L{5.6cm}}
 		\toprule
 		 & \textbf{Onglet} & \multicolumn{2}{l}{\textbf{Nœuds}} & \textbf{Rôle} \\
 		\midrule
-		\pastilleC{nvNormal}{1} & Base & 7 & \jauge{7}{39}{nvNormal} & Création des tables au démarrage \\
-		\pastilleC{nvNormal}{2} & Ingestion & 18 & \jauge{18}{39}{nvNormal} & Validation de l'uplink, rattachement, enregistrement \\
-		\pastilleC{nvNormal}{3} & Alertes Telegram & 28 & \jauge{28}{39}{nvNormal} & Décision d'envoi, anti-spam, holter muet \\
-		\pastilleC{nvNormal}{4} & Authentification & 39 & \jauge{39}{39}{nvNormal} & Connexion, sessions, compte médecin \\
-		\pastilleC{nvNormal}{5} & API & 22 & \jauge{22}{39}{nvNormal} & Liste des patients, fiche, historique, notifications \\
-		\pastilleC{nvNormal}{6} & Page médecin & 4 & \jauge{4}{39}{nvNormal} & Page \texttt{/medecin} \\
-		\pastilleC{nvNormal}{7} & Seuils à distance & 24 & \jauge{24}{39}{nvNormal} & Contrôle, quota, downlink, confirmation \\
-		\pastilleC{nvNormal}{8} & Page patient et accès & 20 & \jauge{20}{39}{nvNormal} & Page \texttt{/patient}, compte d'un patient \\
-		\pastilleC{nvNormal}{9} & Patients virtuels & 21 & \jauge{21}{39}{nvNormal} & Générateur de démonstration \\
+		\pastilleC{nvNormal}{1} & Base & 7 & \jauge{7}{69}{nvNormal} & Création des tables au démarrage \\
+		\pastilleC{nvNormal}{2} & Ingestion & 18 & \jauge{18}{69}{nvNormal} & Validation de l'uplink, rattachement, enregistrement \\
+		\pastilleC{nvNormal}{3} & Alertes Telegram & 28 & \jauge{28}{69}{nvNormal} & Décision d'envoi, anti-spam, holter muet \\
+		\pastilleC{nvNormal}{4} & Authentification & 39 & \jauge{39}{69}{nvNormal} & Connexion, sessions, compte médecin \\
+		\pastilleC{nvNormal}{5} & API & 31 & \jauge{31}{69}{nvNormal} & Liste des patients, fiche, historique, notifications, export \\
+		\pastilleC{nvNormal}{6} & Page médecin & 4 & \jauge{4}{69}{nvNormal} & Page \texttt{/medecin} \\
+		\pastilleC{nvNormal}{7} & Seuils à distance & 24 & \jauge{24}{69}{nvNormal} & Contrôle, quota, downlink, confirmation \\
+		\pastilleC{nvNormal}{8} & Page patient et accès & 20 & \jauge{20}{69}{nvNormal} & Page \texttt{/patient}, compte d'un patient \\
+		\pastilleC{nvNormal}{9} & Patients virtuels & 21 & \jauge{21}{69}{nvNormal} & Générateur de démonstration \\
+		\pastilleC{nvNormal}{10} & Administration et rapports & 69 & \jauge{69}{69}{nvNormal} & Comptes, affectations, journal, page \texttt{/rapport} \\
 		\bottomrule
 	\end{tabular}
-	\caption[Onglets Node-RED]{Onglets du serveur Node-RED et leur taille. Le total (202 nœuds) inclut le sous-flow de contrôle d'accès et les nœuds de configuration.}
+	\caption[Onglets Node-RED]{Onglets du serveur Node-RED et leur taille. Le total (281 nœuds) inclut le sous-flow de contrôle d'accès et les nœuds de configuration.}
 	\label{tab:onglets}
 \end{table}
 
-\paragraph{Ingestion.} Le nœud \texttt{fn\_valider} vérifie chaque message MQTT. Les messages qui ne sont pas des mesures (accusés, demandes d'activation) sont ignorés. Les valeurs sont bornées (le niveau entre 0 et 3, par exemple). Si plusieurs passerelles ont reçu la trame, la meilleure est retenue. La mesure est ensuite rattachée au patient par l'identifiant du holter (exigence D1). Un holter inconnu est journalisé puis ignoré, sans erreur (D2). Un message malformé ne bloque jamais le flow (N8).
+\paragraph{Ingestion.} Le nœud \texttt{fn\_valider} vérifie chaque message MQTT. Les messages qui ne sont pas des mesures (accusés, demandes d'activation) sont ignorés. Les valeurs sont bornées (le niveau entre 0 et 3, par exemple). Si plusieurs passerelles ont reçu la trame, la meilleure est retenue. La mesure est ensuite rattachée au patient par l'identifiant du holter. Un holter inconnu est journalisé puis ignoré, sans erreur. Un message malformé ne bloque jamais le flow.
 
-\paragraph{Alertes Telegram.} La Figure~\ref{fig:seqMesure} montre le traitement complet d'une mesure, jusqu'à la notification. Le nœud \texttt{fn\_decider} envoie un message pour une alerte, un niveau critique ou un BPM nul, ainsi qu'au retour à la normale. Un même type de message n'est pas répété pour un patient avant 15~min, sauf en cas d'aggravation (T5). Toutes les 30~s, le nœud \texttt{fn\_muet} cherche les holters silencieux depuis plus de deux périodes plus une minute (3~min en démonstration, 31~min en usage réel). Un tel silence peut venir d'une batterie vide, d'une perte de portée radio ou d'une panne (T2). Une liaison dégradée sur trois messages de suite (RSSI~$< -115$~dBm ou SNR~$< -10$~dB) est aussi signalée (T6). Chaque message envoyé est enregistré dans la base et visible sur la page du médecin (T8).
+\paragraph{Alertes Telegram.} La Figure~\ref{fig:seqMesure} montre le traitement complet d'une mesure, jusqu'à la notification. Le nœud \texttt{fn\_decider} envoie un message pour une alerte, un niveau critique ou un BPM nul, ainsi qu'au retour à la normale. Un même type de message n'est pas répété pour un patient avant 15~min, sauf en cas d'aggravation. Toutes les 30~s, le nœud \texttt{fn\_muet} cherche les holters silencieux depuis plus de deux périodes plus une minute (3~min en démonstration, 31~min en usage réel). Un tel silence peut venir d'une batterie vide, d'une perte de portée radio ou d'une panne. Une liaison dégradée sur trois messages de suite (RSSI~$< -115$~dBm ou SNR~$< -10$~dB) est aussi signalée. Chaque message envoyé est enregistré dans la base et visible sur la page du médecin.
 
 \begin{figure}[htb!]
 	\centering
@@ -563,7 +567,7 @@ Les deux pages partagent le même code. Une seule constante les distingue : l'es
 	\label{fig:pages}
 \end{figure}
 
-\paragraph{Espace médecin.} La Figure~\ref{fig:pageMedecin} montre la liste des patients du médecin, sous forme de cartes triées par gravité : critique, alerte, vigilance, normal, puis \og sans données\fg{} (M2). Un patient silencieux depuis plus de deux périodes est marqué \og holter muet\fg{} et apparaît en gris (M3). Un bandeau signale tout patient en alerte ou en niveau critique (M6). La fiche d'un patient présente ses dernières valeurs, ses graphiques et ses épisodes d'alerte. Le médecin y trouve aussi le formulaire des seuils, avec l'état \og envoyé\fg{} puis \og appliqué\fg{} (M5), et peut y créer l'accès du patient.
+\paragraph{Espace médecin.} La Figure~\ref{fig:pageMedecin} montre la liste des patients du médecin, sous forme de cartes triées par gravité : critique, alerte, vigilance, normal, puis \og sans données\fg{}. Un patient silencieux depuis plus de deux périodes est marqué \og holter muet\fg{} et apparaît en gris. Un bandeau signale tout patient en alerte ou en niveau critique. La fiche d'un patient présente ses dernières valeurs, ses graphiques et ses épisodes d'alerte. Le médecin y trouve aussi le formulaire des seuils, avec l'état \og envoyé\fg{} puis \og appliqué\fg{}, et peut y créer l'accès du patient.
 
 \paragraph{Espace patient.} La Figure~\ref{fig:pagePatient} montre la page du patient sur téléphone. Il y voit son propre rythme, ses dernières valeurs, son historique, ses alertes et la qualité de sa liaison radio, en lecture seule. Ses seuils sont affichés, mais il ne peut pas les modifier.
 
@@ -572,9 +576,9 @@ Les deux pages partagent le même code. Une seule constante les distingue : l'es
 	d = \frac{60}{f}~\text{secondes},
 	\label{equ:coeur}
 \end{equation}
-soit 0,67~s à 90~BPM (A1). Sa couleur suit le niveau d'alarme. Il devient gris et immobile si le holter est muet ou si le BPM vaut 0 (A2). Quand une nouvelle mesure change la vitesse, celle-ci ne s'applique qu'à la fin du battement en cours, pour éviter une saccade (A3). L'animation s'arrête si l'utilisateur a demandé à son système de réduire les animations (A4).
+soit 0,67~s à 90~BPM. Sa couleur suit le niveau d'alarme. Il devient gris et immobile si le holter est muet ou si le BPM vaut 0. Quand une nouvelle mesure change la vitesse, celle-ci ne s'applique qu'à la fin du battement en cours, pour éviter une saccade. L'animation s'arrête si l'utilisateur a demandé à son système de réduire les animations.
 
-\paragraph{Historique et liaison radio.} L'utilisateur choisit une date de début et une date de fin. Les graphiques montrent alors le BPM moyen, minimal et maximal, avec les zones de seuils, ainsi que l'évolution du RSSI et du SNR. Le RSSI, le SNR et le facteur d'étalement du dernier message sont affichés en permanence (P5). Les graphiques sont dessinés en SVG par le code de la page, sans bibliothèque externe. Les pages fonctionnent donc sans accès à Internet (N5) et restent lisibles dès 360~pixels de large (N4).
+\paragraph{Historique et liaison radio.} L'utilisateur choisit une date de début et une date de fin. Les graphiques montrent alors le BPM moyen, minimal et maximal, avec les zones de seuils, ainsi que l'évolution du RSSI et du SNR. Le RSSI, le SNR et le facteur d'étalement du dernier message sont affichés en permanence. Les graphiques sont dessinés en SVG par le code de la page, sans bibliothèque externe. Les pages fonctionnent donc sans accès à Internet et restent lisibles dès 360~pixels de large.
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -586,32 +590,34 @@ La Table~\ref{tab:securite} résume les mesures de sécurité du cahier des char
 	\centering
 	\rowcolors{2}{fondGris}{}
 	\renewcommand{\arraystretch}{1.3}
-	\begin{tabular}{c p{6.3cm} p{5.2cm} c}
+	\begin{tabular}{L{6.8cm} L{5.6cm} c}
 		\toprule
-		 & \textbf{Mesure} & \textbf{Ce qu'elle empêche} & \\
+		\textbf{Mesure} & \textbf{Ce qu'elle empêche} & \\
 		\midrule
-		\pastille{dgGris}{S1} & Mots de passe hachés par scrypt, sel aléatoire de 16 octets, comparaison à temps constant & Une fuite de la base ne livre pas les mots de passe & \oui \\
-		\pastille{dgGris}{S2} & Jeton de session aléatoire de 32 octets, cookie \texttt{HttpOnly} et \texttt{SameSite=Strict} & Le JavaScript ne lit pas le jeton ; pas de requête depuis un autre site & \oui \\
-		\pastille{dgGris}{S3} & Contrôle d'accès sur chaque route & Un patient ne voit pas les autres & \oui \\
-		\pastille{dgGris}{S4} & Requêtes SQL paramétrées & Pas d'injection SQL & \oui \\
-		\pastille{dgGris}{S5} & Affichage par \texttt{textContent} & Pas d'injection de code dans la page & \oui \\
-		\pastille{dgGris}{S6} & Secrets hors du dépôt : clé TTN, jeton Telegram, mots de passe & Aucun secret dans Git & \oui \\
-		\pastille{dgGris}{S7} & Éditeur Node-RED protégé par mot de passe, fermé par défaut & Personne ne modifie les flows sans compte & \oui \\
-		\pastille{dgGris}{S8} & Seuils validés côté serveur et côté holter & Pas de valeur absurde envoyée au holter & \oui \\
-		\pastille{dgGris}{S9} & HTTPS par Caddy, cookie \texttt{Secure}, Node-RED en clair seulement sur la machine & Mot de passe et cookie lisibles sur le réseau & \oui \\
+		Mots de passe hachés par scrypt, sel aléatoire de 16 octets, comparaison à temps constant & Une fuite de la base ne livre pas les mots de passe & \oui \\
+		Jeton de session aléatoire de 32 octets, cookie \texttt{HttpOnly} et \texttt{SameSite=Strict} & Le JavaScript ne lit pas le jeton ; pas de requête depuis un autre site & \oui \\
+		Contrôle d'accès sur chaque route & Un patient ne voit pas les autres & \oui \\
+		Requêtes SQL paramétrées & Pas d'injection SQL & \oui \\
+		Affichage par \texttt{textContent} & Pas d'injection de code dans la page & \oui \\
+		Secrets hors du dépôt : clé TTN, jeton Telegram, mots de passe & Aucun secret dans Git & \oui \\
+		Éditeur Node-RED protégé par mot de passe, fermé par défaut & Personne ne modifie les flows sans compte & \oui \\
+		Seuils validés côté serveur et côté holter & Pas de valeur absurde envoyée au holter & \oui \\
+		HTTPS par Caddy, cookie \texttt{Secure}, Node-RED en clair seulement sur la machine & Mot de passe et cookie lisibles sur le réseau & \oui \\
+		Journal d'audit : comptes, affectations, mots de passe, exports & Une action sensible sans trace & \oui \\
+		Changement de son mot de passe, l'actuel exigé, autres sessions fermées & Un mot de passe provisoire qui reste en service & \oui \\
 		\bottomrule
 	\end{tabular}
-	\caption[Mesures de sécurité]{Mesures de sécurité du cahier des charges : les neuf sont en place.}
+	\caption[Mesures de sécurité]{Mesures de sécurité du cahier des charges : les onze sont en place.}
 	\label{tab:securite}
 \end{table}
 
-\paragraph{Mots de passe.} scrypt est une fonction de dérivation de clé volontairement coûteuse en calcul et en mémoire, ce qui ralentit une attaque par force brute~\cite{Percival2016, OWASPPassword}. Le sel unique empêche de comparer d'un coup les hachages de plusieurs comptes. La comparaison à temps constant ne révèle pas, par sa durée, à partir de quel octet le hachage diffère. Après cinq échecs, le compte est bloqué 5~min (C4). Le message d'erreur est le même, que l'identifiant existe ou non : il ne révèle pas quels comptes existent.
+\paragraph{Mots de passe.} scrypt est une fonction de dérivation de clé volontairement coûteuse en calcul et en mémoire, ce qui ralentit une attaque par force brute~\cite{Percival2016, OWASPPassword}. Le sel unique empêche de comparer d'un coup les hachages de plusieurs comptes. La comparaison à temps constant ne révèle pas, par sa durée, à partir de quel octet le hachage diffère. Après cinq échecs, le compte est bloqué 5~min. Le message d'erreur est le même, que l'identifiant existe ou non : il ne révèle pas quels comptes existent.
 
-\paragraph{Sessions.} La session expire après 8~h d'inactivité (C3), et la déconnexion la supprime côté serveur (C2) : un ancien cookie ne donne plus accès à rien~\cite{OWASPSession}. Le mot de passe provisoire d'un patient est affiché une seule fois au médecin. Seul son hachage est conservé, et la réponse qui le contient interdit la mise en cache.
+\paragraph{Sessions.} La session expire après 8~h d'inactivité, et la déconnexion la supprime côté serveur : un ancien cookie ne donne plus accès à rien~\cite{OWASPSession}. Le mot de passe provisoire d'un patient est affiché une seule fois au médecin. Seul son hachage est conservé, et la réponse qui le contient interdit la mise en cache.
 
 \paragraph{Secrets.} Aucun secret n'est versionné : clé du holter dans un fichier ignoré par Git, clé d'API TTN, jeton du bot Telegram et mots de passe dans le fichier \texttt{.env} du déploiement (Section~\ref{sec:Deploiement}). La base de données elle-même reste sur la machine, même avec des patients fictifs.
 
-\paragraph{HTTPS.} Sans chiffrement, le mot de passe et le cookie de session circuleraient en clair sur le réseau local. Caddy termine désormais la connexion HTTPS et redirige vers \texttt{https://} toute requête arrivée en clair. Il ajoute l'en-tête \texttt{X-Forwarded-Proto}, grâce auquel Node-RED pose le cookie avec l'attribut \texttt{Secure} : le navigateur ne le renverra jamais sur une connexion non chiffrée (S9). La Figure~\ref{fig:seqConnexion} suit une connexion complète.
+\paragraph{HTTPS.} Sans chiffrement, le mot de passe et le cookie de session circuleraient en clair sur le réseau local. Caddy termine désormais la connexion HTTPS et redirige vers \texttt{https://} toute requête arrivée en clair. Il ajoute l'en-tête \texttt{X-Forwarded-Proto}, grâce auquel Node-RED pose le cookie avec l'attribut \texttt{Secure} : le navigateur ne le renverra jamais sur une connexion non chiffrée. La Figure~\ref{fig:seqConnexion} suit une connexion complète.
 
 \begin{figure}[htb!]
 	\centering
@@ -624,7 +630,7 @@ La Table~\ref{tab:securite} résume les mesures de sécurité du cahier des char
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \subsection{Patients virtuels}
 \label{sec:PatientsVirtuels}
-Le banc ne compte qu'un holter. Pour montrer le tri par gravité, les alertes et la tenue en charge, un générateur produit des \textit{patients virtuels} (D3). Ses messages ont exactement le format d'un uplink TTN et entrent au début de l'ingestion : ils suivent donc le même chemin que les vrais. Ces patients sont marqués \og virtuel\fg{} à l'écran, et le générateur est désactivé par défaut.
+Le banc ne compte qu'un holter. Pour montrer le tri par gravité, les alertes et la tenue en charge, un générateur produit des \textit{patients virtuels}. Ses messages ont exactement le format d'un uplink TTN et entrent au début de l'ingestion : ils suivent donc le même chemin que les vrais. Ces patients sont marqués \og virtuel\fg{} à l'écran, et le générateur est désactivé par défaut.
 
 Chaque patient suit un scénario : rythme stable, épisodes de tachycardie jusqu'au niveau critique, bradycardie autour du seuil bas, holter qui se tait 6~min toutes les 30~min, ou rythme irrégulier. Les valeurs sont calculées à partir du numéro de la minute par une fonction pseudo-aléatoire reproductible. L'historique de 24~h créé au départ se raccorde ainsi sans rupture aux mesures produites en direct.
 
@@ -642,54 +648,56 @@ Les tests couvrent trois niveaux : le serveur et ses droits d'accès, par une re
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \subsection{Recette automatique}
 \label{sec:Recette}
-Un script de recette (\texttt{tests/recette.js}) interroge le serveur comme le ferait un navigateur, avec un compte médecin et un compte patient. Il exécute 36 tests, chacun rattaché à une exigence du cahier des charges (Table~\ref{tab:recette}). Il ne demande aucune bibliothèque externe et produit un rapport en Markdown.
+Un script de recette (\texttt{tests/recette.js}) interroge le serveur comme le ferait un navigateur, avec un compte médecin, un compte patient et, s'il est fourni, un compte administrateur. Il exécute 64 tests (52 sans le compte administrateur), chacun rattaché à une exigence du cahier des charges (Table~\ref{tab:recette}). Il ne demande aucune bibliothèque externe et produit un rapport en Markdown.
 
 \begin{table}[htb!]
 	\centering
 	\renewcommand{\arraystretch}{1.25}
-	\begin{tabular}{l l r l p{4.25cm}}
+	\begin{tabular}{l r l L{5.8cm}}
 		\toprule
-		\textbf{Thème} & \textbf{Exigences} & \multicolumn{2}{l}{\textbf{Tests}} & \textbf{Exemple} \\
+		\textbf{Thème} & \multicolumn{2}{l}{\textbf{Tests}} & \textbf{Exemple} \\
 		\midrule
-		Connexion et sessions & \small C1, C2, C4, S2 & 10 & \jauge{10}{12}{dgBleu} & Ancien cookie refusé après déconnexion \\
-		Contrôle d'accès & \small S3 & 8 & \jauge{8}{12}{dgBleu} & 403 si un patient demande la fiche d'un autre \\
-		Validation des entrées & \small S8, P3 & 3 & \jauge{3}{12}{dgBleu} & 400 pour des seuils dans le désordre \\
-		Données et pages & \small M1--M5, P1--P5, D3 & 12 & \jauge{12}{12}{dgBleu} & Historique de 24~h complet \\
-		Performances & \small N1, N3, N6 & 3 & \jauge{3}{12}{dgBleu} & Historique de 24~h servi en moins de 1~s \\
+		Connexion et mots de passe & 13 & \jauge{13}{14}{dgBleu} & Ancien cookie refusé après déconnexion \\
+		Contrôle d'accès & 14 & \jauge{14}{14}{dgBleu} & 403 si un patient demande la fiche d'un autre \\
+		Validation des entrées & 3 & \jauge{3}{14}{dgBleu} & 400 pour des seuils dans le désordre \\
+		Données et pages & 12 & \jauge{12}{14}{dgBleu} & Historique de 24~h complet \\
+		Export CSV et rapport & 6 & \jauge{6}{14}{dgBleu} & Période de plus de 31 jours refusée \\
+		Administration & 13 & \jauge{13}{14}{dgBleu} & Holter déjà attribué refusé \\
+		Performances & 3 & \jauge{3}{14}{dgBleu} & Historique de 24~h servi en moins de 1~s \\
 		\midrule
-		\textbf{Total} & & \textbf{36} & & \\
+		\textbf{Total} & \textbf{64} & & \\
 		\bottomrule
 	\end{tabular}
-	\caption[Recette automatique]{Répartition des 36 tests de la recette automatique.}
+	\caption[Recette automatique]{Répartition des 64 tests de la recette automatique.}
 	\label{tab:recette}
 \end{table}
 
-Lors de l'exécution de référence (Node-RED en local, 4 patients virtuels et le holter réel), les 36 tests ont réussi. La Table~\ref{tab:performances} donne les performances mesurées. Le 14 décembre, seul le test N1 avait échoué : le générateur de patients virtuels était arrêté, et ce test attend l'arrivée d'une nouvelle mesure. Le 15 décembre, la recette a réussi ses 36 tests contre le serveur en conteneur, après la migration de la base réelle, puis en HTTPS à travers Caddy sur un serveur d'essai.
+Lors de l'exécution de référence (Node-RED en local, 4 patients virtuels et le holter réel), les 36 tests que comptait alors la recette ont réussi. La Table~\ref{tab:performances} donne les performances mesurées. Le 14 décembre, seul le test du délai d'affichage avait échoué : le générateur de patients virtuels était arrêté, et ce test attend l'arrivée d'une nouvelle mesure. Le 15 décembre, la recette a réussi ses 36 tests contre le serveur en conteneur, après la migration de la base réelle, puis en HTTPS à travers Caddy sur un serveur d'essai. Après l'ajout de l'export et de l'administration, la recette en mode rapide (qui saute l'attente d'une nouvelle mesure) a réussi ses 63 tests sur un conteneur d'essai.
 
 \begin{table}[htb!]
 	\centering
 	\begin{minipage}[t]{0.31\linewidth}
-		\begin{carte}{nvNormal}
-			{\small\textbf{N1} · mesure disponible}\\[2pt]
+		\begin{carte}[equal height group=perf]{nvNormal}
+			{\small\textbf{Délai} · mesure disponible}\\[2pt]
 			{\Large\bfseries\color{nvNormal} 0,4 à 0,8~s}\\[1pt]
 			{\footnotesize cible : 10~s}
 		\end{carte}
 	\end{minipage}\hfill
 	\begin{minipage}[t]{0.31\linewidth}
-		\begin{carte}{nvNormal}
-			{\small\textbf{N3} · historique de 24~h}\\[2pt]
+		\begin{carte}[equal height group=perf]{nvNormal}
+			{\small\textbf{Historique} · 24~h}\\[2pt]
 			{\Large\bfseries\color{nvNormal} 8 à 49~ms}\\[1pt]
-			{\footnotesize cible : 1~s, environ 1~150 mesures}
+			{\footnotesize cible : 1~s, 1~150 mesures}
 		\end{carte}
 	\end{minipage}\hfill
 	\begin{minipage}[t]{0.31\linewidth}
-		\begin{carte}{nvNormal}
-			{\small\textbf{N6} · liste des patients}\\[2pt]
+		\begin{carte}[equal height group=perf]{nvNormal}
+			{\small\textbf{Liste} · des patients}\\[2pt]
 			{\Large\bfseries\color{nvNormal} 6~ms}\\[1pt]
 			{\footnotesize cible : 1~s, 21 patients}
 		\end{carte}
 	\end{minipage}
-	\caption[Performances]{Performances mesurées par la recette. Pour N1, il faut ajouter au plus 5~s, l'intervalle de rafraîchissement des pages.}
+	\caption[Performances]{Performances mesurées par la recette. Pour le délai, il faut ajouter au plus 5~s, l'intervalle de rafraîchissement des pages.}
 	\label{tab:performances}
 \end{table}
 

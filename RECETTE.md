@@ -58,4 +58,4 @@ Avant : `ADMIN_MDP` rempli (dans `.env` avec Docker), puis `set ADMIN_MDP=…` p
 
 ## Résultat de référence
 
-15 décembre 2026, conteneur Docker d'essai (Node-RED 5, base neuve, 4 patients virtuels, `ADMIN_MDP` défini) : **63 tests sur 63 réussis** (51 sur 51 sans `ADMIN_MDP`). Version précédente, Node-RED 4 local : 36 sur 36, historique de 24 h servi en 8 ms, liste de 21 patients en 6 ms, mesure disponible 0,4 à 0,8 s après sa réception. À refaire sur la machine de démonstration avant la soutenance.
+15 décembre 2026, conteneur Docker d'essai (Node-RED 5, base neuve, 4 patients virtuels, `ADMIN_MDP` défini) : **63 tests sur 63 réussis** en mode `--rapide` (51 sur 51 sans `ADMIN_MDP`) ; la recette complète en compte 64 (52 sans `ADMIN_MDP`), le test du délai d'affichage étant sauté en mode rapide. Version précédente, Node-RED 4 local : 36 sur 36, historique de 24 h servi en 8 ms, liste de 21 patients en 6 ms, mesure disponible 0,4 à 0,8 s après sa réception. À refaire sur la machine de démonstration avant la soutenance.

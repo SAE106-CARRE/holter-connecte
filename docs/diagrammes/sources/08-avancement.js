@@ -22,7 +22,7 @@ const colonnes = [
     ['Déc.', 'Export CSV et rapport PDF d\'un patient'],
     ['Déc.', 'Page administrateur : comptes, affectations'],
     ['Déc.', 'Journal d\'audit, changement de mot de passe'],
-    ['Déc.', 'Recette automatique : 63 tests sur 63']
+    ['Déc.', 'Recette automatique : 64 tests (63 sur 63 en mode rapide)']
   ] },
   { x: 516, l: 470, titre: 'En cours', c: C.bleu, f: C.bleuFond, t: C.bleuTexte, items: [
     ['Matériel', 'Holter réel : join OTAA (réception radio)']

@@ -23,7 +23,7 @@ Un holter mesure le rythme cardiaque, détecte les anomalies sur place et envoie
 | Rapport `/rapport` | Rapport imprimable d'une période (synthèse, courbe, temps par niveau, épisodes d'alerte, résumé par jour), à enregistrer en PDF pour le dossier médical |
 | Démonstration | Générateur de patients virtuels (désactivé par défaut) : faux uplinks au format TTN, qui suivent exactement le chemin des vrais |
 | Comptes | Chacun change son mot de passe (bouton « Mot de passe ») ; les mots de passe provisoires sont générés par le serveur et affichés une seule fois |
-| Recette | Script automatique `tests/recette.js` (63 tests avec `ADMIN_MDP`, 51 sans) et checklist [RECETTE.md](RECETTE.md) |
+| Recette | Script automatique `tests/recette.js` (64 tests avec `ADMIN_MDP`, 52 sans ; option `--rapide` : 63 et 51) et checklist [RECETTE.md](RECETTE.md) |
 
 ## Contenu du dépôt
 
