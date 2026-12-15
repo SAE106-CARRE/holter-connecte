@@ -19,3 +19,13 @@ tests/recette-resultats.md
 *.backup
 .DS_Store
 Thumbs.db
+
+# Fichiers temporaires de LaTeX (le PDF du rapport, lui, est versionné)
+rapport/*.aux
+rapport/*.bbl
+rapport/*.bcf
+rapport/*.blg
+rapport/*.log
+rapport/*.out
+rapport/*.run.xml
+rapport/*.toc
