@@ -15,6 +15,19 @@ Avant la recette : Node-RED lancé, compte médecin créé, onglet 9 : « Créer
 | ☐ | Aucun mot de passe en clair dans la base | S1 | manuel : onglet 4, « Afficher les comptes » : la colonne commence par `scrypt$` | capture du nœud debug |
 | ☐ | Aucune clé TTN dans le dépôt Git | S6 | manuel : `git grep -n -E "NNSXS\.[A-Z0-9]{10}"` ne renvoie rien | capture de la commande |
 | ☐ | 5 mauvais mots de passe bloquent le compte 5 min | C4 | auto | sortie du script |
+| ☐ | Changer son mot de passe : l'actuel est exigé, puis la connexion marche avec le nouveau | S11 | auto + navigateur (bouton « Mot de passe ») | capture de la fenêtre |
+
+## Administration
+
+Avant : `ADMIN_MDP` rempli (dans `.env` avec Docker), puis `set ADMIN_MDP=…` pour le script.
+
+| ✔ | Test | Exigences | Comment | Preuve |
+|---|---|---|---|---|
+| ☐ | L'administrateur se connecte et arrive sur `/admin` ; un médecin ou un patient reçoit 403 sur `/api/admin/…` | G1, S3 | auto + navigateur | capture de `/admin` |
+| ☐ | Créer un médecin (mot de passe provisoire affiché une fois), puis un patient avec son holter ; le médecin le voit dans sa liste | G2, G3 | navigateur (auto : refus des identifiants invalides ou déjà pris) | vidéo |
+| ☐ | Retirer le médecin d'un patient : le médecin ne le voit plus ; le remettre | G4 | navigateur (auto : affectation, refus d'un compte non médecin) | captures avant / après |
+| ☐ | Réinitialiser un mot de passe : l'ancien ne marche plus, le compte est débloqué, ses sessions sont fermées | G5 | auto + navigateur | capture |
+| ☐ | Chaque action, exports compris, apparaît dans le journal d'audit | S10 | auto + navigateur | capture du journal |
 
 ## Données et pages
 
@@ -26,6 +39,8 @@ Avant la recette : Node-RED lancé, compte médecin créé, onglet 9 : « Créer
 | ☐ | Simulateur arrêté : « holter muet », le cœur devient gris et s'arrête | M3, A2 | manuel (ou M. Bernard, patient virtuel muet 6 min toutes les 30 min) | capture + message Telegram du vrai holter |
 | ☐ | Historique : une période choisie (début, fin) affiche le BPM et les alertes | P3, P4 | auto + navigateur | capture |
 | ☐ | RSSI, SNR et SF visibles sur les deux pages | P5 | auto + navigateur | captures |
+| ☐ | « Export CSV » s'ouvre dans Excel (accents, virgule décimale) ; « Rapport PDF » tient sur une page A4 | M7 | auto (format, refus au-delà de 31 jours) + navigateur | le CSV et le PDF |
+| ☐ | Le patient exporte ses propres données, pas celles d'un autre | P6, S3 | auto | sortie du script |
 | ☐ | Un seuil modifié par le médecin passe de « envoyé » à « appliqué », et l'alarme de la carte change | M5 | manuel avec le vrai holter (auto pour un patient virtuel) | vidéo : page + moniteur série (ligne `S,…`) |
 | ☐ | Avec 2 patients virtuels actifs, le médecin voit les cartes triées par gravité | D3, M2 | auto | capture de la liste |
 | ☐ | Les pages s'affichent correctement sur téléphone | N4 | manuel : téléphone sur le même réseau, `http://<ip-du-PC>:1880/login` | captures |
@@ -43,4 +58,4 @@ Avant la recette : Node-RED lancé, compte médecin créé, onglet 9 : « Créer
 
 ## Résultat de référence
 
-Lors du développement (Node-RED 4 local, 4 patients virtuels et le holter de test) : **36 tests sur 36 réussis**, historique de 24 h servi en 8 ms, liste de 21 patients en 6 ms, mesure disponible 0,4 à 0,8 s après sa réception. À refaire sur la machine de démonstration avant la soutenance.
+15 décembre 2026, conteneur Docker d'essai (Node-RED 5, base neuve, 4 patients virtuels, `ADMIN_MDP` défini) : **63 tests sur 63 réussis** (51 sur 51 sans `ADMIN_MDP`). Version précédente, Node-RED 4 local : 36 sur 36, historique de 24 h servi en 8 ms, liste de 21 patients en 6 ms, mesure disponible 0,4 à 0,8 s après sa réception. À refaire sur la machine de démonstration avant la soutenance.

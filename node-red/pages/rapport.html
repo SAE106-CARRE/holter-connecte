@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Holter connecté · Rapport de suivi</title>
+<style>
+  /* Rapport imprimable : toujours clair (il est fait pour le papier et le PDF) */
+  :root {
+    --texte: #18212b; --doux: #5a6676; --bord: #d8dee6; --fond-doux: #f5f7fa; --coeur: #c62839;
+    --n0: #1d6b3f; --n0f: #e3f4ea; --n1: #8a5600; --n1f: #fff1d6; --n2: #a0261b; --n2f: #ffe1dc; --n3: #ffffff; --n3f: #a0261b;
+    --ligne: #c62839; --bande: rgba(198, 40, 57, .15); --ref1: #d98a00; --ref3: #a0261b; --grille: #e4e8ee;
+  }
+  * { box-sizing: border-box; }
+  html { background: #e9edf2; }
+  body { margin: 0; color: var(--texte); font: 13.5px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  [hidden] { display: none !important; }
+  .outils { position: sticky; top: 0; z-index: 2; display: flex; gap: 10px; align-items: center; justify-content: center; padding: 10px; background: #18212b; color: #fff; }
+  .outils button, .outils a { font: inherit; padding: 7px 14px; border-radius: 8px; border: 0; cursor: pointer; text-decoration: none; }
+  .outils .imprimer { background: #2563eb; color: #fff; font-weight: 600; }
+  .outils .secondaire { background: #2f3b4a; color: #fff; }
+  .feuille { width: 210mm; min-height: 297mm; margin: 20px auto; padding: 16mm 15mm; background: #fff; box-shadow: 0 2px 18px rgba(0, 0, 0, .12); }
+  .message { width: 210mm; margin: 40px auto; padding: 20px; background: #fff; border-radius: 10px; text-align: center; }
+
+  .entete { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; padding-bottom: 12px; border-bottom: 3px solid var(--coeur); }
+  .entete .marque { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; color: var(--coeur); }
+  .entete .marque svg { width: 22px; height: 22px; fill: var(--coeur); }
+  .entete h1 { margin: 6px 0 0; font-size: 24px; letter-spacing: -.01em; }
+  .entete .meta { text-align: right; color: var(--doux); font-size: 12px; line-height: 1.6; }
+  .entete .meta b { color: var(--texte); }
+
+  .identite { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 18px; margin: 14px 0 6px; padding: 10px 14px; background: var(--fond-doux); border-radius: 10px; }
+  .identite div { display: flex; flex-direction: column; }
+  .identite span { color: var(--doux); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+  .identite b { font-size: 14px; }
+
+  h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .06em; color: var(--coeur); margin: 18px 0 8px; }
+  .chiffres { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .chiffre { border: 1px solid var(--bord); border-radius: 10px; padding: 8px 10px; }
+  .chiffre b { display: block; font-size: 22px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+  .chiffre span { color: var(--doux); font-size: 11.5px; }
+
+  .repartition { display: flex; height: 22px; border-radius: 6px; overflow: hidden; border: 1px solid var(--bord); }
+  .repartition i { display: block; height: 100%; }
+  .legende { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 6px; font-size: 12px; color: var(--doux); }
+  .legende span { display: inline-flex; align-items: center; gap: 6px; }
+  .legende i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+  .legende b { color: var(--texte); }
+
+  svg.graphe { width: 100%; height: auto; display: block; }   /* hauteur proportionnelle : rien d'étiré, rien de vide */
+  svg.graphe text { font: 10.5px system-ui, sans-serif; fill: var(--doux); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--doux); padding: 5px 8px; border-bottom: 1.5px solid var(--texte); }
+  td { padding: 5px 8px; border-bottom: 1px solid var(--bord); font-variant-numeric: tabular-nums; }
+  td.n { text-align: right; } th.n { text-align: right; }
+  .niv { display: inline-block; padding: 0 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; }
+  .niv-0 { background: var(--n0f); color: var(--n0); } .niv-1 { background: var(--n1f); color: var(--n1); }
+  .niv-2 { background: var(--n2f); color: var(--n2); } .niv-3 { background: var(--n3f); color: var(--n3); }
+  .note { color: var(--doux); font-size: 11.5px; margin: 6px 0 0; }
+  .pied { margin-top: 20px; padding-top: 8px; border-top: 1px solid var(--bord); color: var(--doux); font-size: 11px; display: flex; justify-content: space-between; gap: 12px; }
+  .bloc { break-inside: avoid; }
+
+  @page { size: A4; margin: 12mm; }
+  @media print {
+    html { background: #fff; }
+    .outils { display: none; }
+    .feuille { width: auto; min-height: 0; margin: 0; padding: 0; box-shadow: none; }
+    body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+  @media screen and (max-width: 860px) { .feuille, .message { width: auto; margin: 10px; padding: 16px; } .chiffres { grid-template-columns: repeat(2, 1fr); } .identite { grid-template-columns: 1fr 1fr; } }
+</style>
+</head>
+<body>
+<div class="outils">
+  <button id="b-imprimer" class="imprimer" type="button">Imprimer / Enregistrer en PDF</button>
+  <button id="b-csv" class="secondaire" type="button">Télécharger les mesures (CSV)</button>
+  <button id="b-fermer" class="secondaire" type="button">Fermer</button>
+</div>
+<div id="attente" class="message">Préparation du rapport…</div>
+
+<article id="feuille" class="feuille" hidden>
+  <div class="entete">
+    <div>
+      <div class="marque"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.5 3 4.5 6.8 4.5c2.1 0 3.6 1.1 4.2 2.5.6-1.4 2.1-2.5 4.2-2.5 3.8 0 5.9 4 4.4 7.3C19.5 16.4 12 21 12 21z"/></svg>Holter ECG connecté</div>
+      <h1>Rapport de suivi cardiaque</h1>
+    </div>
+    <div class="meta">Édité le <b id="r-edite"></b><br>par <b id="r-auteur"></b></div>
+  </div>
+
+  <div class="identite">
+    <div><span>Patient</span><b id="r-patient"></b></div>
+    <div><span>Holter</span><b id="r-holter"></b></div>
+    <div><span>Période</span><b id="r-periode"></b></div>
+  </div>
+
+  <section class="bloc">
+    <h2>Synthèse</h2>
+    <div class="chiffres">
+      <div class="chiffre"><b id="c-moy">–</b><span>BPM moyen</span></div>
+      <div class="chiffre"><b id="c-min">–</b><span>BPM minimum</span></div>
+      <div class="chiffre"><b id="c-max">–</b><span>BPM maximum</span></div>
+      <div class="chiffre"><b id="c-episodes">–</b><span>épisodes d'alerte</span></div>
+      <div class="chiffre"><b id="c-couverture">–</b><span id="c-couverture-txt">données reçues</span></div>
+    </div>
+  </section>
+
+  <section class="bloc">
+    <h2>Temps passé par niveau d'alarme</h2>
+    <div id="r-repartition" class="repartition"></div>
+    <div id="r-legende" class="legende"></div>
+    <p class="note" id="r-seuils"></p>
+  </section>
+
+  <section class="bloc">
+    <h2>Évolution de la fréquence cardiaque</h2>
+    <svg id="r-graphe" class="graphe" role="img" aria-label="BPM moyen et plage minimum-maximum sur la période"></svg>
+    <div class="legende">
+      <span><i style="background:var(--ligne);height:3px"></i>BPM moyen</span>
+      <span><i style="background:var(--bande)"></i>plage minimum – maximum</span>
+      <span><i style="background:var(--ref1);height:2px"></i>seuils de vigilance</span>
+      <span><i style="background:var(--ref3);height:2px"></i>seuils critiques</span>
+      <span id="r-pas"></span>
+    </div>
+  </section>
+
+  <section class="bloc">
+    <h2>Épisodes d'alerte</h2>
+    <table>
+      <thead><tr><th>Début</th><th>Fin</th><th class="n">Durée</th><th>Niveau maximal</th><th class="n">BPM extrême</th></tr></thead>
+      <tbody id="r-episodes"></tbody>
+    </table>
+    <p class="note" id="r-episodes-note"></p>
+  </section>
+
+  <section class="bloc">
+    <h2>Résumé jour par jour</h2>
+    <table>
+      <thead><tr><th>Jour</th><th class="n">Mesures</th><th class="n">BPM moyen</th><th class="n">Min</th><th class="n">Max</th><th class="n">Temps hors normale</th></tr></thead>
+      <tbody id="r-jours"></tbody>
+    </table>
+  </section>
+
+  <div class="pied">
+    <span>Mesures transmises par LoRaWAN toutes les <span id="r-periode-s"></span> : BPM moyen, minimum et maximum de chaque période. Ce document ne remplace pas un tracé ECG diagnostique.</span>
+    <span>Projet universitaire · Avignon Université</span>
+  </div>
+</article>
+
+<script>
+'use strict';
+// ====================================================================
+// Rapport imprimable d'un patient : lit /api/patients/:id/rapport (droits vérifiés
+// côté serveur) puis l'utilisateur l'imprime ou l'enregistre en PDF avec le navigateur.
+// Tout texte venant du serveur passe par textContent, jamais innerHTML (S5).
+// ====================================================================
+const $ = (id) => document.getElementById(id);
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const NIVEAUX = ['Normal', 'Vigilance', 'Alerte', 'Critique'];
+const COULEURS = ['var(--n0f)', 'var(--n1f)', 'var(--n2f)', 'var(--n3f)'];
+const parametres = new URLSearchParams(location.search);
+const id = Number(parametres.get('id'));
+const requete = `debut=${encodeURIComponent(parametres.get('debut') || '')}&fin=${encodeURIComponent(parametres.get('fin') || '')}`;
+
+function creer(tag, attributs = {}, texte) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attributs)) el.setAttribute(k, v);
+  if (texte !== undefined) el.textContent = texte;
+  return el;
+}
+function svgEl(tag, attributs = {}) {
+  const el = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attributs)) el.setAttribute(k, v);
+  return el;
+}
+const dateHeure = (t) => new Date(t).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const jour = (j) => new Date(j + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit' });
+function duree(minutes) {
+  if (minutes === 0) return '0 min';
+  if (minutes < 1) return '< 1 min';
+  if (minutes < 60) return `${Math.round(minutes)} min`;
+  const h = Math.floor(minutes / 60), m = Math.round(minutes % 60);
+  return m ? `${h} h ${String(m).padStart(2, '0')}` : `${h} h`;
+}
+const val = (v) => (v === null || v === undefined ? '–' : String(v));
+
+function erreur(texte) {
+  $('attente').textContent = texte;
+  $('attente').hidden = false;
+  $('feuille').hidden = true;
+}
+
+function tracer(r) {
+  const svg = $('r-graphe');
+  svg.replaceChildren();
+  // Largeur réelle en pixels : le texte des axes n'est pas déformé (à l'écran comme à l'impression)
+  const L = Math.max(500, Math.round(svg.getBoundingClientRect().width) || 1000), H = 230, G = 34, D = 8, HAUT = 8, BAS = 22;
+  svg.setAttribute('viewBox', `0 0 ${L} ${H}`);
+  const points = r.series.filter(s => s.bpm_moy !== null);
+  const s = r.seuils;
+  const valeurs = points.flatMap(p => [p.bpm_min, p.bpm_max]).concat([s.bas3, s.haut3]);
+  const ymin = Math.max(0, Math.floor((Math.min(...valeurs) - 10) / 10) * 10);
+  const ymax = Math.ceil((Math.max(...valeurs) + 10) / 10) * 10;
+  const x = (t) => G + (t - r.debut) / (r.fin - r.debut) * (L - G - D);
+  const y = (v) => HAUT + (ymax - v) / (ymax - ymin) * (H - HAUT - BAS);
+  const pasY = (ymax - ymin) > 120 ? 40 : 20;
+  for (let v = Math.ceil(ymin / pasY) * pasY; v <= ymax; v += pasY) {
+    svg.append(svgEl('line', { x1: G, x2: L - D, y1: y(v), y2: y(v), stroke: 'var(--grille)', 'stroke-width': 1 }));
+    const t = svgEl('text', { x: G - 6, y: y(v) + 3.5, 'text-anchor': 'end' }); t.textContent = v; svg.append(t);
+  }
+  const nbEtiquettes = 6;
+  for (let i = 0; i <= nbEtiquettes; i++) {
+    const t = r.debut + (r.fin - r.debut) * i / nbEtiquettes;
+    const court = (r.fin - r.debut) <= 2 * 86400000;
+    const e = svgEl('text', { x: x(t), y: H - 6, 'text-anchor': i === 0 ? 'start' : i === nbEtiquettes ? 'end' : 'middle' });
+    e.textContent = new Date(t).toLocaleString('fr-FR', court ? { weekday: 'short', hour: '2-digit', minute: '2-digit' } : { day: '2-digit', month: '2-digit' });
+    svg.append(e);
+  }
+  for (const [v, couleur] of [[s.bas1, 'var(--ref1)'], [s.haut1, 'var(--ref1)'], [s.bas3, 'var(--ref3)'], [s.haut3, 'var(--ref3)']]) {
+    if (v >= ymin && v <= ymax) svg.append(svgEl('line', { x1: G, x2: L - D, y1: y(v), y2: y(v), stroke: couleur, 'stroke-width': 1.2, 'stroke-dasharray': '6 4' }));
+  }
+  // Morceaux continus : on coupe la courbe quand des données manquent (plus de 2 pas)
+  const morceaux = [];
+  let courant = [];
+  for (const p of points) {
+    if (courant.length && p.t - courant[courant.length - 1].t > 2 * r.pas) { morceaux.push(courant); courant = []; }
+    courant.push(p);
+  }
+  if (courant.length) morceaux.push(courant);
+  for (const m of morceaux) {
+    const milieu = (p) => x(p.t + r.pas / 2);
+    if (m.length === 1) {
+      svg.append(svgEl('circle', { cx: milieu(m[0]), cy: y(m[0].bpm_moy), r: 2.5, fill: 'var(--ligne)' }));
+      continue;
+    }
+    const bande = m.map(p => `${milieu(p)},${y(p.bpm_max)}`).concat(m.slice().reverse().map(p => `${milieu(p)},${y(p.bpm_min)}`));
+    svg.append(svgEl('polygon', { points: bande.join(' '), fill: 'var(--bande)' }));
+    svg.append(svgEl('polyline', { points: m.map(p => `${milieu(p)},${y(p.bpm_moy)}`).join(' '), fill: 'none', stroke: 'var(--ligne)', 'stroke-width': 1.8, 'stroke-linejoin': 'round' }));
+  }
+  if (!points.length) {
+    const t = svgEl('text', { x: L / 2, y: H / 2, 'text-anchor': 'middle' }); t.textContent = 'Aucune mesure sur la période.'; svg.append(t);
+  }
+}
+
+function afficher(r, moi) {
+  document.title = `Rapport · ${r.patient.nom} · ${new Date(r.debut).toLocaleDateString('fr-FR')}`;
+  $('r-edite').textContent = dateHeure(r.genere);
+  $('r-auteur').textContent = moi.nom;
+  $('r-patient').textContent = r.patient.nom + (r.patient.virtuel ? ' (patient virtuel de démonstration)' : '');
+  $('r-holter').textContent = r.patient.device_id;
+  $('r-periode').textContent = `du ${dateHeure(r.debut)} au ${dateHeure(r.fin)}`;
+  $('r-periode-s').textContent = r.periode_s >= 60 ? `${Math.round(r.periode_s / 60)} min` : `${r.periode_s} s`;
+
+  const z = r.resume;
+  $('c-moy').textContent = val(z.bpm_moy);
+  $('c-min').textContent = val(z.bpm_min);
+  $('c-max').textContent = val(z.bpm_max);
+  $('c-episodes').textContent = r.episodes.length + (r.episodes_tronques ? '+' : '');
+  $('c-couverture').textContent = `${z.couverture} %`;
+  $('c-couverture-txt').textContent = `données reçues (${z.nb_mesures} mesures)`;
+
+  // Répartition du temps entre les niveaux
+  const total = z.minutes_par_niveau.reduce((a, b) => a + b, 0);
+  $('r-repartition').replaceChildren();
+  $('r-legende').replaceChildren();
+  z.minutes_par_niveau.forEach((m, n) => {
+    if (total && m) $('r-repartition').append(creer('i', { style: `width:${(m / total * 100).toFixed(2)}%;background:${COULEURS[n]}`, title: NIVEAUX[n] }));
+    const l = creer('span');
+    l.append(creer('i', { style: `background:${COULEURS[n]};border:1px solid var(--bord)` }), `${NIVEAUX[n]} : `, creer('b', {}, duree(m)));
+    if (total) l.append(` (${Math.round(m / total * 100)} %)`);
+    $('r-legende').append(l);
+  });
+  if (z.bpm_nul) {
+    const l = creer('span'); l.append('Pouls absent (BPM nul) : ', creer('b', {}, duree(z.bpm_nul_minutes))); $('r-legende').append(l);
+  }
+  const s = r.seuils;
+  $('r-seuils').textContent = `Seuils actuels : vigilance hors de ${s.bas1}–${s.haut1} BPM, critique hors de ${s.bas3}–${s.haut3} BPM. ` +
+    'Niveau calculé par le holter : vigilance au-delà de 10 s hors des seuils, alerte au-delà de 60 s, critique au-delà de 10 s hors des seuils critiques.';
+
+  tracer(r);
+  $('r-pas').textContent = `un point = ${r.pas >= 3600000 ? (r.pas / 3600000) + ' h' : (r.pas / 60000) + ' min'}`;
+
+  const tbE = $('r-episodes');
+  tbE.replaceChildren();
+  if (!r.episodes.length) {
+    const tr = creer('tr'); tr.append(creer('td', { colspan: '5' }, 'Aucun épisode d\'alerte sur la période.')); tbE.append(tr);
+  }
+  for (const e of r.episodes) {
+    const tr = creer('tr');
+    tr.append(creer('td', {}, dateHeure(e.debut)), creer('td', {}, dateHeure(e.fin)), creer('td', { class: 'n' }, duree(e.minutes)));
+    const n = creer('td'); n.append(creer('span', { class: `niv niv-${e.niveau_max}` }, e.bpm_nul ? 'Pouls absent' : NIVEAUX[e.niveau_max])); tr.append(n);
+    tr.append(creer('td', { class: 'n' }, val(e.bpm_extreme)));
+    tbE.append(tr);
+  }
+  $('r-episodes-note').textContent = r.episodes_tronques ? `Seuls les ${r.episodes.length} premiers épisodes sont listés ; le CSV contient toutes les mesures.` : '';
+
+  const tbJ = $('r-jours');
+  tbJ.replaceChildren();
+  for (const j of r.jours) {
+    const tr = creer('tr');
+    tr.append(creer('td', {}, jour(j.jour)), creer('td', { class: 'n' }, j.n), creer('td', { class: 'n' }, val(j.bpm_moy)),
+              creer('td', { class: 'n' }, val(j.bpm_min)), creer('td', { class: 'n' }, val(j.bpm_max)), creer('td', { class: 'n' }, duree(j.minutes_hors_normale)));
+    tbJ.append(tr);
+  }
+  $('attente').hidden = true;
+  $('feuille').hidden = false;
+}
+
+$('b-imprimer').addEventListener('click', () => window.print());
+$('b-fermer').addEventListener('click', () => { window.close(); history.back(); });
+$('b-csv').addEventListener('click', async () => {
+  const r = await fetch(`/api/patients/${id}/export.csv?${requete}`, { cache: 'no-store' });
+  if (!r.ok) { const j = await r.json().catch(() => ({})); alert(j.erreur || `Export impossible (${r.status}).`); return; }
+  const nom = (/filename="([^"]+)"/.exec(r.headers.get('content-disposition') || '') || [])[1] || 'holter.csv';
+  const url = URL.createObjectURL(await r.blob());
+  const a = creer('a', { href: url, download: nom }); document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+});
+
+(async function demarrer() {
+  if (!Number.isInteger(id) || id <= 0) return erreur('Lien de rapport incomplet : ouvre-le depuis la fiche du patient.');
+  try {
+    const [rm, rr] = await Promise.all([
+      fetch('/api/moi', { cache: 'no-store' }),
+      fetch(`/api/patients/${id}/rapport?${requete}`, { cache: 'no-store' })
+    ]);
+    if (rm.status === 401 || rr.status === 401) { location.href = '/login?expire'; return; }
+    const moi = await rm.json();
+    const r = await rr.json().catch(() => ({}));
+    if (!rr.ok) return erreur(r.erreur || `Rapport impossible (erreur ${rr.status}).`);
+    afficher(r, moi);
+  } catch {
+    erreur('Le serveur ne répond pas.');
+  }
+})();
+</script>
+</body>
+</html>

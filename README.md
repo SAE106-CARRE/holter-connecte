@@ -17,10 +17,13 @@ Un holter mesure le rythme cardiaque, détecte les anomalies sur place et envoie
 | Holter (Arduino) | Lecture de l'ECG à 250 Hz, détection des battements (seuil adaptatif à 60 %, période réfractaire de 250 ms), BPM sur 8 intervalles, alarmes graduées (vigilance, alerte, critique) avec hystérésis au retour, trame LoRa de 6 octets par minute, seuils reçus à distance et gardés en EEPROM |
 | Réseau | The Things Network v3 (cluster eu1), activation OTAA, décodage de la trame par un formatter, relais MQTT TLS vers le serveur |
 | Serveur (Node-RED) | Ingestion et rattachement au patient, base SQLite, alertes Telegram (anti-spam, holter muet, retour à la normale), API avec contrôle d'accès sur chaque route |
-| Page médecin `/medecin` | Cartes des patients triées par gravité avec cœur animé, fiche détaillée, graphiques avec zones de seuils, épisodes d'alerte, messages envoyés, réglage des seuils (« envoyé » puis « appliqué »), création de l'accès du patient |
-| Page patient `/patient` | Son cœur animé, ses dernières valeurs, son historique, ses alertes et la qualité de sa liaison radio, en lecture seule |
+| Page médecin `/medecin` | Cartes des patients triées par gravité avec cœur animé, fiche détaillée, graphiques avec zones de seuils, épisodes d'alerte, messages envoyés, réglage des seuils (« envoyé » puis « appliqué »), création de l'accès du patient, **export CSV** et **rapport PDF** de la période affichée |
+| Page patient `/patient` | Son cœur animé, ses dernières valeurs, son historique, ses alertes et la qualité de sa liaison radio, en lecture seule ; export de ses propres données (CSV, rapport) |
+| Administration `/admin` | Comptes médecins, patients et leur holter, affectation du médecin référent, réinitialisation et déblocage des comptes, journal d'audit (qui a fait quoi, exports compris) |
+| Rapport `/rapport` | Rapport imprimable d'une période (synthèse, courbe, temps par niveau, épisodes d'alerte, résumé par jour), à enregistrer en PDF pour le dossier médical |
 | Démonstration | Générateur de patients virtuels (désactivé par défaut) : faux uplinks au format TTN, qui suivent exactement le chemin des vrais |
-| Recette | Script automatique `tests/recette.js` (36 tests) et checklist [RECETTE.md](RECETTE.md) |
+| Comptes | Chacun change son mot de passe (bouton « Mot de passe ») ; les mots de passe provisoires sont générés par le serveur et affichés une seule fois |
+| Recette | Script automatique `tests/recette.js` (63 tests avec `ADMIN_MDP`, 51 sans) et checklist [RECETTE.md](RECETTE.md) |
 
 ## Contenu du dépôt
 
@@ -88,7 +91,7 @@ Puis fermer la fenêtre, en ouvrir une nouvelle et lancer `node-red`.
 4. Onglet *4 Authentification* : cliquer sur « Créer / mettre à jour le compte médecin », puis supprimer la variable `MEDECIN_MDP` (`reg delete HKCU\Environment /v MEDECIN_MDP /f`).
 5. Protéger l'éditeur Node-RED par un mot de passe (`adminAuth` dans `settings.js`, hachage obtenu avec `node-red admin hash-pw`).
 
-Pages : `http://localhost:1880/login`, puis `/medecin` ou `/patient` selon le compte.
+Pages : `http://localhost:1880/login`, puis `/medecin`, `/patient` ou `/admin` selon le compte.
 
 ### Variables d'environnement
 
@@ -97,6 +100,7 @@ Pages : `http://localhost:1880/login`, puis `/medecin` ou `/patient` selon le co
 | `TELEGRAM_TOKEN`, `TELEGRAM_CHAT_ID` | Bot et discussion qui reçoivent les alertes | aucun |
 | `HOLTER_PERIODE_S` | Période d'envoi du holter en secondes (60 en démo, 900 en usage réel) | 60 |
 | `MEDECIN_IDENTIFIANT`, `MEDECIN_NOM`, `MEDECIN_MDP` | Compte médecin (bouton de l'onglet 4 ; avec Docker, créé au démarrage si `MEDECIN_MDP` est rempli) | medecin |
+| `ADMIN_IDENTIFIANT`, `ADMIN_NOM`, `ADMIN_MDP` | Compte administrateur, page `/admin` (bouton de l'onglet 10 ; avec Docker, créé au démarrage si `ADMIN_MDP` est rempli, 12 caractères minimum) | admin |
 | `HOLTER_VIRTUELS` | `1` : le générateur de patients virtuels démarre avec Node-RED | désactivé |
 | `HOLTER_TELEGRAM_VIRTUELS` | `1` : les patients virtuels envoient aussi des messages Telegram | désactivé |
 
@@ -167,21 +171,27 @@ Onglet *9 Patients virtuels* :
 
 Pour l'accès patient : sur la fiche d'un patient, le médecin clique « Créer l'accès du patient ». L'identifiant et un mot de passe provisoire s'affichent une seule fois ; seul le hachage scrypt est conservé.
 
+Administration : l'administrateur se connecte sur `/login` et arrive sur `/admin`. Il y crée les médecins (mot de passe provisoire affiché une fois), les patients avec l'identifiant de leur holter dans TTN (`device_id`), choisit le médecin référent de chaque patient et réinitialise les mots de passe oubliés. Chaque action, et chaque export de données, est inscrite dans le journal d'audit. Au démarrage, les patients sans médecin sont rattachés au compte médecin initial si `MEDECIN_MDP` est rempli : laisser cette variable vide une fois les comptes créés.
+
+Export : sur la fiche d'un patient, « Export CSV » télécharge les mesures de la période affichée (séparateur `;`, virgule décimale : s'ouvre directement dans Excel) ; « Rapport PDF » ouvre un rapport d'une page A4, à imprimer ou à enregistrer en PDF. Période de 31 jours au plus.
+
 ## Recette
 
 ```bat
 set MEDECIN_MDP=le-mot-de-passe-du-médecin
+set ADMIN_MDP=le-mot-de-passe-administrateur
 node tests\recette.js
 ```
 
-Le script vérifie la connexion, les sessions, les droits d'accès (un patient ne voit que sa fiche et reçoit 403 sur les autres), la validation des seuils, le blocage après 5 échecs, les performances (historique de 24 h, liste de patients) et le délai d'arrivée d'une mesure. Il écrit `tests/recette-resultats.md`. Le détail et les tests manuels sont dans [RECETTE.md](RECETTE.md).
+Le script vérifie la connexion, les sessions, les droits d'accès (un patient ne voit que sa fiche et reçoit 403 sur les autres), la validation des seuils, le blocage après 5 échecs, l'export CSV et le rapport (et leurs refus), le changement de mot de passe, les routes d'administration (refusées aux médecins et aux patients, créations invalides ou en double, affectation, réinitialisation) et le journal d'audit, les performances (historique de 24 h, liste de patients) et le délai d'arrivée d'une mesure. Il écrit `tests/recette-resultats.md`. Le détail et les tests manuels sont dans [RECETTE.md](RECETTE.md).
 
 ## Sécurité
 
 - Mots de passe hachés en scrypt avec un sel unique ; comparaison à temps constant ; compte bloqué 5 min après 5 échecs.
 - Session : jeton aléatoire de 32 octets, cookie HttpOnly et SameSite=Strict (et Secure en HTTPS), expiration après 8 h d'inactivité.
 - HTTPS par le proxy inverse Caddy (version Docker) ; Node-RED en clair seulement sur `127.0.0.1`.
-- Contrôle d'accès sur chaque route de l'API (sous-flow commun), requêtes SQL paramétrées, affichage par `textContent`.
+- Contrôle d'accès sur chaque route de l'API (sous-flow commun, avec le rôle autorisé : médecin, patient, administrateur), requêtes SQL paramétrées, affichage par `textContent`.
+- Journal d'audit (comptes, affectations, mots de passe, exports), conservé 1 an ; fichiers CSV nommés par le numéro du patient, pas par son nom.
 - Seuils validés côté serveur et sur l'Arduino (30 ≤ critique bas < vigilance bas < vigilance haut < critique haut ≤ 220).
 - Aucun secret dans le dépôt : clé TTN dans les identifiants chiffrés de Node-RED, jeton Telegram et mots de passe dans des variables d'environnement, clé du holter dans `secrets.h` (ignoré par Git).
 
@@ -190,7 +200,7 @@ Le script vérifie la connexion, les sessions, les droits d'accès (un patient n
 - Le certificat HTTPS vient d'une autorité locale (Caddy) : chaque appareil doit lui faire confiance une fois. Avec un nom de domaine public, Caddy obtiendrait un certificat Let's Encrypt reconnu partout.
 - Le signal vient d'un simulateur ; il reste à valider la détection avec un vrai capteur AD8232.
 - L'interface locale sur Raspberry Pi n'est pas encore réalisée.
-- Pistes : acquittement des alertes depuis Telegram, export de l'historique, estimation de l'autonomie sur batterie.
+- Pistes : acquittement des alertes depuis Telegram, estimation de l'autonomie sur batterie, désactivation d'un compte (départ d'un médecin) sans le supprimer.
 
 ## Diagrammes
 

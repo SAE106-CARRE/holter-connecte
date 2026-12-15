@@ -5,6 +5,7 @@
 //   node tests\recette.js                 (tout, avec l'attente d'une mesure en direct : ~1 min)
 //   node tests\recette.js --rapide        (sans l'attente)
 // Variables : HOLTER_URL (défaut http://localhost:1880), MEDECIN_IDENTIFIANT (défaut medecin), MEDECIN_MDP (obligatoire)
+//             ADMIN_IDENTIFIANT (défaut admin), ADMIN_MDP (facultatif : sans lui, les tests de la page /admin sont sautés)
 // En HTTPS par Caddy : set HOLTER_URL=https://localhost et set NODE_EXTRA_CA_CERTS=root.crt (racine locale de Caddy, voir README)
 // Le test du patient utilise le premier patient VIRTUEL : son mot de passe est réinitialisé à chaque recette.
 // Node.js 18 ou plus récent ; aucune dépendance à installer.
@@ -15,6 +16,8 @@ const path = require('path');
 const URL_BASE = (process.env.HOLTER_URL || 'http://localhost:1880').replace(/\/$/, '');
 const MEDECIN = process.env.MEDECIN_IDENTIFIANT || 'medecin';
 const MDP = process.env.MEDECIN_MDP;
+const ADMIN = process.env.ADMIN_IDENTIFIANT || 'admin';
+const ADMIN_MDP = process.env.ADMIN_MDP;
 const RAPIDE = process.argv.includes('--rapide');
 if (!MDP) { console.error('Définis MEDECIN_MDP avant de lancer la recette (set MEDECIN_MDP=...).'); process.exit(2); }
 
@@ -86,6 +89,27 @@ const ORDRE = { bpm_nul: 0, critique: 1, alerte: 2, muet: 3, vigilance: 4, norma
   r = await appel(`/api/patients/${cible.id}/historique?debut=${fin}&fin=${debut}`, { cookie: cMed });
   noter('P3', 'Une période à l\'envers est refusée (400)', r.statut === 400, `HTTP ${r.statut}`);
 
+  // ---------- Export CSV et rapport imprimable (M7) ----------
+  r = await appel(`/api/patients/${cible.id}/export.csv?debut=${debut}&fin=${fin}`, { cookie: cMed });
+  const lignesCsv = r.texte.replace(/^\uFEFF/, '').trim().split(/\r?\n/);
+  noter('M7', 'Le médecin exporte l\'historique en CSV (fichier joint, en-tête, une ligne par mesure)',
+        r.statut === 200 && /text\/csv/.test(r.entetes.get('content-type') || '') && /attachment/.test(r.entetes.get('content-disposition') || '')
+        && lignesCsv[0].startsWith('date_heure;') && lignesCsv.length > 1, `HTTP ${r.statut}, ${lignesCsv.length - 1} lignes`);
+  noter('M7', 'Le nom du fichier CSV ne contient pas le nom du patient', !(r.entetes.get('content-disposition') || '').includes(cible.nom.split(' ')[0]),
+        r.entetes.get('content-disposition') || '');
+  r = await appel(`/api/patients/${cible.id}/rapport?debut=${debut}&fin=${fin}`, { cookie: cMed });
+  noter('M7', 'Données du rapport imprimable (synthèse, courbe, épisodes, jours)',
+        r.statut === 200 && typeof r.json?.resume?.nb_mesures === 'number' && Array.isArray(r.json?.series) && Array.isArray(r.json?.episodes) && Array.isArray(r.json?.jours),
+        `${r.json?.resume?.nb_mesures} mesures, ${r.json?.episodes?.length} épisode(s)`);
+  r = await appel(`/api/patients/${cible.id}/export.csv?debut=${fin - 40 * 24 * 3600 * 1000}&fin=${fin}`, { cookie: cMed });
+  noter('M7', 'Un export de plus de 31 jours est refusé (400)', r.statut === 400, `HTTP ${r.statut}`);
+  r = await appel(`/api/patients/${cible.id}/export.csv`);
+  noter('S3', 'Sans cookie, l\'export est refusé (401)', r.statut === 401, `HTTP ${r.statut}`);
+  r = await appel('/api/admin/comptes', { cookie: cMed });
+  noter('S3', 'Un médecin n\'a pas accès à l\'administration (403)', r.statut === 403, `HTTP ${r.statut}`);
+  r = await appel('/api/admin/medecins', { methode: 'POST', cookie: cMed, corps: { identifiant: 'intrus', nom: 'Intrus' } });
+  noter('S3', 'Un médecin ne peut pas créer de compte médecin (403)', r.statut === 403, `HTTP ${r.statut}`);
+
   // ---------- Seuils (S8, M5) ----------
   r = await appel(`/api/patients/${cible.id}/seuils`, { methode: 'POST', cookie: cMed, corps: { bas3: 120, bas1: 50, haut1: 100, haut3: 150 } });
   noter('S8', 'Des seuils dans le désordre sont refusés (400)', r.statut === 400, `HTTP ${r.statut}`);
@@ -124,6 +148,28 @@ const ORDRE = { bpm_nul: 0, critique: 1, alerte: 2, muet: 3, vigilance: 4, norma
   }
   r = await appel(`/api/patients/${cible.id}/historique?debut=${debut}&fin=${fin}`, { cookie: cPat });
   noter('P3', 'Le patient lit son propre historique', r.statut === 200 && r.json?.mesures?.length > 0, `${r.json?.mesures?.length} mesures`);
+  r = await appel(`/api/patients/${cible.id}/export.csv?debut=${debut}&fin=${fin}`, { cookie: cPat });
+  noter('P6', 'Le patient télécharge ses propres mesures en CSV', r.statut === 200 && /text\/csv/.test(r.entetes.get('content-type') || ''), `HTTP ${r.statut}`);
+  if (autre) {
+    r = await appel(`/api/patients/${autre.id}/export.csv`, { cookie: cPat });
+    noter('S3', 'Ni l\'export d\'un autre patient (403)', r.statut === 403, `HTTP ${r.statut}`);
+    r = await appel(`/api/patients/${autre.id}/rapport`, { cookie: cPat });
+    noter('S3', 'Ni son rapport (403)', r.statut === 403, `HTTP ${r.statut}`);
+  }
+  r = await appel('/api/admin/comptes', { cookie: cPat });
+  noter('S3', 'Un patient n\'a pas accès à l\'administration (403)', r.statut === 403, `HTTP ${r.statut}`);
+
+  // ---------- Changer son mot de passe (S11) ----------
+  r = await appel('/api/moi/mdp', { methode: 'POST', cookie: cPat, corps: { ancien: 'pas-le-bon-mot-de-passe', nouveau: 'nouveau-mot-de-passe-1' } });
+  noter('S11', 'Changer son mot de passe exige l\'actuel (403 sinon)', r.statut === 403, `HTTP ${r.statut}`);
+  r = await appel('/api/moi/mdp', { methode: 'POST', cookie: cPat, corps: { ancien: mdpPatient, nouveau: 'court' } });
+  noter('S11', 'Un nouveau mot de passe trop court est refusé (400)', r.statut === 400, `HTTP ${r.statut}`);
+  const mdpPatient2 = 'recette-' + Math.random().toString(36).slice(2, 12);
+  r = await appel('/api/moi/mdp', { methode: 'POST', cookie: cPat, corps: { ancien: mdpPatient, nouveau: mdpPatient2 } });
+  const change = r.statut === 200;
+  const r2 = await appel('/api/login', { methode: 'POST', corps: { identifiant: ident, mot_de_passe: mdpPatient2 } });
+  noter('S11', 'Le patient change son mot de passe et se reconnecte avec le nouveau', change && r2.statut === 200, `HTTP ${r.statut} puis ${r2.statut}`);
+  if (r2.cookie) await appel('/api/logout', { methode: 'POST', cookie: r2.cookie });
   r = await appel(`/api/patients/${cible.id}/notifications`, { cookie: cPat });
   noter('S3', 'Les messages Telegram du médecin sont refusés au patient (403)', r.statut === 403, `HTTP ${r.statut}`);
   r = await appel(`/api/patients/${cible.id}/seuils`, { methode: 'POST', cookie: cPat, corps: { bas3: 40, bas1: 50, haut1: 100, haut3: 150 } });
@@ -135,6 +181,10 @@ const ORDRE = { bpm_nul: 0, critique: 1, alerte: 2, muet: 3, vigilance: 4, norma
   noter('P1', 'La page /patient répond', r.statut === 200 && /Mon espace patient/.test(r.texte), `HTTP ${r.statut}`);
   r = await appel('/medecin');
   noter('M1', 'La page /medecin répond', r.statut === 200 && /Espace médecin/.test(r.texte), `HTTP ${r.statut}`);
+  r = await appel('/rapport');
+  noter('M7', 'La page /rapport répond', r.statut === 200 && /Rapport de suivi cardiaque/.test(r.texte), `HTTP ${r.statut}`);
+  r = await appel('/admin');
+  noter('G1', 'La page /admin répond', r.statut === 200 && /Administration/.test(r.texte), `HTTP ${r.statut}`);
 
   // ---------- Déconnexion (C2) ----------
   r = await appel('/api/logout', { methode: 'POST', cookie: cPat });
@@ -148,6 +198,47 @@ const ORDRE = { bpm_nul: 0, critique: 1, alerte: 2, muet: 3, vigilance: 4, norma
   noter('C4', '5 mauvais mots de passe bloquent le compte, même avec le bon ensuite', statuts[4] === 429 && r.statut === 429, `${statuts.join(', ')} puis ${r.statut}`);
   r = await appel(`/api/patients/${cible.id}/acces`, { methode: 'POST', cookie: cMed });   // le médecin débloque (nouveau mot de passe)
   noter('C4', 'Le médecin débloque le compte en réinitialisant le mot de passe', r.statut === 200, 'nouveau mot de passe généré');
+
+  // ---------- Administration (G1 à G5, S10) ----------
+  if (!ADMIN_MDP) {
+    console.log('\n(Tests de l\'administration sautés : définis ADMIN_MDP pour les lancer.)');
+  } else {
+    r = await appel('/api/login', { methode: 'POST', corps: { identifiant: ADMIN, mot_de_passe: ADMIN_MDP } });
+    const cAdm = r.cookie;
+    noter('G1', 'L\'administrateur se connecte et est envoyé vers /admin', r.statut === 200 && r.json?.redirection === '/admin' && !!cAdm, `HTTP ${r.statut}, redirection ${r.json?.redirection}`);
+    if (cAdm) {
+      r = await appel('/api/admin/comptes', { cookie: cAdm });
+      const comptes = r.json?.comptes || [], fiches = r.json?.patients || [];
+      noter('G1', 'Liste des comptes et des patients avec leur médecin', r.statut === 200 && comptes.length > 0 && fiches.length > 0, `${comptes.length} comptes, ${fiches.length} patients`);
+      noter('S1', 'Aucun hachage de mot de passe dans la réponse', !/scrypt\$/.test(r.texte));
+      r = await appel('/api/admin/medecins', { methode: 'POST', cookie: cAdm, corps: { identifiant: 'A B', nom: 'Dr Essai' } });
+      noter('G2', 'Un identifiant de médecin invalide est refusé (400)', r.statut === 400, `HTTP ${r.statut}`);
+      r = await appel('/api/admin/medecins', { methode: 'POST', cookie: cAdm, corps: { identifiant: MEDECIN, nom: 'Doublon' } });
+      noter('G2', 'Un identifiant déjà pris est refusé (409), le compte existant n\'est pas touché', r.statut === 409, `HTTP ${r.statut}`);
+      r = await appel('/api/admin/patients', { methode: 'POST', cookie: cAdm, corps: { nom: 'Essai', device_id: 'Holter 01 !' } });
+      noter('G3', 'Un identifiant de holter invalide est refusé (400)', r.statut === 400, `HTTP ${r.statut}`);
+      const fiche = fiches.find(p => p.id === cible.id);
+      const dejaPris = fiches.find(p => !p.virtuel) || fiche;
+      r = await appel('/api/admin/patients', { methode: 'POST', cookie: cAdm, corps: { nom: 'Essai', device_id: dejaPris.device_id } });
+      noter('G3', 'Un holter déjà attribué à un patient est refusé (409)', r.statut === 409, `${dejaPris.device_id} : HTTP ${r.statut}`);
+      r = await appel(`/api/admin/patients/${cible.id}/medecin`, { methode: 'POST', cookie: cAdm, corps: { medecin_id: fiche?.medecin_id ?? null } });
+      noter('G4', 'L\'administrateur affecte un médecin à un patient', r.statut === 200, `${cible.nom} → médecin n° ${fiche?.medecin_id}`);
+      const comptePatient = comptes.find(c => c.identifiant === ident);
+      r = await appel(`/api/admin/patients/${cible.id}/medecin`, { methode: 'POST', cookie: cAdm, corps: { medecin_id: comptePatient?.id } });
+      noter('G4', 'Affecter un compte qui n\'est pas médecin est refusé (404)', r.statut === 404, `HTTP ${r.statut}`);
+      const avant = (await appel(`/api/patients/${cible.id}`, { cookie: cMed })).statut;
+      noter('G4', 'Le médecin garde l\'accès à son patient après l\'affectation', avant === 200, `HTTP ${avant}`);
+      r = await appel(`/api/admin/comptes/${comptePatient?.id}/mdp`, { methode: 'POST', cookie: cAdm });
+      const mdpAdmin = r.json?.mdp;
+      const r3 = await appel('/api/login', { methode: 'POST', corps: { identifiant: ident, mot_de_passe: mdpAdmin || 'x' } });
+      noter('G5', 'L\'administrateur réinitialise un mot de passe (affiché une fois, utilisable)', r.statut === 200 && !!mdpAdmin && r3.statut === 200 && /no-store/.test(r.entetes.get('cache-control') || ''), `HTTP ${r.statut} puis connexion ${r3.statut}`);
+      if (r3.cookie) await appel('/api/logout', { methode: 'POST', cookie: r3.cookie });
+      r = await appel('/api/admin/journal', { cookie: cAdm });
+      const actions = new Set((r.json?.journal || []).map(l => l.action));
+      noter('S10', 'Le journal d\'audit trace les exports, les mots de passe et l\'affectation', r.statut === 200 && ['export_csv', 'rapport', 'changer_mdp', 'affecter', 'reinit_mdp'].every(a => actions.has(a)), [...actions].join(', '));
+      await appel('/api/logout', { methode: 'POST', cookie: cAdm });
+    }
+  }
 
   // ---------- Délai d'affichage (N1) ----------
   if (!RAPIDE) {

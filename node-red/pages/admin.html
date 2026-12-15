@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Holter connecté · Administration</title>
+<style>
+  :root {
+    --fond: #f3f5f8; --carte: #ffffff; --texte: #18212b; --doux: #5a6676; --bord: #d8dee6; --survol: #eef2f6;
+    --coeur: #d62839; --accent: #2563eb; --accent-fond: #e8efff;
+    --ok-fond: #e3f4ea; --ok-texte: #1d6b3f; --vig-fond: #fff1d6; --vig-texte: #8a5600;
+    --crit-fond: #ffe1dc; --crit-texte: #a0261b; --muet-fond: #e7eaee; --muet-texte: #4b5563;
+    --admin: #6d28d9; --admin-fond: #efe7ff; --medecin: #0f766e; --medecin-fond: #dcf5f1; --patient: #1d4ed8; --patient-fond: #e3ebff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fond: #0f141a; --carte: #18202a; --texte: #e6ebf1; --doux: #9aa6b5; --bord: #2a3542; --survol: #1f2934;
+      --coeur: #ef4b5d; --accent: #6ea0ff; --accent-fond: #1c2a45;
+      --ok-fond: #173826; --ok-texte: #7fdca6; --vig-fond: #3d2e0d; --vig-texte: #ffcf73;
+      --crit-fond: #4a1b17; --crit-texte: #ffaba0; --muet-fond: #2a323d; --muet-texte: #b4bcc8;
+      --admin: #c4a5ff; --admin-fond: #2e2050; --medecin: #6fe0d0; --medecin-fond: #113a36; --patient: #9db8ff; --patient-fond: #1b2a52;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fond); color: var(--texte); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  [hidden] { display: none !important; }
+
+  header {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 20px;
+    background: var(--carte); border-bottom: 1px solid var(--bord); position: sticky; top: 0; z-index: 2;
+  }
+  .marque { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 17px; }
+  .marque svg { width: 24px; height: 24px; fill: var(--coeur); }
+  .marque small { font-weight: 500; color: var(--doux); font-size: 14px; }
+  .entete-droite { margin-left: auto; display: flex; align-items: center; gap: 10px; color: var(--doux); font-size: 13px; flex-wrap: wrap; }
+  .bouton { padding: 6px 12px; border: 1px solid var(--bord); border-radius: 8px; background: var(--carte); text-decoration: none; color: var(--texte); font-size: 14px; }
+  .bouton:hover { background: var(--survol); }
+  .principal { padding: 7px 14px; border: 0; border-radius: 8px; background: var(--accent); color: #fff; font-weight: 600; }
+  .principal:disabled { opacity: .6; cursor: default; }
+
+  main { max-width: 1280px; margin: 0 auto; padding: 20px; display: flex; flex-direction: column; gap: 20px; }
+  .bandeau { padding: 10px 14px; border-radius: 10px; font-weight: 600; }
+  .bandeau.ok { background: var(--ok-fond); color: var(--ok-texte); }
+  .bandeau.erreur { background: var(--crit-fond); color: var(--crit-texte); }
+
+  .tuiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+  .tuile { background: var(--carte); border: 1px solid var(--bord); border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; }
+  .tuile .chiffre { font-size: 30px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .tuile .libelle { color: var(--doux); font-size: 13px; }
+  .tuile.attention .chiffre { color: var(--vig-texte); }
+
+  .bloc { background: var(--carte); border: 1px solid var(--bord); border-radius: 16px; padding: 18px 20px; min-width: 0; }
+  .bloc-tete { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+  .bloc h2 { margin: 0; font-size: 18px; }
+  .bloc .aide { color: var(--doux); font-size: 13px; margin: 0; }
+  .filtre { padding: 6px 10px; border: 1px solid var(--bord); border-radius: 8px; background: var(--fond); min-width: 300px; }
+
+  .defile { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--doux); font-weight: 600; padding: 6px 10px; border-bottom: 1px solid var(--bord); white-space: nowrap; }
+  td { padding: 9px 10px; border-bottom: 1px solid var(--bord); vertical-align: middle; }
+  tr:last-child td { border-bottom: 0; }
+  tbody tr:hover td { background: var(--survol); }
+  td.nom { font-weight: 600; }
+  td .sous { display: block; font-weight: 400; color: var(--doux); font-size: 12.5px; }
+  code { font: 13px ui-monospace, SFMono-Regular, Consolas, monospace; background: var(--fond); padding: 1px 6px; border-radius: 5px; }
+  select.affecter { padding: 5px 8px; border: 1px solid var(--bord); border-radius: 8px; background: var(--fond); max-width: 220px; }
+  select.affecter.sans { border-color: var(--vig-texte); }
+
+  .pastille { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .role-admin { background: var(--admin-fond); color: var(--admin); }
+  .role-medecin { background: var(--medecin-fond); color: var(--medecin); }
+  .role-patient { background: var(--patient-fond); color: var(--patient); }
+  .etat-ok { background: var(--ok-fond); color: var(--ok-texte); }
+  .etat-bloque { background: var(--crit-fond); color: var(--crit-texte); }
+  .etat-muet { background: var(--muet-fond); color: var(--muet-texte); }
+  .etiquette { font-size: 11px; padding: 0 6px; border: 1px solid var(--bord); border-radius: 6px; color: var(--doux); margin-left: 6px; font-weight: 500; }
+
+  .duo { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; }
+  form.creation { display: flex; flex-direction: column; gap: 10px; }
+  form.creation label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--doux); }
+  form.creation input, form.creation select { padding: 8px 10px; border: 1px solid var(--bord); border-radius: 8px; background: var(--fond); }
+  form.creation .actions { display: flex; align-items: center; gap: 12px; }
+  .info { margin: 0; font-size: 13px; color: var(--doux); }
+  .info.erreur { color: var(--crit-texte); }
+
+  .journal { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+  .journal li { display: grid; grid-template-columns: 150px 130px 1fr; gap: 4px 14px; padding: 8px 2px; border-bottom: 1px solid var(--bord); font-size: 14px; }
+  .journal li:last-child { border-bottom: 0; }
+  .journal .quand { color: var(--doux); font-variant-numeric: tabular-nums; }
+  .journal .qui { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+  .journal .quoi .sous { color: var(--doux); font-size: 12.5px; }
+  @media (max-width: 700px) { .journal li { grid-template-columns: 1fr; } }
+  .vide { color: var(--doux); text-align: center; padding: 16px; }
+
+  .dialogue { border: 1px solid var(--bord); border-radius: 14px; padding: 20px; background: var(--carte); color: var(--texte); max-width: 420px; width: calc(100% - 32px); }
+  .dialogue::backdrop { background: rgba(0, 0, 0, .4); }
+  .dialogue form { display: flex; flex-direction: column; gap: 10px; margin: 0; }
+  .dialogue h3 { margin: 0 0 4px; font-size: 18px; }
+  .dialogue label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--doux); }
+  .dialogue input { padding: 8px 10px; border: 1px solid var(--bord); border-radius: 8px; background: var(--fond); }
+  .dialogue .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+  .secret { display: flex; align-items: center; gap: 8px; padding: 12px; border-radius: 10px; background: var(--accent-fond); }
+  .secret code { font-size: 18px; letter-spacing: .04em; background: transparent; padding: 0; flex: 1; user-select: all; }
+</style>
+</head>
+<body>
+<header>
+  <div class="marque">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.5 3 4.5 6.8 4.5c2.1 0 3.6 1.1 4.2 2.5.6-1.4 2.1-2.5 4.2-2.5 3.8 0 5.9 4 4.4 7.3C19.5 16.4 12 21 12 21z"/></svg>
+    Holter connecté <small>Administration</small>
+  </div>
+  <div class="entete-droite">
+    <span id="moi"></span>
+    <a class="bouton" href="/medecin">Vue des patients</a>
+    <button id="b-mdp" class="bouton" type="button">Mot de passe</button>
+    <button id="deconnexion" class="bouton" type="button">Se déconnecter</button>
+  </div>
+</header>
+
+<main>
+  <div id="bandeau" class="bandeau" role="status" hidden></div>
+
+  <div class="tuiles">
+    <div class="tuile"><span class="chiffre" id="t-medecins">–</span><span class="libelle">médecins</span></div>
+    <div class="tuile"><span class="chiffre" id="t-patients">–</span><span class="libelle">patients suivis</span></div>
+    <div class="tuile" id="t-sans-bloc"><span class="chiffre" id="t-sans">–</span><span class="libelle">patients sans médecin référent</span></div>
+    <div class="tuile" id="t-bloques-bloc"><span class="chiffre" id="t-bloques">–</span><span class="libelle">comptes bloqués (trop d'essais)</span></div>
+  </div>
+
+  <section class="bloc">
+    <div class="bloc-tete">
+      <div><h2>Patients et médecin référent</h2><p class="aide">Change le médecin dans la liste : il est enregistré aussitôt.</p></div>
+      <input id="filtre-patients" class="filtre" type="search" placeholder="Rechercher un patient ou un holter">
+    </div>
+    <div class="defile">
+      <table>
+        <thead><tr><th>Patient</th><th>Holter (device TTN)</th><th>Dernier message</th><th>Compte patient</th><th>Médecin référent</th></tr></thead>
+        <tbody id="l-patients"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="duo">
+    <section class="bloc">
+      <div class="bloc-tete"><h2>Nouveau médecin</h2></div>
+      <form id="f-medecin" class="creation" novalidate>
+        <label>Identifiant de connexion <input id="m-ident" required maxlength="32" autocomplete="off" placeholder="ex. dupont"></label>
+        <label>Nom affiché <input id="m-nom" required maxlength="80" autocomplete="off" placeholder="ex. Dr Dupont"></label>
+        <div class="actions"><button class="principal" type="submit">Créer le compte</button><p id="m-info" class="info" role="status"></p></div>
+      </form>
+    </section>
+    <section class="bloc">
+      <div class="bloc-tete"><h2>Nouveau patient</h2></div>
+      <form id="f-patient" class="creation" novalidate>
+        <label>Nom du patient <input id="p-nom" required maxlength="80" autocomplete="off"></label>
+        <label>Holter : identifiant du device dans TTN <input id="p-device" required maxlength="36" autocomplete="off" placeholder="ex. holter-02"></label>
+        <label>Médecin référent <select id="p-medecin"></select></label>
+        <div class="actions"><button class="principal" type="submit">Créer le patient</button><p id="p-info" class="info" role="status"></p></div>
+      </form>
+    </section>
+  </div>
+
+  <section class="bloc">
+    <div class="bloc-tete">
+      <div><h2>Comptes</h2><p class="aide">Réinitialiser un mot de passe débloque aussi le compte et ferme ses sessions.</p></div>
+    </div>
+    <div class="defile">
+      <table>
+        <thead><tr><th>Nom</th><th>Identifiant</th><th>Rôle</th><th>Suivi</th><th>État</th><th></th></tr></thead>
+        <tbody id="l-comptes"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="bloc">
+    <div class="bloc-tete"><div><h2>Journal d'audit</h2><p class="aide">Les 200 dernières actions sensibles : comptes, affectations, exports.</p></div></div>
+    <ul id="l-journal" class="journal"></ul>
+  </section>
+</main>
+
+<dialog id="dlg-secret" class="dialogue">
+  <form method="dialog">
+    <h3 id="s-titre">Mot de passe provisoire</h3>
+    <p id="s-texte" class="info"></p>
+    <div class="secret"><code id="s-mdp"></code><button id="s-copier" class="bouton" type="button">Copier</button></div>
+    <p class="info">Il ne sera plus jamais affiché : transmets-le à la personne, qui le changera avec le bouton « Mot de passe ».</p>
+    <div class="actions"><button class="principal" type="submit">J'ai noté</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlg-mdp" class="dialogue">
+  <form id="f-mdp" novalidate>
+    <h3>Changer mon mot de passe</h3>
+    <label>Mot de passe actuel <input id="mdp-ancien" type="password" autocomplete="current-password" required></label>
+    <label>Nouveau mot de passe (10 caractères minimum) <input id="mdp-nouveau" type="password" autocomplete="new-password" minlength="10" required></label>
+    <label>Confirmation <input id="mdp-confirmation" type="password" autocomplete="new-password" required></label>
+    <p id="mdp-info" class="info" role="status"></p>
+    <div class="actions"><button id="mdp-annuler" class="bouton" type="button">Annuler</button><button class="principal" type="submit">Changer</button></div>
+  </form>
+</dialog>
+
+<script>
+'use strict';
+// ====================================================================
+// Page d'administration : comptes, affectation médecin ↔ patient, journal.
+// Chaque action est revérifiée côté serveur (rôle admin, sous-flow sf_auth).
+// Tout texte venant du serveur passe par textContent, jamais innerHTML (S5).
+// ====================================================================
+const $ = (id) => document.getElementById(id);
+const ROLES = { admin: 'Administrateur', medecin: 'Médecin', patient: 'Patient' };
+const ACTIONS = {
+  creer_medecin: 'Création d\'un médecin', creer_patient: 'Création d\'un patient', affecter: 'Affectation du médecin',
+  reinit_mdp: 'Réinitialisation du mot de passe', changer_mdp: 'Changement de son mot de passe',
+  export_csv: 'Export CSV', rapport: 'Rapport consulté'
+};
+const etat = { moi: null, comptes: [], patients: [] };
+
+function creer(tag, attributs = {}, texte) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attributs)) el.setAttribute(k, v);
+  if (texte !== undefined) el.textContent = texte;
+  return el;
+}
+function dateHeure(t) {
+  return new Date(t).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+function depuis(t) {
+  if (!t) return 'jamais';
+  const s = Math.max(0, Math.round((Date.now() - t) / 1000));
+  if (s < 60) return `il y a ${s} s`;
+  if (s < 3600) return `il y a ${Math.round(s / 60)} min`;
+  if (s < 86400) return `il y a ${Math.round(s / 3600)} h`;
+  return `il y a ${Math.round(s / 86400)} j`;
+}
+async function api(chemin, { methode = 'GET', corps } = {}) {
+  const r = await fetch(chemin, {
+    method: methode, cache: 'no-store',
+    headers: corps ? { 'content-type': 'application/json' } : {},
+    body: corps ? JSON.stringify(corps) : undefined
+  });
+  if (r.status === 401) { location.href = '/login?expire'; throw new Error('Session expirée.'); }
+  const json = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(json.erreur || `Erreur ${r.status}`);
+  return json;
+}
+let minuteurBandeau = null;
+function annoncer(texte, ok = true) {
+  const b = $('bandeau');
+  b.textContent = texte; b.className = 'bandeau ' + (ok ? 'ok' : 'erreur'); b.hidden = false;
+  clearTimeout(minuteurBandeau);
+  minuteurBandeau = setTimeout(() => { b.hidden = true; }, 6000);
+}
+function montrerSecret(titre, texte, mdp) {
+  $('s-titre').textContent = titre;
+  $('s-texte').textContent = texte;
+  $('s-mdp').textContent = mdp;
+  $('s-copier').textContent = 'Copier';
+  $('dlg-secret').showModal();
+}
+$('s-copier').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($('s-mdp').textContent); $('s-copier').textContent = 'Copié'; }
+  catch { $('s-copier').textContent = 'Sélectionne-le'; }
+});
+$('dlg-secret').addEventListener('close', () => { $('s-mdp').textContent = ''; });   // le mot de passe ne reste pas dans la page
+
+// ---------- Affichage ----------
+function medecins() { return etat.comptes.filter(c => c.role === 'medecin'); }
+
+function remplirSelectMedecin(select, choisi) {
+  select.replaceChildren(creer('option', { value: '' }, '— aucun médecin —'));
+  for (const m of medecins()) {
+    const o = creer('option', { value: String(m.id) }, `${m.nom} (${m.identifiant})`);
+    if (m.id === choisi) o.selected = true;
+    select.append(o);
+  }
+}
+
+function afficherPatients() {
+  const filtre = $('filtre-patients').value.trim().toLowerCase();
+  const corps = $('l-patients');
+  corps.replaceChildren();
+  const liste = etat.patients.filter(p => !filtre || p.nom.toLowerCase().includes(filtre) || p.device_id.toLowerCase().includes(filtre));
+  if (!liste.length) {
+    const tr = creer('tr'); const td = creer('td', { colspan: '5', class: 'vide' }, filtre ? 'Aucun patient ne correspond.' : 'Aucun patient.');
+    tr.append(td); corps.append(tr); return;
+  }
+  for (const p of liste) {
+    const tr = creer('tr');
+    const nom = creer('td', { class: 'nom' }, p.nom);
+    if (p.virtuel) nom.append(creer('span', { class: 'etiquette' }, 'virtuel'));
+    const device = creer('td'); device.append(creer('code', {}, p.device_id));
+    const dernier = creer('td', {}, depuis(p.dernier_t));
+    const compte = creer('td');
+    if (p.acces) compte.append(creer('code', {}, p.acces)); else compte.append(creer('span', { class: 'pastille etat-muet' }, 'pas de compte'));
+    const choix = creer('td');
+    const select = creer('select', { class: 'affecter' + (p.medecin_id ? '' : ' sans'), 'aria-label': `Médecin référent de ${p.nom}` });
+    remplirSelectMedecin(select, p.medecin_id);
+    select.addEventListener('change', () => affecter(p, select));
+    choix.append(select);
+    tr.append(nom, device, dernier, compte, choix);
+    corps.append(tr);
+  }
+}
+
+function afficherComptes() {
+  const corps = $('l-comptes');
+  corps.replaceChildren();
+  for (const c of etat.comptes) {
+    const tr = creer('tr');
+    tr.append(creer('td', { class: 'nom' }, c.nom));
+    const ident = creer('td'); ident.append(creer('code', {}, c.identifiant)); tr.append(ident);
+    const role = creer('td'); role.append(creer('span', { class: `pastille role-${c.role}` }, ROLES[c.role] || c.role)); tr.append(role);
+    const suivi = c.role === 'medecin' ? `${c.nb_patients} patient${c.nb_patients > 1 ? 's' : ''}`
+                : c.role === 'patient' ? (c.patient ? `fiche : ${c.patient}` : 'aucune fiche') : '—';
+    tr.append(creer('td', {}, suivi));
+    const etatCompte = creer('td');
+    etatCompte.append(creer('span', { class: 'pastille ' + (c.bloque ? 'etat-bloque' : 'etat-ok') }, c.bloque ? 'bloqué' : 'actif'));
+    tr.append(etatCompte);
+    const action = creer('td');
+    if (c.moi) action.append(creer('span', { class: 'info' }, 'c\'est vous'));
+    else {
+      const b = creer('button', { class: 'bouton', type: 'button' }, c.bloque ? 'Débloquer (nouveau mot de passe)' : 'Réinitialiser le mot de passe');
+      b.addEventListener('click', () => reinitialiser(c, b));
+      action.append(b);
+    }
+    tr.append(action);
+    corps.append(tr);
+  }
+}
+
+function afficherTuiles() {
+  const sans = etat.patients.filter(p => !p.medecin_id).length;
+  const bloques = etat.comptes.filter(c => c.bloque).length;
+  $('t-medecins').textContent = medecins().length;
+  $('t-patients').textContent = etat.patients.length;
+  $('t-sans').textContent = sans;
+  $('t-bloques').textContent = bloques;
+  $('t-sans-bloc').classList.toggle('attention', sans > 0);
+  $('t-bloques-bloc').classList.toggle('attention', bloques > 0);
+}
+
+function afficherJournal(lignes) {
+  const ul = $('l-journal');
+  ul.replaceChildren();
+  if (!lignes.length) { ul.append(creer('li', { class: 'vide' }, 'Aucune action enregistrée pour l\'instant.')); return; }
+  for (const l of lignes) {
+    const li = creer('li');
+    li.append(creer('span', { class: 'quand' }, dateHeure(l.t)));
+    li.append(creer('span', { class: 'qui' }, l.auteur || '(compte supprimé)'));
+    const quoi = creer('span', { class: 'quoi' }, `${ACTIONS[l.action] || l.action}${l.cible ? ' · ' + l.cible : ''}`);
+    if (l.detail) quoi.append(creer('span', { class: 'sous' }, ' — ' + l.detail));
+    li.append(quoi);
+    ul.append(li);
+  }
+}
+
+async function recharger() {
+  const [liste, journal] = await Promise.all([api('/api/admin/comptes'), api('/api/admin/journal')]);
+  etat.comptes = liste.comptes;
+  etat.patients = liste.patients;
+  afficherTuiles();
+  afficherPatients();
+  afficherComptes();
+  remplirSelectMedecin($('p-medecin'), null);
+  afficherJournal(journal.journal);
+}
+
+// ---------- Actions ----------
+async function affecter(p, select) {
+  const medecin_id = select.value ? Number(select.value) : null;
+  select.disabled = true;
+  try {
+    const r = await api(`/api/admin/patients/${p.id}/medecin`, { methode: 'POST', corps: { medecin_id } });
+    annoncer(r.message);
+  } catch (e) { annoncer(e.message, false); }
+  await recharger().catch(() => {});
+}
+
+async function reinitialiser(c, bouton) {
+  if (!confirm(`Réinitialiser le mot de passe de ${c.nom} (${c.identifiant}) ?\nSes sessions ouvertes seront fermées.`)) return;
+  bouton.disabled = true;
+  try {
+    const r = await api(`/api/admin/comptes/${c.id}/mdp`, { methode: 'POST' });
+    montrerSecret('Nouveau mot de passe provisoire', `${c.nom} · identifiant ${r.identifiant}`, r.mdp);
+  } catch (e) { annoncer(e.message, false); }
+  bouton.disabled = false;
+  await recharger().catch(() => {});
+}
+
+$('f-medecin').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const info = $('m-info'); info.className = 'info'; info.textContent = '';
+  try {
+    const r = await api('/api/admin/medecins', { methode: 'POST', corps: { identifiant: $('m-ident').value, nom: $('m-nom').value } });
+    montrerSecret('Compte médecin créé', `${$('m-nom').value.trim()} · identifiant ${r.identifiant}`, r.mdp);
+    $('f-medecin').reset();
+    await recharger();
+  } catch (err) { info.className = 'info erreur'; info.textContent = err.message; }
+});
+
+$('f-patient').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const info = $('p-info'); info.className = 'info'; info.textContent = '';
+  const medecin = $('p-medecin').value;
+  try {
+    const r = await api('/api/admin/patients', { methode: 'POST', corps: {
+      nom: $('p-nom').value, device_id: $('p-device').value, medecin_id: medecin ? Number(medecin) : null } });
+    info.textContent = r.message;
+    $('f-patient').reset();
+    await recharger();
+  } catch (err) { info.className = 'info erreur'; info.textContent = err.message; }
+});
+
+$('filtre-patients').addEventListener('input', afficherPatients);
+$('deconnexion').addEventListener('click', async () => {
+  await fetch('/api/logout', { method: 'POST' });
+  location.href = '/login';
+});
+
+// ---------- Changer mon mot de passe ----------
+$('b-mdp').addEventListener('click', () => {
+  $('f-mdp').reset(); $('mdp-info').textContent = '';
+  $('dlg-mdp').showModal(); $('mdp-ancien').focus();
+});
+$('mdp-annuler').addEventListener('click', () => $('dlg-mdp').close());
+$('f-mdp').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const info = $('mdp-info');
+  const ancien = $('mdp-ancien').value, nouveau = $('mdp-nouveau').value;
+  if (nouveau.length < 10) { info.textContent = 'Le nouveau mot de passe doit faire au moins 10 caractères.'; return; }
+  if (nouveau !== $('mdp-confirmation').value) { info.textContent = 'La confirmation ne correspond pas.'; return; }
+  try {
+    const r = await api('/api/moi/mdp', { methode: 'POST', corps: { ancien, nouveau } });
+    info.textContent = r.message;
+    setTimeout(() => $('dlg-mdp').close(), 1500);
+  } catch (err) { info.textContent = err.message; }
+});
+
+(async function demarrer() {
+  try {
+    etat.moi = await api('/api/moi');
+    if (etat.moi.role !== 'admin') { location.href = etat.moi.role === 'patient' ? '/patient' : '/medecin'; return; }
+    $('moi').textContent = etat.moi.nom;
+    await recharger();
+  } catch (e) { annoncer(e.message, false); }
+})();
+</script>
+</body>
+</html>

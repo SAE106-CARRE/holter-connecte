@@ -35,9 +35,15 @@ La règle de base : **chaque requête est vérifiée côté serveur**. Masquer u
 | Voir la fiche d'un patient (BPM, cœur, historique, alertes) | Ses patients uniquement | Sa propre fiche uniquement | Tous |
 | Voir la qualité de la liaison LoRa (RSSI, SNR, SF) | Oui | Oui, la sienne | Oui |
 | Modifier les seuils d'alarme | Ses patients uniquement | Non | Oui |
-| Créer des comptes, associer un holter à un patient | Non | Non | Oui |
+| Exporter l'historique (CSV, rapport PDF) | Ses patients uniquement | Sa propre fiche uniquement | Tous |
+| Créer l'accès d'un patient (mot de passe provisoire) | Ses patients uniquement | Non | Oui |
+| Créer des comptes médecins, des patients avec leur holter | Non | Non | Oui |
+| Affecter ou changer le médecin référent d'un patient | Non | Non | Oui |
+| Réinitialiser le mot de passe d'un compte, le débloquer | Non | Non | Oui |
+| Consulter le journal d'audit | Non | Non | Oui |
+| Changer son propre mot de passe | Oui | Oui | Oui |
 
-Le rôle administrateur n'a pas de page dans un premier temps : les comptes sont créés par un flow d'initialisation (étape 1). Un médecin peut suivre plusieurs patients ; un patient a un seul médecin référent et un seul holter.
+L'administrateur a sa page `/admin` (exigences G1 à G5). Son compte est créé au démarrage à partir des variables `ADMIN_*`, comme le compte médecin initial. Un médecin peut suivre plusieurs patients ; un patient a un seul médecin référent et un seul holter.
 
 ## 3. Exigences fonctionnelles
 
@@ -62,6 +68,7 @@ Chaque exigence a un identifiant, repris dans la recette (section 9) et dans le 
 | M4 | Clic sur une carte : fiche détaillée du patient (exigences P1 à P5, vue par le médecin) | 1 |
 | M5 | Sur la fiche : réglage des seuils bas/haut (niveaux 1 et 3), avec l'état « envoyé » puis « appliqué » | 1 |
 | M6 | Bandeau d'alerte en haut de page dès qu'un de ses patients passe en niveau 2 ou 3 | 2 |
+| M7 | Export de la période affichée (31 jours au plus) : **CSV** des mesures pour un tableur, et **rapport imprimable** (synthèse, courbe, temps par niveau, épisodes d'alerte, résumé par jour) à enregistrer en PDF pour le dossier médical | 2 |
 
 **Page patient (P)**
 
@@ -72,6 +79,17 @@ Chaque exigence a un identifiant, repris dans la recette (section 9) et dans le 
 | P3 | Historique du BPM entre une date de début et une date de fin choisies (moyen, min et max sur un graphique) | 1 |
 | P4 | Liste des alertes de la période choisie : date, niveau, BPM | 1 |
 | P5 | Qualité de la liaison : RSSI, SNR et SF du dernier message, et leur évolution sur la période | 1 |
+| P6 | Le patient télécharge ses propres données (CSV, rapport) : droit d'accès et de portabilité du RGPD | 2 |
+
+**Administration (G)**
+
+| ID | Exigence | Priorité |
+| --- | --- | --- |
+| G1 | Page `/admin`, réservée au rôle administrateur : comptes, patients et leur médecin, nombre de patients sans médecin et de comptes bloqués | 2 |
+| G2 | Créer un compte médecin ; le mot de passe provisoire est généré par le serveur et affiché une seule fois | 2 |
+| G3 | Créer un patient et lui attribuer son holter (`device_id` TTN) ; un holter ne peut appartenir qu'à un patient | 2 |
+| G4 | Affecter, changer ou retirer le médecin référent d'un patient ; seul un compte de rôle médecin peut être choisi | 2 |
+| G5 | Réinitialiser le mot de passe d'un compte : nouveau mot de passe provisoire, compte débloqué, sessions fermées | 2 |
 
 **Cœur animé (A)**
 
@@ -170,6 +188,16 @@ CREATE TABLE sessions (
   utilisateur_id INTEGER NOT NULL REFERENCES utilisateurs(id),
   expire INTEGER NOT NULL
 );
+
+CREATE TABLE journal (                -- journal d'audit (S10)
+  id INTEGER PRIMARY KEY,
+  t INTEGER NOT NULL,
+  utilisateur_id INTEGER REFERENCES utilisateurs(id),   -- auteur de l'action
+  action TEXT NOT NULL,               -- creer_medecin, creer_patient, affecter, reinit_mdp, changer_mdp, export_csv, rapport
+  cible TEXT,                         -- ex. « patient 5 (M. Bernard) »
+  detail TEXT
+);
+CREATE INDEX idx_journal ON journal(t);
 ```
 
 Les alertes ne sont pas une table à part : ce sont les mesures où `nb_alertes > 0` ou `niveau > 0`. Le BPM et l'historique d'un patient se lisent donc tous dans `mesures`, avec un seul index.
@@ -197,6 +225,8 @@ Le BPM d'une personne identifiée est une **donnée de santé** au sens du RGPD.
 | S7 | Éditeur Node-RED protégé par mot de passe (`adminAuth`) | Personne ne modifie les flows sans compte |
 | S8 | Seuils reçus validés côté serveur : entiers, 30 ≤ bas < haut ≤ 220 | Un appel forgé ne peut pas envoyer de valeur absurde au holter |
 | S9 | **HTTPS** devant Node-RED (reverse proxy Caddy, service du `docker-compose.yml`), cookie `Secure` en HTTPS, Node-RED en clair seulement sur `127.0.0.1` | Mot de passe et cookie chiffrés sur le réseau |
+| S10 | **Journal d'audit** (table `journal`) : création de comptes et de patients, affectations, réinitialisations et changements de mot de passe, exports et rapports, avec l'auteur et l'heure ; conservé 1 an | Traçabilité des accès aux données de santé |
+| S11 | Chacun change son mot de passe (l'actuel est exigé, 10 caractères minimum) ; ses autres sessions sont alors fermées | Un mot de passe provisoire ne reste pas en service |
 
 S9 est réalisée dans la version Docker : le certificat vient de l'autorité locale de Caddy (`tls internal`), chaque appareil doit lui faire confiance une fois. Sans Docker (Node-RED lancé à la main), l'application reste en HTTP.
 
@@ -244,6 +274,16 @@ Connexion et sécurité :
 - [ ] Un patient qui remplace son numéro par celui d'un autre dans l'URL de l'API reçoit 403 (S3)
 - [ ] Aucun mot de passe en clair dans la base ; aucune clé TTN dans le dépôt Git (S1, S6)
 - [ ] 5 mauvais mots de passe bloquent le compte 5 min (C4)
+- [ ] Un médecin ou un patient qui appelle `/api/admin/…` reçoit 403 (S3)
+- [ ] Le changement de mot de passe exige l'actuel, puis la connexion marche avec le nouveau (S11)
+
+Administration :
+
+- [ ] L'administrateur se connecte et arrive sur `/admin` (G1)
+- [ ] Il crée un médecin, puis un patient avec son holter ; le médecin le voit dans sa liste (G2, G3)
+- [ ] Il retire le médecin d'un patient : le médecin ne le voit plus (G4)
+- [ ] Il réinitialise un mot de passe : l'ancien ne marche plus, le compte est débloqué (G5)
+- [ ] Chaque action apparaît dans le journal d'audit (S10)
 
 Données et pages :
 
@@ -253,6 +293,8 @@ Données et pages :
 - [ ] Simulateur arrêté : le patient passe « holter muet », le cœur devient gris et s'arrête (M3, A2)
 - [ ] Historique : une période choisie (début, fin) affiche le BPM et les alertes (P3, P4)
 - [ ] RSSI, SNR et SF visibles sur les deux pages (P5)
+- [ ] « Export CSV » télécharge les mesures de la période, lisibles dans Excel ; « Rapport PDF » s'imprime sur une page A4 (M7)
+- [ ] Le patient exporte ses propres données, pas celles d'un autre (P6, S3)
 - [ ] Un seuil modifié par le médecin passe de « envoyé » à « appliqué », et l'alarme de la carte change (M5)
 - [ ] Avec 2 patients virtuels actifs, le médecin voit 3 cartes triées par gravité (D3, M2)
 - [ ] Les pages s'affichent correctement sur téléphone (N4)

@@ -31,6 +31,13 @@ if (boutonCompte && process.env.MEDECIN_MDP) {
     boutonCompte.onceDelay = '3';
 }
 
+// Compte administrateur (page /admin) : même principe avec ADMIN_MDP.
+const boutonAdmin = flows.find(n => n.id === 'adm_inj_creer');
+if (boutonAdmin && process.env.ADMIN_MDP) {
+    boutonAdmin.once = true;
+    boutonAdmin.onceDelay = '4';
+}
+
 // Patients virtuels : même principe pour le bouton « Créer 4 patients virtuels ».
 // Il peut être rejoué sans risque (INSERT OR IGNORE, puis les 24 dernières heures
 // sont recalculées) : cela comble aussi le trou laissé par un arrêt du conteneur.

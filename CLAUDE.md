@@ -42,17 +42,19 @@ PicoECG-Sim (simulateur d'ECG, sur A0) → The Things Uno (Leonardo + RN2483) �
 - Downlink port 10, 5 octets : `[bas1, haut1, bas3, haut3, version]`, envoyé avec `down/replace`, appliqué par l'Arduino au prochain uplink (classe A), écrit en EEPROM, confirmé par `cfg_ver`.
 - Alarmes de l'Arduino : vigilance si hors `[bas1 ; haut1]` depuis 10 s, alerte depuis 60 s, critique si hors `[bas3 ; haut3]` depuis 10 s ; aucun battement pendant 5 s → BPM = 0. Seuils par défaut 40 / 50 / 100 / 150.
 - Hystérésis : on ne redescend que si le BPM reste au moins 3 BPM à l'intérieur du seuil qui a déclenché le niveau (`[bas3 ; haut3]` depuis critique, `[bas1 ; haut1]` sinon) pendant 10 s ; revenir à normal demande toujours 3 BPM de marge dans `[bas1 ; haut1]` (sinon critique → vigilance). Même règle, minute par minute, dans `niveauxDe` des patients virtuels.
-- Moniteur série de l'Arduino : `B,<bpm>` battement, `A,<niveau>,<sens>,<bpm>` changement d'alarme, `S,…` seuils appliqués, `G` envoi LoRa.
+- Moniteur série de l'Arduino (115200 bauds) : `B,<bpm>` battement, `A,<niveau>,<sens>,<bpm>` changement d'alarme, `S,…` seuils appliqués, `G` envoi LoRa, `K,<long. appEui>,<long. appKey>` au démarrage (16 et 32 attendus ; jamais les clés).
+- Join OTAA : « One or more keys are of invalid length » = clé mal copiée dans `secrets.h` (l'AppKey de l'appareil, pas la clé d'API `NNSXS…`) ; `denied` alors que TTN affiche « Accept join-request » = clés justes, réponse radio non reçue (portée, antenne) ; `no_free_ch` = temps d'antenne épuisé, débrancher et rebrancher la carte.
+- Téléverser sans l'IDE : `arduino-cli.exe` livré avec Arduino IDE (`%LOCALAPPDATA%\Microsoft\WinGet\Packages\ArduinoSA.IDE.stable_Microsoft.Winget.Source_8wekyb3d8bbwe\resources\app\lib\backend\resources\`) ; l'`arduino-cli` installé à part est bloqué par Smart App Control. Fermer tout moniteur série (et l'application Python du simulateur, qui peut ouvrir le mauvais port) avant de téléverser. Carte sur COM7, simulateur sur COM3.
 
 ## Fichiers
 
 | Chemin | Rôle |
 |---|---|
-| `node-red/flows.json` | Copie versionnée de tous les flows (9 onglets). La version active est `%USERPROFILE%\.node-red\flows.json`. |
-| `node-red/pages/medecin.html`, `patient.html` | Copie lisible des pages ; la référence est le nœud template dans `flows.json` (`tpl_medecin`, `tpl_patient`). Les deux pages partagent le même code, avec `const ESPACE = 'medecin'` ou `'patient'`. |
+| `node-red/flows.json` | Copie versionnée de tous les flows (10 onglets). La version active est celle du conteneur Docker (copiée au démarrage) ou `%USERPROFILE%\.node-red\flows.json` sans Docker. |
+| `node-red/pages/*.html` | Copie lisible des pages ; la référence est le nœud template dans `flows.json` (`tpl_medecin`, `tpl_patient`, `tpl_admin`, `tpl_rapport`). Médecin et patient partagent le même code, avec `const ESPACE = 'medecin'` ou `'patient'`. |
 | `arduino/holter_ecg/holter_ecg.ino` | Sketch du holter (`secrets.h` à côté, jamais versionné). |
-| `docker-compose.yml`, `docker/` | Serveur en conteneur : image `nodered/node-red:5.0.10` + `node-red-node-sqlite`, volume `holter-data` (base), secrets dans `.env` (modèle : `.env.example`). `docker/demarrer.js` copie les flows en remplaçant le chemin de la base, écrit les identifiants TTN et, dans le conteneur seulement, déclenche au démarrage les boutons « compte médecin » (si `MEDECIN_MDP`) et « 4 patients virtuels » (si `HOLTER_VIRTUELS=1`). Éditeur désactivé si `NODE_RED_ADMIN_HASH` est vide. Service `caddy` (`docker/Caddyfile`) : HTTPS avec `tls internal` (noms `HOLTER_HOTES`, IP `HOLTER_IP`), Node-RED en clair seulement sur `127.0.0.1:1880`. |
-| `tests/recette.js` | Recette automatique (36 tests, Node 18+, sans dépendance). |
+| `docker-compose.yml`, `docker/` | Serveur en conteneur : image `nodered/node-red:5.0.10` + `node-red-node-sqlite`, volume `holter-data` (base), secrets dans `.env` (modèle : `.env.example`). `docker/demarrer.js` copie les flows en remplaçant le chemin de la base, écrit les identifiants TTN et, dans le conteneur seulement, déclenche au démarrage les boutons « compte médecin » (si `MEDECIN_MDP`) « compte administrateur » (si `ADMIN_MDP`) et « 4 patients virtuels » (si `HOLTER_VIRTUELS=1`). Éditeur désactivé si `NODE_RED_ADMIN_HASH` est vide. Service `caddy` (`docker/Caddyfile`) : HTTPS avec `tls internal` (noms `HOLTER_HOTES`, IP `HOLTER_IP`), Node-RED en clair seulement sur `127.0.0.1:1880`. |
+| `tests/recette.js` | Recette automatique (63 tests avec `ADMIN_MDP`, 51 sans ; Node 18+, sans dépendance). |
 | `RECETTE.md` | Checklist de la section 9 du cahier des charges. |
 | `docs/cahier-des-charges.md` | Exigences numérotées (C, M, P, A, D, T, S, N) : s'y référer avant d'ajouter une fonction. |
 | `docs/guide-de-realisation.md` | Guide initial du projet (chaîne locale Raspberry Pi, améliorations). |
@@ -65,10 +67,11 @@ PicoECG-Sim (simulateur d'ECG, sur A0) → The Things Uno (Leonardo + RN2483) �
 
 - Lancer : `node-red` dans cmd. Éditeur : http://localhost:1880. Pages : `/login`, `/medecin`, `/patient`.
 - Module : `node-red-node-sqlite`. Base : `C:/Users/enzob/.node-red/holter.db` (nœud de configuration `db_holter`).
-- Variables d'environnement (posées avec `setx`, lues avec `env.get`) : `TELEGRAM_TOKEN`, `TELEGRAM_CHAT_ID`, `HOLTER_PERIODE_S` (60), `MEDECIN_IDENTIFIANT`, `MEDECIN_NOM`, `MEDECIN_MDP` (à supprimer après la création du compte), `HOLTER_VIRTUELS`, `HOLTER_TELEGRAM_VIRTUELS`.
-- Onglets : 1 Base · 2 Ingestion · 3 Alertes Telegram · 4 Authentification · 5 API · 6 Page médecin · 7 Seuils à distance · 8 Page patient et accès · 9 Patients virtuels.
+- Variables d'environnement (posées avec `setx`, lues avec `env.get`) : `TELEGRAM_TOKEN`, `TELEGRAM_CHAT_ID`, `HOLTER_PERIODE_S` (60), `MEDECIN_IDENTIFIANT`, `MEDECIN_NOM`, `MEDECIN_MDP` (à supprimer après la création du compte), `ADMIN_IDENTIFIANT`, `ADMIN_NOM`, `ADMIN_MDP` (idem, 12 caractères minimum), `HOLTER_VIRTUELS`, `HOLTER_TELEGRAM_VIRTUELS`.
+- Onglets : 1 Base · 2 Ingestion · 3 Alertes Telegram · 4 Authentification · 5 API · 6 Page médecin · 7 Seuils à distance · 8 Page patient et accès · 9 Patients virtuels · 10 Administration et rapports.
 - Nœuds clés : `fn_valider` (uplink → mesure), `fn_rattacher`, `fn_decider` (Telegram, anti-spam 15 min), `fn_muet`, sous-flow `sf_auth` (session + rôle, variable `ROLES`), `fn_formater` (statut, droits), `fn_downlink`, `fn_creer_acces`, `fn_v_generer`.
-- Routes : `GET /api/moi`, `GET /api/patients`, `GET /api/patients/:id`, `/:id/historique`, `/:id/notifications`, `POST /api/login`, `/api/logout`, `/api/patients/:id/seuils`, `/api/patients/:id/acces`.
+- Routes : `GET /api/moi`, `GET /api/patients`, `GET /api/patients/:id`, `/:id/historique`, `/:id/notifications`, `/:id/export.csv`, `/:id/rapport`, `POST /api/login`, `/api/logout`, `/api/patients/:id/seuils`, `/api/patients/:id/acces`, `/api/moi/mdp` ; administrateur : `GET /api/admin/comptes`, `/api/admin/journal`, `POST /api/admin/medecins`, `/api/admin/patients`, `/api/admin/patients/:id/medecin`, `/api/admin/comptes/:id/mdp`. Pages : `/login`, `/medecin`, `/patient`, `/admin`, `/rapport`.
+- Journal d'audit : table `journal`, écrite par `adm_sql_journal` (onglet 10) ; l'onglet 5 y envoie les exports par le lien `lo_journal_api`.
 
 ### Modifier les flows
 
@@ -84,15 +87,15 @@ PicoECG-Sim (simulateur d'ECG, sur A0) → The Things Uno (Leonardo + RN2483) �
 
 ## Sécurité déjà en place
 
-scrypt + sel unique, comparaison à temps constant, blocage 5 min après 5 échecs, cookie HttpOnly SameSite=Strict, session 8 h, contrôle d'accès sur chaque route (un patient ne voit que sa fiche, 403 sinon), SQL paramétré, `textContent` uniquement, seuils validés côté serveur et Arduino (30 ≤ bas3 < bas1 < haut1 < haut3 ≤ 220).
+scrypt + sel unique, comparaison à temps constant, blocage 5 min après 5 échecs, cookie HttpOnly SameSite=Strict, session 8 h, contrôle d'accès sur chaque route avec le rôle (médecin, patient, admin ; un patient ne voit que sa fiche, 403 sinon), journal d'audit (S10), changement de son mot de passe avec l'ancien (S11), mots de passe provisoires générés par le serveur et affichés une fois, SQL paramétré, `textContent` uniquement, seuils validés côté serveur et Arduino (30 ≤ bas3 < bas1 < haut1 < haut3 ≤ 220).
 
 ## État du projet (15 décembre 2026)
 
-Réalisé : acquisition 250 Hz, détection et BPM, alarmes graduées avec hystérésis, LoRaWAN OTAA, étapes 1 à 8 du cahier des charges (base, ingestion, Telegram, authentification, API, page médecin avec graphiques, seuils à distance, page patient, accès patient, patients virtuels, recette, dépôt Git), diagrammes UML, schéma 3D, rapport LaTeX (modèle CERI), Docker / docker-compose (conteneur construit et testé sur le PC : recette 36/36 sur base neuve, `healthy`, données conservées après `down` puis `up`), HTTPS par Caddy (recette 36/36 en HTTPS et en http, cookie `Secure` en HTTPS, redirection http → https).
+Réalisé : acquisition 250 Hz, détection et BPM, alarmes graduées avec hystérésis, LoRaWAN OTAA, étapes 1 à 8 du cahier des charges (base, ingestion, Telegram, authentification, API, page médecin avec graphiques, seuils à distance, page patient, accès patient, patients virtuels, recette, dépôt Git), diagrammes UML, schéma 3D, rapport LaTeX (modèle CERI), Docker / docker-compose (conteneur construit et testé sur le PC : recette 36/36 sur base neuve, `healthy`, données conservées après `down` puis `up`), HTTPS par Caddy (recette 36/36 en HTTPS et en http, cookie `Secure` en HTTPS, redirection http → https), migration réelle du PC sur Docker (base reprise, TTN connecté), export CSV et rapport imprimable (M7, P6), rôle administrateur avec page `/admin` (G1 à G5), journal d'audit (S10), changement de mot de passe (S11) : recette 63/63 sur un conteneur d'essai.
 
 À faire, par priorité :
 1. **Interface locale sur Raspberry Pi** (cahier des charges) : ECG complet par USB série. Prévue comme un second service du même `docker-compose.yml` (accès à `/dev/ttyACM0`). Le serveur démarre avec la Pi (`restart: unless-stopped`), pas à l'arrivée du signal : les alertes TTN et les pages doivent rester disponibles en permanence.
-2. Passer le PC sur Docker (`.env` avec une nouvelle clé d'API TTN, reprise de `holter.db`), puis installer sur la Pi (Raspberry Pi OS 64 bits : l'image n'existe qu'en amd64 et arm64). WSL 3.0.5 et Docker Desktop sont installés sur le PC ; le disque C: est presque plein (moins de 10 Go libres).
+2. Installer sur la Pi (Raspberry Pi OS 64 bits : l'image n'existe qu'en amd64 et arm64). Sur le PC : appliquer HTTPS et l'administration (`docker compose up -d --build`, `ADMIN_MDP` dans `.env`), remplacer la clé d'API TTN (elle a circulé), retrouver le join OTAA du holter (clés justes, join-accept non reçu le 15/12 : problème radio).
 3. Acquittement des alertes depuis Telegram (bouton) et commandes `/statut`.
-4. Export CSV ou PDF de l'historique, autonomie sur batterie, tests automatiques en CI (GitHub Actions).
+4. Join OTAA non bloquant dans le sketch (aujourd'hui `ttn.join` réessaie sans fin dans `setup()` : pas de surveillance ECG tant que la carte n'a pas rejoint TTN), sauvegarde automatique de la base, autonomie sur batterie, tests automatiques en CI (GitHub Actions), désactivation d'un compte.
 5. Penser à renouveler le jeton Telegram (`/revoke` auprès de @BotFather) : il a circulé en clair.
