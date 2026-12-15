@@ -196,6 +196,8 @@ void setup() {
   afficherSeuils();
   ttn.onMessage(surDownlink);
   ttn.showStatus();
+  // Longueurs seulement (jamais les clés) : 16 et 32 attendus, sinon la bibliothèque refuse le join.
+  Serial.print(F("K,")); Serial.print(strlen(appEui)); Serial.print(','); Serial.println(strlen(appKey));
   ttn.join(appEui, appKey);
   moyenne = enveloppe = analogRead(PIN_ECG);
   prochain = micros();
