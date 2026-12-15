@@ -29,8 +29,8 @@ arduino/holter_ecg/      Sketch du holter (+ secrets.example.h à copier en secr
 ttn/                     Formatter de la trame à coller dans la console TTN
 node-red/flows.json      Tous les flows (9 onglets) : à importer dans Node-RED
 node-red/pages/          Copie lisible des deux pages web (la référence est dans flows.json)
-docker-compose.yml       Serveur complet en une commande (Node-RED + SQLite dans un volume)
-docker/                  Image Docker : Dockerfile, réglages de Node-RED, script de démarrage
+docker-compose.yml       Serveur complet en une commande (Node-RED + SQLite dans un volume, HTTPS par Caddy)
+docker/                  Image Docker : Dockerfile, réglages de Node-RED, script de démarrage, Caddyfile
 .env.example             Modèle du fichier .env (secrets, jamais versionné)
 tests/recette.js         Recette automatique de l'API et des droits d'accès
 docs/cahier-des-charges.md   Cahier des charges de l'application (exigences C, M, P, A, D, T, S, N)
@@ -124,6 +124,25 @@ docker compose up -d --build
 | `docker compose down` | Arrête le serveur (la base reste dans le volume) |
 | `docker compose run --rm --entrypoint npx nodered node-red admin hash-pw` | Empreinte du mot de passe de l'éditeur, à mettre entre apostrophes dans `NODE_RED_ADMIN_HASH` |
 
+### HTTPS (proxy inverse Caddy)
+
+Le service `caddy` du même `docker-compose.yml` place HTTPS devant Node-RED : mots de passe, cookie de session et données de santé ne circulent plus en clair sur le réseau.
+
+- Pages : **https://localhost/login** sur la machine ; depuis le téléphone, **https://&lt;IP de la Pi&gt;/login** après avoir mis cette adresse dans `HOLTER_IP` (fichier `.env`). `http://` redirige vers `https://`.
+- Pas de nom de domaine public en réseau local : Caddy crée sa propre autorité de certification (`tls internal`), conservée dans le volume `caddy-data`. La première fois, le navigateur affiche un avertissement ; pour qu'il fasse confiance au certificat (cmd, dans le dossier du projet) :
+
+```
+docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt root.crt
+certutil -user -addstore Root root.crt
+del root.crt
+```
+
+  Windows demande de confirmer l'ajout du certificat ; redémarrer ensuite le navigateur. Sur un téléphone, on peut aussi accepter l'avertissement une fois.
+- Node-RED en clair (`http://localhost:1880`) n'est plus ouvert qu'à la machine elle-même (`127.0.0.1`) : recette, éditeur, dépannage.
+- Le cookie de session reçoit l'attribut `Secure` quand la page arrive par Caddy (en-tête `X-Forwarded-Proto: https`) : le navigateur ne le renvoie jamais en clair.
+- Caddy ajoute `X-Content-Type-Options`, `X-Frame-Options` et `Referrer-Policy`. Pas de HSTS : sur `localhost`, il forcerait aussi `http://localhost:1880`.
+- Recette en HTTPS : `set HOLTER_URL=https://localhost` et `set NODE_EXTRA_CA_CERTS=root.crt` (racine copiée comme ci-dessus), puis `node tests\recette.js`.
+
 Reprendre la base existante du PC (après avoir arrêté le Node-RED de Windows) :
 
 ```
@@ -160,14 +179,15 @@ Le script vérifie la connexion, les sessions, les droits d'accès (un patient n
 ## Sécurité
 
 - Mots de passe hachés en scrypt avec un sel unique ; comparaison à temps constant ; compte bloqué 5 min après 5 échecs.
-- Session : jeton aléatoire de 32 octets, cookie HttpOnly et SameSite=Strict, expiration après 8 h d'inactivité.
+- Session : jeton aléatoire de 32 octets, cookie HttpOnly et SameSite=Strict (et Secure en HTTPS), expiration après 8 h d'inactivité.
+- HTTPS par le proxy inverse Caddy (version Docker) ; Node-RED en clair seulement sur `127.0.0.1`.
 - Contrôle d'accès sur chaque route de l'API (sous-flow commun), requêtes SQL paramétrées, affichage par `textContent`.
 - Seuils validés côté serveur et sur l'Arduino (30 ≤ critique bas < vigilance bas < vigilance haut < critique haut ≤ 220).
 - Aucun secret dans le dépôt : clé TTN dans les identifiants chiffrés de Node-RED, jeton Telegram et mots de passe dans des variables d'environnement, clé du holter dans `secrets.h` (ignoré par Git).
 
 ## Limites et perspectives
 
-- En local, l'application tourne en HTTP : en démonstration distante, il faudrait HTTPS devant Node-RED (proxy inverse Caddy).
+- Le certificat HTTPS vient d'une autorité locale (Caddy) : chaque appareil doit lui faire confiance une fois. Avec un nom de domaine public, Caddy obtiendrait un certificat Let's Encrypt reconnu partout.
 - Le signal vient d'un simulateur ; il reste à valider la détection avec un vrai capteur AD8232.
 - L'interface locale sur Raspberry Pi n'est pas encore réalisée.
 - Pistes : acquittement des alertes depuis Telegram, export de l'historique, estimation de l'autonomie sur batterie.

@@ -15,7 +15,9 @@ services:
     environment:
       TZ: Europe/Paris
     ports:
-      - "${HOLTER_PORT:-1880}:1880"
+      # En clair, seulement depuis la machine elle-même (recette, éditeur, dépannage).
+      # Depuis le réseau (téléphone, autre PC) : https:// par le service caddy ci-dessous.
+      - "127.0.0.1:${HOLTER_PORT:-1880}:1880"
     volumes:
       # Base SQLite, flows et fichiers de Node-RED : conservés entre deux mises à jour.
       - holter-data:/data
@@ -29,5 +31,32 @@ services:
     # devices:
     #   - /dev/ttyACM0:/dev/ttyACM0
 
+  # Proxy inverse HTTPS : https://localhost (ou https://<IP de la Pi>) → Node-RED.
+  caddy:
+    image: caddy:2-alpine
+    container_name: holter-caddy
+    restart: unless-stopped
+    depends_on:
+      - nodered
+    environment:
+      # Noms du certificat, séparés par des espaces (ex. « localhost raspberrypi.local »),
+      # et adresse IP de la machine sur le réseau local (vide sur le PC).
+      HOLTER_HOTES: ${HOLTER_HOTES:-localhost}
+      HOLTER_IP: ${HOLTER_IP:-}
+      # Certificat donné aux navigateurs qui visent une IP (ils n'annoncent pas de nom).
+      HOLTER_SNI: ${HOLTER_IP:-localhost}
+    ports:
+      # Le port 80 ne sert qu'à rediriger vers https.
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Autorité de certification locale et certificats : conservés (sinon il faudrait
+      # refaire confiance à une nouvelle racine après chaque mise à jour).
+      - caddy-data:/data
+      - caddy-config:/config
+
 volumes:
   holter-data:
+  caddy-data:
+  caddy-config:

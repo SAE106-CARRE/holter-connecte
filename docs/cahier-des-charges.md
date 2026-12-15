@@ -196,9 +196,9 @@ Le BPM d'une personne identifiée est une **donnée de santé** au sens du RGPD.
 | S6 | Clé d'API TTN dans les **identifiants chiffrés de Node-RED** (credentials), jamais dans le `flows.json` versionné | Le dépôt Git ne contient aucun secret |
 | S7 | Éditeur Node-RED protégé par mot de passe (`adminAuth`) | Personne ne modifie les flows sans compte |
 | S8 | Seuils reçus validés côté serveur : entiers, 30 ≤ bas < haut ≤ 220 | Un appel forgé ne peut pas envoyer de valeur absurde au holter |
-| S9 | **HTTPS** devant Node-RED en démonstration distante (reverse proxy Caddy) | Mot de passe et cookie chiffrés sur le réseau |
+| S9 | **HTTPS** devant Node-RED (reverse proxy Caddy, service du `docker-compose.yml`), cookie `Secure` en HTTPS, Node-RED en clair seulement sur `127.0.0.1` | Mot de passe et cookie chiffrés sur le réseau |
 
-S9 est une perspective : en local sur le réseau du CERI, l'application tourne en HTTP. Il faut alors l'écrire dans les limites du rapport.
+S9 est réalisée dans la version Docker : le certificat vient de l'autorité locale de Caddy (`tls internal`), chaque appareil doit lui faire confiance une fois. Sans Docker (Node-RED lancé à la main), l'application reste en HTTP.
 
 ## 7. Exigences non fonctionnelles
 

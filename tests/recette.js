@@ -5,6 +5,7 @@
 //   node tests\recette.js                 (tout, avec l'attente d'une mesure en direct : ~1 min)
 //   node tests\recette.js --rapide        (sans l'attente)
 // Variables : HOLTER_URL (défaut http://localhost:1880), MEDECIN_IDENTIFIANT (défaut medecin), MEDECIN_MDP (obligatoire)
+// En HTTPS par Caddy : set HOLTER_URL=https://localhost et set NODE_EXTRA_CA_CERTS=root.crt (racine locale de Caddy, voir README)
 // Le test du patient utilise le premier patient VIRTUEL : son mot de passe est réinitialisé à chaque recette.
 // Node.js 18 ou plus récent ; aucune dépendance à installer.
 'use strict';

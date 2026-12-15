@@ -1571,7 +1571,7 @@
     "type": "function",
     "z": "tab_auth",
     "name": "Poser le cookie",
-    "func": "// Pose le cookie de session : HttpOnly + SameSite=Strict (S2)\nconst s = msg.session;\nmsg.cookies = {\n    holter_session: { value: s.jeton, httpOnly: true, sameSite: 'strict', path: '/', maxAge: 8 * 3600 * 1000 }\n};\nconst u = s.utilisateur;\nmsg.statusCode = 200;\nmsg.payload = { ok: true, nom: u.nom, role: u.role, redirection: u.role === 'patient' ? '/patient' : '/medecin' };\nnode.status({ fill: 'green', shape: 'dot', text: `${u.nom} connecté (${new Date().toLocaleTimeString('fr-FR')})` });\ndelete msg.session;\nreturn msg;",
+    "func": "// Pose le cookie de session : HttpOnly + SameSite=Strict (S2)\n// + Secure si la page a été demandée en HTTPS (en-tête posé par le proxy Caddy) :\n// le navigateur ne renverra alors jamais le cookie en clair.\nconst s = msg.session;\nconst enHttps = !!(msg.req && msg.req.headers && msg.req.headers['x-forwarded-proto'] === 'https');\nmsg.cookies = {\n    holter_session: { value: s.jeton, httpOnly: true, sameSite: 'strict', secure: enHttps, path: '/', maxAge: 8 * 3600 * 1000 }\n};\nconst u = s.utilisateur;\nmsg.statusCode = 200;\nmsg.payload = { ok: true, nom: u.nom, role: u.role, redirection: u.role === 'patient' ? '/patient' : '/medecin' };\nnode.status({ fill: 'green', shape: 'dot', text: `${u.nom} connecté (${new Date().toLocaleTimeString('fr-FR')})` });\ndelete msg.session;\nreturn msg;",
     "outputs": 1,
     "timeout": 0,
     "noerr": 0,

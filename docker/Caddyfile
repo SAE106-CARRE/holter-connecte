@@ -1,0 +1,35 @@
+# Proxy inverse HTTPS devant Node-RED (service « caddy » du docker-compose.yml).
+# Mots de passe, cookie de session et données de santé ne circulent plus en clair.
+#
+# Pas de nom de domaine public (PC ou Raspberry Pi en réseau local) : Caddy crée sa propre
+# autorité de certification (« tls internal ») et signe un certificat pour chaque nom de
+# HOLTER_HOTES (ex. « localhost raspberrypi.local ») et pour l'adresse HOLTER_IP (fichier .env).
+# Le navigateur affiche un avertissement tant que la racine de Caddy n'est pas installée
+# dans le magasin de confiance (voir le README, section HTTPS).
+
+{
+	# Le conteneur ne peut pas installer sa racine dans le système de l'hôte : on le fait à la main.
+	skip_install_trust
+	# Un navigateur qui vise une adresse IP n'annonce pas de nom (SNI) : sans cette ligne,
+	# Caddy, qui ne voit que l'adresse interne du conteneur, ne saurait pas quel certificat donner.
+	default_sni {$HOLTER_SNI:localhost}
+}
+
+{$HOLTER_HOTES:localhost} {$HOLTER_IP} {
+	tls internal
+
+	# Compression des pages et des réponses JSON de l'API.
+	encode gzip
+
+	# En-têtes de sécurité (pas de HSTS : sur « localhost » il forcerait aussi
+	# http://localhost:1880, gardé pour la recette et l'éditeur en local).
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy same-origin
+		-Server
+	}
+
+	# Caddy ajoute X-Forwarded-Proto: https ; Node-RED s'en sert pour poser le cookie « Secure ».
+	reverse_proxy nodered:1880
+}
