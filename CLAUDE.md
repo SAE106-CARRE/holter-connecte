@@ -88,11 +88,11 @@ scrypt + sel unique, comparaison à temps constant, blocage 5 min après 5 éche
 
 ## État du projet (15 décembre 2026)
 
-Réalisé : acquisition 250 Hz, détection et BPM, alarmes graduées avec hystérésis, LoRaWAN OTAA, étapes 1 à 8 du cahier des charges (base, ingestion, Telegram, authentification, API, page médecin avec graphiques, seuils à distance, page patient, accès patient, patients virtuels, recette, dépôt Git), diagrammes UML, schéma 3D, rapport LaTeX (modèle CERI), Docker / docker-compose (testé hors conteneur avec les réglages du conteneur : 36/36 sur base neuve ; pas encore construit avec Docker, WSL manquant sur le PC).
+Réalisé : acquisition 250 Hz, détection et BPM, alarmes graduées avec hystérésis, LoRaWAN OTAA, étapes 1 à 8 du cahier des charges (base, ingestion, Telegram, authentification, API, page médecin avec graphiques, seuils à distance, page patient, accès patient, patients virtuels, recette, dépôt Git), diagrammes UML, schéma 3D, rapport LaTeX (modèle CERI), Docker / docker-compose (conteneur construit et testé sur le PC : recette 36/36 sur base neuve, `healthy`, données conservées après `down` puis `up`).
 
 À faire, par priorité :
 1. **Interface locale sur Raspberry Pi** (cahier des charges) : ECG complet par USB série. Prévue comme un second service du même `docker-compose.yml` (accès à `/dev/ttyACM0`). Le serveur démarre avec la Pi (`restart: unless-stopped`), pas à l'arrivée du signal : les alertes TTN et les pages doivent rester disponibles en permanence.
-2. Construire et tester l'image Docker sur le PC (installer WSL 2 pour Docker Desktop) puis sur la Pi (Raspberry Pi OS 64 bits, l'image n'existe qu'en amd64 et arm64).
+2. Passer le PC sur Docker (`.env` avec une nouvelle clé d'API TTN, reprise de `holter.db`), puis installer sur la Pi (Raspberry Pi OS 64 bits : l'image n'existe qu'en amd64 et arm64). WSL 3.0.5 et Docker Desktop sont installés sur le PC ; le disque C: est presque plein (moins de 10 Go libres).
 3. Acquittement des alertes depuis Telegram (bouton) et commandes `/statut`.
 4. HTTPS par proxy inverse (Caddy), export CSV ou PDF de l'historique, autonomie sur batterie, tests automatiques en CI (GitHub Actions).
 5. Penser à renouveler le jeton Telegram (`/revoke` auprès de @BotFather) : il a circulé en clair.

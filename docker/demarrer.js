@@ -9,6 +9,13 @@
 
 const fs = require('fs');
 
+// Remplace un fichier même s'il appartient à un autre utilisateur (ex. root) :
+// le dossier /data appartient à node-red, qui peut donc supprimer puis recréer.
+function ecrire(chemin, contenu, options) {
+    fs.rmSync(chemin, { force: true });
+    fs.writeFileSync(chemin, contenu, options);
+}
+
 const flows = JSON.parse(fs.readFileSync('/usr/src/node-red/flows-image.json', 'utf8'));
 
 const base = flows.find(n => n.id === 'db_holter');
@@ -34,14 +41,14 @@ if (boutonVirtuels && process.env.HOLTER_VIRTUELS === '1') {
     boutonVirtuels.onceDelay = '8';
 }
 
-fs.writeFileSync('/data/flows.json', JSON.stringify(flows, null, 2));
+ecrire('/data/flows.json', JSON.stringify(flows, null, 2));
 
 const appId = process.env.TTN_APP_ID || '';
 const cle = process.env.TTN_API_KEY || '';
 if (!appId || !cle) {
     console.warn('[holter] TTN_APP_ID ou TTN_API_KEY absent du .env : pas de connexion à TTN.');
 }
-fs.writeFileSync('/data/flows_cred.json',
+ecrire('/data/flows_cred.json',
     JSON.stringify({ cfg_ttn_mqtt: { user: appId ? appId + '@ttn' : '', password: cle } }),
     { mode: 0o600 });
 
