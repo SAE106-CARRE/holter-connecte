@@ -32,7 +32,7 @@ Pour chaque demande d'Enzo :
 - Ne jamais ouvrir, modifier ni afficher : `%USERPROFILE%\.node-red\flows_cred.json`, `.config.*.json`, `settings.js` (contient `adminAuth`), `arduino/holter_ecg/secrets.h`.
 - La base `%USERPROFILE%\.node-red\holter.db` contient les données : la **copier avant** tout changement de schéma (`copy holter.db holter-sauvegarde.db`).
 - Pas de downlink TTN inutile : 10 downlinks par jour et par holter au maximum (le serveur s'arrête à 8).
-- Respecter le Fair Use TTN : 30 s de temps d'antenne par jour (1 trame de 6 octets par minute en SF7 = environ 30 s).
+- Respecter le Fair Use TTN : 30 s de temps d'antenne par jour. Une trame de 6 octets (19 avec l'en-tête LoRaWAN) dure 51,5 ms en SF7 : 1 trame par minute = 74 s par jour (démonstration de quelques heures seulement) ; en usage réel, 1 trame toutes les 15 min (4,9 s par jour).
 
 ## Architecture
 
