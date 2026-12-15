@@ -143,7 +143,7 @@ Le sujet ne parle que d'un patient. Or un médecin suit en pratique plusieurs pa
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \subsection{Cahier des charges}
 \label{sec:CahierCharges}
-Avant de développer la partie serveur, nous avons rédigé un cahier des charges : 47 exigences numérotées, réparties en huit familles (Table~\ref{tab:exigences}). Chaque exigence a une priorité : la priorité~1 couvre le sujet, la priorité~2 améliore le prototype. Les identifiants (C1, S3, N1, etc.) sont repris dans la recette automatique (Section~\ref{sec:Recette}). Les tests sont ainsi reliés aux exigences qu'ils vérifient.
+Avant de développer la partie serveur, nous avons rédigé un cahier des charges : 56 exigences numérotées, réparties en neuf familles (Table~\ref{tab:exigences}). Chaque exigence a une priorité : la priorité~1 couvre le sujet, la priorité~2 améliore le prototype. Les identifiants (C1, S3, N1, etc.) sont repris dans la recette automatique (Section~\ref{sec:Recette}). Les tests sont ainsi reliés aux exigences qu'ils vérifient.
 
 \begin{table}[htb!]
 	\centering
@@ -152,16 +152,17 @@ Avant de développer la partie serveur, nous avons rédigé un cahier des charge
 		\toprule
 		 & \textbf{Domaine} & \multicolumn{2}{l}{\textbf{Exigences}} & \textbf{Exemple} \\
 		\midrule
-		\pastille{fgRed}{C} & Connexion & 4 & \jauge{4}{9}{fgRed} & C4 : compte bloqué 5~min après 5 échecs \\
-		\pastille{fgRed}{M} & Page médecin & 6 & \jauge{6}{9}{fgRed} & M2 : patients triés par gravité \\
-		\pastille{fgRed}{P} & Page patient & 5 & \jauge{5}{9}{fgRed} & P3 : historique entre deux dates choisies \\
-		\pastille{fgRed}{A} & Cœur animé & 4 & \jauge{4}{9}{fgRed} & A1 : un battement dure $60/f$ secondes \\
-		\pastille{fgRed}{D} & Données et démonstration & 3 & \jauge{3}{9}{fgRed} & D2 : un holter inconnu est ignoré sans erreur \\
-		\pastille{fgRed}{T} & Alertes Telegram & 8 & \jauge{8}{9}{fgRed} & T5 : un seul message du même type en 15~min \\
-		\pastille{fgRed}{S} & Sécurité & 9 & \jauge{9}{9}{fgRed} & S3 : contrôle d'accès sur chaque route \\
-		\pastille{fgRed}{N} & Non fonctionnelles & 8 & \jauge{8}{9}{fgRed} & N1 : affichage moins de 10~s après réception \\
+		\pastille{fgRed}{C} & Connexion & 4 & \jauge{4}{11}{fgRed} & C4 : compte bloqué 5~min après 5 échecs \\
+		\pastille{fgRed}{M} & Page médecin & 7 & \jauge{7}{11}{fgRed} & M2 : patients triés par gravité \\
+		\pastille{fgRed}{P} & Page patient & 6 & \jauge{6}{11}{fgRed} & P3 : historique entre deux dates choisies \\
+		\pastille{fgRed}{A} & Cœur animé & 4 & \jauge{4}{11}{fgRed} & A1 : un battement dure $60/f$ secondes \\
+		\pastille{fgRed}{D} & Données et démonstration & 3 & \jauge{3}{11}{fgRed} & D2 : un holter inconnu est ignoré sans erreur \\
+		\pastille{fgRed}{T} & Alertes Telegram & 8 & \jauge{8}{11}{fgRed} & T5 : un seul message du même type en 15~min \\
+		\pastille{fgRed}{S} & Sécurité & 11 & \jauge{11}{11}{fgRed} & S3 : contrôle d'accès sur chaque route \\
+		\pastille{fgRed}{N} & Non fonctionnelles & 8 & \jauge{8}{11}{fgRed} & N1 : affichage moins de 10~s après réception \\
+		\pastille{fgRed}{G} & Administration & 5 & \jauge{5}{11}{fgRed} & G4 : affecter un patient à son médecin \\
 		\midrule
-		 & \textbf{Total} & \textbf{47} & & \\
+		 & \textbf{Total} & \textbf{56} & & \\
 		\bottomrule
 	\end{tabular}
 	\caption[Familles d'exigences]{Familles d'exigences du cahier des charges, avec un exemple pour chacune ($f$ désigne la fréquence cardiaque en BPM).}
