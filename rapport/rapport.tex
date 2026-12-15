@@ -99,26 +99,23 @@ La Section~\ref{sec:Analyse} analyse le besoin et les contraintes. La Section~\r
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Analyse du besoin}
 \label{sec:Analyse}
-Cette section rappelle les exigences du sujet (Section~\ref{sec:Sujet}), puis les contraintes matérielles, réseau et réglementaires (Section~\ref{sec:Contraintes}). Elle présente enfin les acteurs du système (Section~\ref{sec:Acteurs}) et le cahier des charges qui en a été tiré (Section~\ref{sec:CahierCharges}).
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \subsection{Exigences du sujet}
 \label{sec:Sujet}
-Le sujet décrit une station de mesure construite autour d'une carte Arduino The Things Uno associée à un Raspberry Pi~3 et à une carte d'amplification AD8232~\cite{Sujet2026, ADI2012}. Une passerelle LoRaWAN relaie les messages vers TTN. Il fixe deux ensembles de fonctionnalités obligatoires~\cite{Sujet2026}.
+Le sujet décrit une station de mesure construite autour d'une carte Arduino The Things Uno associée à un Raspberry Pi~3 et à une carte d'amplification AD8232~\cite{Sujet2026}. Il fixe deux ensembles de fonctionnalités obligatoires ; un boîtier imprimé en 3D est facultatif.
 
 \paragraph{Interface locale.} Elle doit permettre d'accéder aux mesures directement issues de l'ECG, de tracer l'ECG en direct, d'accéder aux mesures historisées sur une période réglable et d'en tracer l'ECG, et enfin de surveiller la liaison LoRa (RSSI et SNR).
 
 \paragraph{Interface distante.} Elle doit permettre d'accéder à la fréquence cardiaque issue de TTN, de consulter son historique entre un début et une fin horodatés, de surveiller la liaison LoRa (RSSI et SNR) et de régler à distance les seuils de surveillance du pouls.
-
-\paragraph{Éléments facultatifs.} Le sujet mentionne aussi un boîtier imprimé en 3D. Les références qu'il fournit portent sur la lecture d'un ECG~\cite{GeekyMedics} et sur l'utilisation de l'AD8232 avec un Arduino~\cite{CircuitDigest}.
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \subsection{Matériel et contraintes}
 \label{sec:Contraintes}
 
-\paragraph{Carte The Things Uno.} Elle associe un microcontrôleur ATmega32U4 (carte Arduino Leonardo) à un module radio LoRa RN2483 piloté par liaison série~\cite{ArduinoLeonardo, Microchip2015}. Le microcontrôleur n'a que 2,5~Ko de RAM et 28~Ko de mémoire programme disponible : tout traitement embarqué doit être sobre.
+\paragraph{Carte The Things Uno.} Elle associe un microcontrôleur ATmega32U4 (carte Arduino Leonardo) à un module radio LoRa RN2483 piloté par liaison série~\cite{Microchip2015}. Le microcontrôleur n'a que 2,5~Ko de RAM et 28~Ko de mémoire programme disponible : tout traitement embarqué doit être sobre.
 
 \paragraph{Banc de test.} Le banc fourni remplace le patient et l'AD8232 par un simulateur, le PicoECG-Sim~\cite{PicoECG2026}. Ce simulateur, construit autour d'un Raspberry Pi Pico et d'un convertisseur numérique-analogique, rejoue en boucle un enregistrement ECG de 10~s (3~600 échantillons à 360~Hz). Un même enregistrement produit donc toujours le même rythme, ce qui rend les tests répétables.
 
@@ -179,7 +176,6 @@ Avant de développer la partie serveur, nous avons rédigé un cahier des charge
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Architecture et choix de conception}
 \label{sec:Architecture}
-Cette section présente l'architecture d'ensemble (Section~\ref{sec:VueEnsemble}), puis justifie les principaux choix : traitement embarqué (Section~\ref{sec:TraitementEmbarque}), format des trames (Section~\ref{sec:Trames}), budget de temps d'antenne (Section~\ref{sec:BudgetAntenne}), organisation du serveur (Section~\ref{sec:ChoixServeur}) et déploiement (Section~\ref{sec:Deploiement}).
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -284,13 +280,13 @@ Trois conclusions en découlent.
 \subsection{Organisation du serveur}
 \label{sec:ChoixServeur}
 
-\paragraph{Node-RED.} Le sujet propose Node-RED comme serveur d'application~\cite{Sujet2026, NodeRED}. Il offre directement les nœuds MQTT, HTTP et SQLite dont nous avons besoin. Les flows sont répartis en neuf onglets, un par fonction (Section~\ref{sec:Serveur}). Ils sont exportés dans le fichier \texttt{flows.json} et versionnés avec Git.
+\paragraph{Node-RED.} Le sujet propose Node-RED comme serveur d'application~\cite{Sujet2026}. Il offre directement les nœuds MQTT, HTTP et SQLite dont nous avons besoin. Les flows, un onglet par fonction, sont exportés dans \texttt{flows.json} et versionnés avec Git.
 
 \paragraph{Pages web et API plutôt que le Dashboard.} Le Dashboard de Node-RED affiche la même page à tous les visiteurs : il ne sait pas montrer à chaque patient ses seules données. Nous avons donc écrit deux pages HTML, servies par des nœuds \texttt{http in}. Ces pages ne contiennent aucune donnée : elles appellent une API qui vérifie, à chaque requête, la session puis le droit de l'utilisateur sur le patient demandé.
 
 \paragraph{Interrogation toutes les 5~s plutôt qu'un WebSocket.} Les pages interrogent l'API toutes les 5~secondes. Un WebSocket aurait été plus réactif, mais il diffuse par défaut le même message à tous les clients connectés : un patient pourrait recevoir les données d'un autre. Comme les mesures arrivent au plus une fois par minute, 5~s de délai suffisent largement (affichage exigé en moins de 10~s). Chaque requête passe ainsi par le contrôle d'accès.
 
-\paragraph{SQLite.} La base tient dans un seul fichier, sans serveur à administrer~\cite{SQLite}. Avec un index sur le couple (patient, date), un historique de 24~h se lit en quelques millisecondes (Section~\ref{sec:Recette}). La Figure~\ref{fig:donnees} présente le modèle de données. Les alertes ne forment pas une table à part : ce sont les mesures dont le niveau est supérieur à 0. L'historique et les alertes se lisent donc dans la même table, avec un seul index.
+\paragraph{SQLite.} La base tient dans un seul fichier, sans serveur à administrer. Avec un index sur le couple (patient, date), un historique de 24~h se lit en quelques millisecondes (Section~\ref{sec:Recette}). La Figure~\ref{fig:donnees} présente le modèle de données. Les alertes ne forment pas une table à part : ce sont les mesures dont le niveau est supérieur à 0. L'historique et les alertes se lisent donc dans la même table, avec un seul index.
 
 \begin{figure}[htb!]
 	\centering
@@ -327,7 +323,7 @@ Au départ, Node-RED était installé à la main sur un PC : le serveur ne fonct
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Réalisation}
 \label{sec:Realisation}
-Cette section suit le chemin d'une mesure : le banc de test (Section~\ref{sec:Banc}), le programme du holter (Section~\ref{sec:Firmware}), TTN (Section~\ref{sec:TTN}), le serveur Node-RED (Section~\ref{sec:Serveur}) et les pages web (Section~\ref{sec:Pages}). Elle se termine par la sécurité (Section~\ref{sec:Securite}) et les patients virtuels (Section~\ref{sec:PatientsVirtuels}).
+Cette section suit le chemin d'une mesure, du banc de test jusqu'aux pages web.
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -348,36 +344,11 @@ Le simulateur rejoue 10~s en boucle : au raccord, un battement peut être coupé
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \subsection{Programme du holter}
 \label{sec:Firmware}
-Le programme (\texttt{holter\_ecg.ino}) utilise la bibliothèque TheThingsNetwork~\cite{TTNArduinoLib}. La Figure~\ref{fig:activite} résume sa boucle principale : lecture du signal, détection des battements, calcul du BPM, alarmes et envoi périodique.
-
-\begin{figure}[htb!]
-	\centering
-	\includegraphics[width=0.72\linewidth]{images/06-activite-detection.pdf}
-	\caption[Boucle de mesure]{Diagramme d'activité de la boucle de mesure du holter, exécutée toutes les 4~ms.}
-	\label{fig:activite}
-\end{figure}
+Le programme (\texttt{holter\_ecg.ino}) utilise la bibliothèque TheThingsNetwork~\cite{TTNArduinoLib}. Sa boucle principale lit le signal, détecte les battements, calcule le BPM, gère les alarmes et envoie périodiquement un résumé.
 
 \paragraph{Acquisition.} Le signal est lu toutes les 4~ms, soit 250~Hz, sur 10~bits. Cette fréquence suffit pour repérer le pic R de chaque battement, qui dure quelques dizaines de millisecondes. La date de la lecture suivante est calculée à partir de la précédente, et non de l'heure courante : un léger retard dans une itération ne se cumule pas d'une lecture à l'autre.
 
-\paragraph{Détection des battements.} Le détecteur compare chaque échantillon $x$ à un seuil qui s'adapte à l'amplitude du signal. Il suit deux grandeurs. La ligne de base $m$ est une moyenne glissante du signal :
-\begin{equation}
-	m \leftarrow m + 0{,}004\,(x - m).
-	\label{equ:ligneBase}
-\end{equation}
-L'enveloppe $e$ suit les pics du signal, puis redescend lentement vers la ligne de base :
-\begin{equation}
-	e \leftarrow \begin{cases}
-		x & \text{si } x > e, \\
-		e - 0{,}002\,(e - m) & \text{sinon.}
-	\end{cases}
-	\label{equ:enveloppe}
-\end{equation}
-Le seuil $s$ est placé à 60~\% de la distance entre la ligne de base et l'enveloppe :
-\begin{equation}
-	s = m + 0{,}6\,(e - m).
-	\label{equ:seuil}
-\end{equation}
-Avec un coefficient de 0,004 à 250~Hz, la ligne de base réagit en environ 1~s ($1 / 0{,}004 = 250$ échantillons), l'enveloppe en environ 2~s. L'Algorithme~\ref{alg:detection} détaille le traitement d'un échantillon.
+\paragraph{Détection des battements.} Le détecteur compare chaque échantillon $x$ à un seuil qui s'adapte à l'amplitude du signal. Il suit deux grandeurs : une ligne de base $m$, moyenne glissante du signal, et une enveloppe $e$, qui suit les pics puis redescend lentement vers la ligne de base. Le seuil $s$ est placé à 60~\% de la distance entre les deux. À 250~Hz, la ligne de base réagit en environ 1~s, l'enveloppe en environ 2~s. L'Algorithme~\ref{alg:detection} détaille le traitement d'un échantillon.
 
 \begin{algorithm2e}[htb!]
 	\DontPrintSemicolon
@@ -421,12 +392,7 @@ Les variables de l'Algorithme~\ref{alg:detection} sont les suivantes : $m$ la li
 
 Un battement est compté au moment où le signal franchit le seuil vers le haut. Le booléen $a$ empêche de compter plusieurs fois le même pic. La \textit{période réfractaire} de 250~ms (condition $t - t_d > 250$) empêche de prendre l'onde T, qui suit le pic R, pour un second battement ; elle limite la mesure à 240~BPM. Si aucun battement n'arrive pendant 5~s, la fréquence passe à 0 : cela peut signifier un arrêt cardiaque ou une électrode décollée, et le serveur le signale en priorité.
 
-\paragraph{Calcul du BPM.} La fréquence cardiaque est calculée sur les $|R| \leq 8$ derniers intervalles RR (Ligne~\ref{lne:rr} de l'Algorithme~\ref{alg:detection}) :
-\begin{equation}
-	f = \frac{60\,000 \times |R|}{\sum_{r \in R} r}.
-	\label{equ:bpm}
-\end{equation}
-Par exemple, huit intervalles de 667~ms donnent $f = 60\,000 \times 8 / 5\,336 \approx 90$~BPM. Moyenner sur huit intervalles stabilise la valeur sans trop retarder la réaction : à 90~BPM, ces huit intervalles couvrent environ 5~s. Pendant un envoi LoRa, la bibliothèque bloque le programme 2 à 3~s, le temps des fenêtres de réception. L'intervalle qui chevauche un envoi serait donc faux : il est ignoré.
+\paragraph{Calcul du BPM.} La fréquence cardiaque est calculée sur les huit derniers intervalles RR au plus (Ligne~\ref{lne:rr} de l'Algorithme~\ref{alg:detection}). Par exemple, huit intervalles de 667~ms donnent $f = 60\,000 \times 8 / 5\,336 \approx 90$~BPM. Moyenner sur huit intervalles stabilise la valeur sans trop retarder la réaction : à 90~BPM, ces huit intervalles couvrent environ 5~s. Pendant un envoi LoRa, la bibliothèque bloque le programme 2 à 3~s, le temps des fenêtres de réception. L'intervalle qui chevauche un envoi serait donc faux : il est ignoré.
 
 \paragraph{Alarmes graduées.} La fréquence est comparée à deux paires de seuils : $[b_1 ; h_1]$ pour la vigilance (50 et 100~BPM par défaut) et $[b_3 ; h_3]$ pour le niveau critique (40 et 150~BPM). La Figure~\ref{fig:etats} et la Table~\ref{tab:niveaux} décrivent les quatre niveaux. Une alarme n'est déclarée qu'après 10~s hors seuil : un battement isolé, ou une erreur de détection, ne déclenche rien.
 
@@ -482,37 +448,14 @@ Le délai d'application découle de la classe A. Le downlink part juste après l
 \begin{retex}{Retour d'expérience : un holter qui ne rejoint plus le réseau}
 Après une reprogrammation, le holter lisait bien l'ECG et déclenchait ses alarmes, mais aucun message n'arrivait sur TTN. Le moniteur série indiquait \texttt{One or more keys are of invalid length}. La clé copiée dans le programme n'était pas l'\textit{AppKey} du holter (32 caractères hexadécimaux), mais la clé d'API de l'application (\texttt{NNSXS.\ldots}, 98 caractères) : la bibliothèque refuse alors de lancer l'activation. Le programme affiche désormais au démarrage la \emph{longueur} des clés (ligne \texttt{K,16,32}), jamais leur valeur : l'erreur se voit tout de suite.
 
-Une fois la bonne clé en place, la console de TTN montrait \og Accept join-request\fg{} puis \og Forward join-accept message\fg{} : les clés étaient bonnes, mais la réponse du réseau n'atteignait pas la carte, qui indiquait \texttt{denied}. Le problème se situe donc du côté radio (réception de la réponse de la passerelle) et non dans la configuration ; il est en cours d'analyse au moment de la rédaction. Lire les deux côtés, le moniteur série et la console du réseau, a permis de séparer les deux causes.
+Une fois la bonne clé en place, la console de TTN montrait \og Accept join-request\fg{} puis \og Forward join-accept message\fg{} : les clés étaient bonnes, mais la réponse du réseau n'atteignait pas la carte, qui indiquait \texttt{denied}. Le problème est donc radio, et non de configuration ; il est en cours d'analyse. Lire à la fois le moniteur série et la console du réseau a permis de séparer les deux causes.
 \end{retex}
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \subsection{Serveur Node-RED}
 \label{sec:Serveur}
-Le serveur compte 281 nœuds répartis en dix onglets (Table~\ref{tab:onglets}). Chaque onglet correspond à une fonction et contient des boutons de test, qui permettent de vérifier une étape sans matériel : simuler un uplink, une alerte, un holter inconnu, etc.
-
-\begin{table}[htb!]
-	\centering
-	\renewcommand{\arraystretch}{1.2}
-	\begin{tabular}{c l r l L{5.6cm}}
-		\toprule
-		 & \textbf{Onglet} & \multicolumn{2}{l}{\textbf{Nœuds}} & \textbf{Rôle} \\
-		\midrule
-		\pastilleC{nvNormal}{1} & Base & 7 & \jauge{7}{69}{nvNormal} & Création des tables au démarrage \\
-		\pastilleC{nvNormal}{2} & Ingestion & 18 & \jauge{18}{69}{nvNormal} & Validation de l'uplink, rattachement, enregistrement \\
-		\pastilleC{nvNormal}{3} & Alertes Telegram & 28 & \jauge{28}{69}{nvNormal} & Décision d'envoi, anti-spam, holter muet \\
-		\pastilleC{nvNormal}{4} & Authentification & 39 & \jauge{39}{69}{nvNormal} & Connexion, sessions, compte médecin \\
-		\pastilleC{nvNormal}{5} & API & 31 & \jauge{31}{69}{nvNormal} & Liste des patients, fiche, historique, notifications, export \\
-		\pastilleC{nvNormal}{6} & Page médecin & 4 & \jauge{4}{69}{nvNormal} & Page \texttt{/medecin} \\
-		\pastilleC{nvNormal}{7} & Seuils à distance & 24 & \jauge{24}{69}{nvNormal} & Contrôle, quota, downlink, confirmation \\
-		\pastilleC{nvNormal}{8} & Page patient et accès & 20 & \jauge{20}{69}{nvNormal} & Page \texttt{/patient}, compte d'un patient \\
-		\pastilleC{nvNormal}{9} & Patients virtuels & 21 & \jauge{21}{69}{nvNormal} & Générateur de démonstration \\
-		\pastilleC{nvNormal}{10} & Administration et rapports & 69 & \jauge{69}{69}{nvNormal} & Comptes, affectations, journal, page \texttt{/rapport} \\
-		\bottomrule
-	\end{tabular}
-	\caption[Onglets Node-RED]{Onglets du serveur Node-RED et leur taille. Le total (281 nœuds) inclut le sous-flow de contrôle d'accès et les nœuds de configuration.}
-	\label{tab:onglets}
-\end{table}
+Le serveur compte 281 nœuds répartis en dix onglets, un par fonction : base, ingestion, alertes Telegram, authentification, API, page médecin, seuils à distance, page patient, patients virtuels, administration. Chaque onglet contient des boutons de test, qui vérifient une étape sans matériel : simuler un uplink, une alerte, un holter inconnu, etc.
 
 \paragraph{Ingestion.} Le nœud \texttt{fn\_valider} vérifie chaque message MQTT. Les messages qui ne sont pas des mesures (accusés, demandes d'activation) sont ignorés. Les valeurs sont bornées (le niveau entre 0 et 3, par exemple). Si plusieurs passerelles ont reçu la trame, la meilleure est retenue. La mesure est ensuite rattachée au patient par l'identifiant du holter. Un holter inconnu est journalisé puis ignoré, sans erreur. Un message malformé ne bloque jamais le flow.
 
@@ -524,6 +467,8 @@ Le serveur compte 281 nœuds répartis en dix onglets (Table~\ref{tab:onglets}).
 	\caption[Séquence d'une mesure]{Diagramme de séquence du traitement d'une mesure, de l'Arduino à l'alerte Telegram et à l'affichage sur la page du médecin.}
 	\label{fig:seqMesure}
 \end{figure}
+
+\paragraph{Administration et exports.} Un rôle administrateur dispose de la page \texttt{/admin} : il crée les comptes des médecins et les patients avec leur holter, affecte chaque patient à son médecin et réinitialise un mot de passe, dont la version provisoire n'est affichée qu'une fois. L'historique d'un patient s'exporte en CSV et en rapport imprimable d'une page A4, à joindre au dossier médical. Chaque action sensible, exports compris, est inscrite dans un journal d'audit conservé un an.
 
 \paragraph{Contrôle d'accès.} Toutes les routes protégées passent par un même sous-flow, \texttt{sf\_auth}, en trois étapes. Il lit le cookie de session, vérifie en base que la session est valide et que le rôle est autorisé pour la route, puis rend la requête avec l'utilisateur identifié. Chaque route déclare les rôles qu'elle accepte (Table~\ref{tab:routes}). Une seconde vérification porte ensuite sur le patient demandé. Un médecin n'accède qu'à ses patients ; un patient n'accède qu'à sa propre fiche, et toute autre demande reçoit une erreur 403.
 
@@ -586,12 +531,7 @@ Les deux pages partagent le même code. Une seule constante les distingue : l'es
 
 \paragraph{Espace patient.} La Figure~\ref{fig:pagePatient} montre la page du patient sur téléphone. Il y voit son propre rythme, ses dernières valeurs, son historique, ses alertes et la qualité de sa liaison radio, en lecture seule. Ses seuils sont affichés, mais il ne peut pas les modifier.
 
-\paragraph{Cœur animé.} Le cœur bat au rythme du BPM moyen de la dernière période (et non de chaque battement réel, que LoRa ne transmet pas). Un battement dure :
-\begin{equation}
-	d = \frac{60}{f}~\text{secondes},
-	\label{equ:coeur}
-\end{equation}
-soit 0,67~s à 90~BPM. Sa couleur suit le niveau d'alarme. Il devient gris et immobile si le holter est muet ou si le BPM vaut 0. Quand une nouvelle mesure change la vitesse, celle-ci ne s'applique qu'à la fin du battement en cours, pour éviter une saccade. L'animation s'arrête si l'utilisateur a demandé à son système de réduire les animations.
+\paragraph{Cœur animé.} Le cœur bat au rythme du BPM moyen de la dernière période (et non de chaque battement réel, que LoRa ne transmet pas). Un battement dure $60/f$~secondes, soit 0,67~s à 90~BPM. Sa couleur suit le niveau d'alarme. Il devient gris et immobile si le holter est muet ou si le BPM vaut 0. Quand une nouvelle mesure change la vitesse, celle-ci ne s'applique qu'à la fin du battement en cours, pour éviter une saccade. L'animation s'arrête si l'utilisateur a demandé à son système de réduire les animations.
 
 \paragraph{Historique et liaison radio.} L'utilisateur choisit une date de début et une date de fin. Les graphiques montrent alors le BPM moyen, minimal et maximal, avec les zones de seuils, ainsi que l'évolution du RSSI et du SNR. Le RSSI, le SNR et le facteur d'étalement du dernier message sont affichés en permanence. Les graphiques sont dessinés en SVG par le code de la page, sans bibliothèque externe. Les pages fonctionnent donc sans accès à Internet et restent lisibles dès 360~pixels de large.
 
@@ -632,14 +572,8 @@ La Table~\ref{tab:securite} résume les mesures de sécurité du cahier des char
 
 \paragraph{Secrets.} Aucun secret n'est versionné : clé du holter dans un fichier ignoré par Git, clé d'API TTN, jeton du bot Telegram et mots de passe dans le fichier \texttt{.env} du déploiement (Section~\ref{sec:Deploiement}). La base de données elle-même reste sur la machine, même avec des patients fictifs.
 
-\paragraph{HTTPS.} Sans chiffrement, le mot de passe et le cookie de session circuleraient en clair sur le réseau local. Caddy termine désormais la connexion HTTPS et redirige vers \texttt{https://} toute requête arrivée en clair. Il ajoute l'en-tête \texttt{X-Forwarded-Proto}, grâce auquel Node-RED pose le cookie avec l'attribut \texttt{Secure} : le navigateur ne le renverra jamais sur une connexion non chiffrée. La Figure~\ref{fig:seqConnexion} suit une connexion complète.
+\paragraph{HTTPS.} Sans chiffrement, le mot de passe et le cookie de session circuleraient en clair sur le réseau local. Caddy termine désormais la connexion HTTPS et redirige vers \texttt{https://} toute requête arrivée en clair. Il ajoute l'en-tête \texttt{X-Forwarded-Proto}, grâce auquel Node-RED pose le cookie avec l'attribut \texttt{Secure} : le navigateur ne le renverra jamais sur une connexion non chiffrée.
 
-\begin{figure}[htb!]
-	\centering
-	\includegraphics[width=0.92\linewidth]{images/10-sequence-connexion.pdf}
-	\caption[Séquence de connexion]{Diagramme de séquence d'une connexion en HTTPS : redirection, vérification du mot de passe, création de la session, puis contrôle d'accès de chaque requête par le sous-flow \texttt{sf\_auth}.}
-	\label{fig:seqConnexion}
-\end{figure}
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -647,9 +581,7 @@ La Table~\ref{tab:securite} résume les mesures de sécurité du cahier des char
 \label{sec:PatientsVirtuels}
 Le banc ne compte qu'un holter. Pour montrer le tri par gravité, les alertes et la tenue en charge, un générateur produit des \textit{patients virtuels}. Ses messages ont exactement le format d'un uplink TTN et entrent au début de l'ingestion : ils suivent donc le même chemin que les vrais. Ces patients sont marqués \og virtuel\fg{} à l'écran, et le générateur est désactivé par défaut.
 
-Chaque patient suit un scénario : rythme stable, épisodes de tachycardie jusqu'au niveau critique, bradycardie autour du seuil bas, holter qui se tait 6~min toutes les 30~min, ou rythme irrégulier. Les valeurs sont calculées à partir du numéro de la minute par une fonction pseudo-aléatoire reproductible. L'historique de 24~h créé au départ se raccorde ainsi sans rupture aux mesures produites en direct.
-
-Le générateur applique les mêmes règles d'alarme que le holter, minute par minute, hystérésis comprise. Le niveau d'une minute dépendant de celui de la minute précédente, les minutes sont calculées dans l'ordre, en commençant 2~h plus tôt à partir du niveau normal. Sur un historique de 24~h, les niveaux calculés en direct et ceux de l'historique sont identiques (Section~\ref{sec:TestsAlarmes}).
+Chaque patient suit un scénario : rythme stable, tachycardie, bradycardie autour du seuil bas, holter qui se tait, ou rythme irrégulier. Les valeurs dépendent du numéro de la minute par une fonction pseudo-aléatoire reproductible : l'historique de 24~h créé au départ se raccorde sans rupture aux mesures en direct. Le générateur applique les mêmes règles d'alarme que le holter, hystérésis comprise (Section~\ref{sec:TestsAlarmes}).
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -687,7 +619,7 @@ Un script de recette (\texttt{tests/recette.js}) interroge le serveur comme le f
 	\label{tab:recette}
 \end{table}
 
-Lors de l'exécution de référence (Node-RED en local, 4 patients virtuels et le holter réel), les 36 tests que comptait alors la recette ont réussi. La Table~\ref{tab:performances} donne les performances mesurées. Le 14 décembre, seul le test du délai d'affichage avait échoué : le générateur de patients virtuels était arrêté, et ce test attend l'arrivée d'une nouvelle mesure. Le 15 décembre, la recette a réussi ses 36 tests contre le serveur en conteneur, après la migration de la base réelle, puis en HTTPS à travers Caddy sur un serveur d'essai. Après l'ajout de l'export et de l'administration, la recette en mode rapide (qui saute l'attente d'une nouvelle mesure) a réussi ses 63 tests sur un conteneur d'essai.
+La recette a réussi tous ses tests en local, puis dans le conteneur après la migration de la base, et en HTTPS à travers Caddy. Après l'ajout de l'export et de l'administration, elle a réussi ses 63 tests en mode rapide, qui saute l'attente d'une nouvelle mesure. La Table~\ref{tab:performances} donne les performances mesurées.
 
 \begin{table}[htb!]
 	\centering
@@ -785,7 +717,6 @@ L'effet de l'hystérésis a aussi été mesuré sur les patients virtuels. Sur u
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Bilan}
 \label{sec:Bilan}
-Cette section confronte le prototype au sujet (Section~\ref{sec:Conformite}), en présente les limites (Section~\ref{sec:Limites}) et les perspectives (Section~\ref{sec:Perspectives}), puis décrit l'organisation du travail (Section~\ref{sec:Organisation}).
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -843,22 +774,13 @@ La Table~\ref{tab:conformite} reprend chaque fonctionnalité obligatoire du suje
 
 \paragraph{Déploiement.} Docker et HTTPS sont en place (Section~\ref{sec:Deploiement}). Il reste à installer le serveur sur le Raspberry Pi, à sauvegarder automatiquement la base et à exécuter la recette à chaque modification, dans une chaîne d'intégration continue.
 
-\paragraph{Gestion des comptes.} La page d'administration \texttt{/admin} crée les comptes des médecins et les patients avec leur holter, affecte chaque patient à son médecin et réinitialise un mot de passe ; le mot de passe provisoire n'est affiché qu'une fois. Chaque action sensible, exports compris, est inscrite dans le journal d'audit (table \texttt{journal} de la Figure~\ref{fig:donnees}), conservé un an. Chaque utilisateur peut changer son mot de passe ; l'ancien est exigé et ses autres sessions sont fermées. La recette automatique compte désormais 63 tests, tous réussis sur un conteneur d'essai.
-
-\paragraph{Fonctions.} L'historique d'un patient s'exporte en fichier CSV, lisible dans un tableur, et en rapport imprimable d'une page A4 (synthèse, courbe, temps par niveau, épisodes d'alerte), à enregistrer en PDF pour le dossier médical ; le patient peut exporter ses propres données. D'autres fonctions compléteraient le prototype : l'acquittement des alertes depuis Telegram, un envoi LoRa non bloquant qui pilote directement le module radio, la mesure de l'autonomie sur batterie et un boîtier imprimé en 3D.
+\paragraph{Fonctions.} D'autres fonctions compléteraient le prototype : l'acquittement des alertes depuis Telegram, un envoi LoRa non bloquant qui pilote directement le module radio, la mesure de l'autonomie sur batterie et un boîtier imprimé en 3D.
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \subsection{Organisation du travail}
 \label{sec:Organisation}
-Le projet a avancé par étapes, chacune terminée par un critère vérifiable : la base, l'ingestion, les alertes, l'authentification, l'API, la page médecin, les seuils à distance, puis la page patient et la recette. Le code (programme Arduino, flows Node-RED, pages, tests et documentation) est versionné avec Git. Chaque modification est suivie d'une vérification : compilation du programme, contrôle de \texttt{flows.json} (identifiants uniques, liens valides) et recette. Un schéma 3D interactif de l'architecture a aussi été réalisé pour la soutenance. Les diagrammes de ce rapport sont produits par un script versionné, qui génère à la fois les images des documents et les PDF vectoriels du rapport. La Figure~\ref{fig:avancement} résume l'avancement.
-
-\begin{figure}[htb!]
-	\centering
-	\includegraphics[width=\linewidth]{images/08-avancement.pdf}
-	\caption[Avancement]{Avancement du projet au 15 décembre 2026 : réalisé, en cours et à faire, et conformité aux fonctions obligatoires du sujet.}
-	\label{fig:avancement}
-\end{figure}
+Le projet a avancé par étapes, chacune terminée par un critère vérifiable : la base, l'ingestion, les alertes, l'authentification, l'API, la page médecin, les seuils à distance, puis la page patient et la recette. Le code (programme Arduino, flows Node-RED, pages, tests et documentation) est versionné avec Git. Chaque modification est suivie d'une vérification : compilation du programme, contrôle de \texttt{flows.json} (identifiants uniques, liens valides) et recette. Les diagrammes de ce rapport sont produits par un script versionné.
 
 \paragraph{Outils d'intelligence artificielle.} Un assistant de programmation fondé sur l'IA, Claude Code~\cite{ClaudeCode}, a été utilisé pendant le projet : proposition et relecture de code, scripts de vérification et aide à la rédaction de la documentation et de ce rapport. Les choix de conception, les tests sur le banc et la validation des résultats relèvent de l'auteur. \aCompleter{vérifier que cet usage est autorisé par les règles de l'UCE et ajuster ce paragraphe}
 
