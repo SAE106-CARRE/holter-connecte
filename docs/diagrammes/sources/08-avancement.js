@@ -2,7 +2,7 @@
 'use strict';
 const { C, Dessin } = require('./lib');
 
-const d = new Dessin(1500, 760);
+const d = new Dessin(1500, 900);
 d.texte(28, 42, 'Avancement du projet', { taille: 22, gras: 700 });
 d.texte(298, 42, 'état au 15 décembre 2026', { taille: 15, couleur: C.doux });
 
@@ -15,17 +15,16 @@ const colonnes = [
     ['Déc.', 'Étapes 1-4 : base, ingestion, Telegram, connexion'],
     ['Déc.', 'Étapes 5-7 : API, page médecin, seuils à distance'],
     ['Déc.', 'Étape 8 : page patient, patients virtuels'],
-    ['Déc.', 'Recette automatique : 36 tests sur 36'],
     ['Déc.', 'Hystérésis des alarmes (holter et virtuels)'],
     ['Déc.', 'Diagrammes UML, schéma 3D, rapport LaTeX'],
     ['Déc.', 'Docker : serveur complet en une commande'],
-    ['Déc.', 'HTTPS par Caddy, cookie Secure']
+    ['Déc.', 'HTTPS par Caddy, cookie Secure'],
+    ['Déc.', 'Export CSV et rapport PDF d\'un patient'],
+    ['Déc.', 'Page administrateur : comptes, affectations'],
+    ['Déc.', 'Journal d\'audit, changement de mot de passe'],
+    ['Déc.', 'Recette automatique : 63 tests sur 63']
   ] },
   { x: 516, l: 470, titre: 'En cours', c: C.bleu, f: C.bleuFond, t: C.bleuTexte, items: [
-    ['Médecin', 'Export CSV et rapport PDF d\'un patient'],
-    ['Admin', 'Page administrateur : comptes, affectations'],
-    ['Traçabilité', 'Journal d\'audit des actions sensibles'],
-    ['Compte', 'Changement de son mot de passe'],
     ['Matériel', 'Holter réel : join OTAA (réception radio)']
   ] },
   { x: 1004, l: 470, titre: 'À faire', c: C.ambre, f: C.ambreFond, t: C.ambreTexte, items: [
@@ -64,6 +63,6 @@ function barre(y, nom, fait, total) {
 }
 barre(by - 30, 'Interface distante', 4, 4);
 barre(by + 8, 'Interface locale', 0, 5);
-d.texte(516, by + 64, 'Le reste (plusieurs patients, deux rôles, alertes Telegram, sécurité, Docker, HTTPS) va au-delà du sujet.', { taille: 12.5, couleur: C.doux });
+d.texte(516, by + 64, 'Le reste (plusieurs patients, trois rôles, exports, alertes Telegram, sécurité, Docker, HTTPS) va au-delà du sujet.', { taille: 12.5, couleur: C.doux });
 
 module.exports = d.svg();

@@ -128,7 +128,7 @@ Le sujet décrit une station de mesure construite autour d'une carte Arduino The
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \subsection{Acteurs et cas d'utilisation}
 \label{sec:Acteurs}
-La Figure~\ref{fig:casUtilisation} présente les acteurs et les cas d'utilisation du système. Le \textit{médecin} est l'acteur principal : il suit la liste de ses patients, consulte la fiche et l'historique de chacun, règle leurs seuils d'alarme et reçoit les alertes. Le \textit{patient} consulte sa propre page, en lecture seule. Le \textit{holter} envoie une mesure par minute et applique les seuils qu'il reçoit. Le bot \textit{Telegram} est un acteur secondaire : il transmet les alertes au téléphone du médecin. L'\textit{administrateur} gère les comptes. Dans la version décrite ici, ce rôle est tenu par des flows d'initialisation de Node-RED ; une page d'administration (création des comptes, affectation des patients aux médecins) est en cours de développement.
+La Figure~\ref{fig:casUtilisation} présente les acteurs et les cas d'utilisation du système. Le \textit{médecin} est l'acteur principal : il suit la liste de ses patients, consulte la fiche et l'historique de chacun, règle leurs seuils d'alarme et reçoit les alertes. Le \textit{patient} consulte sa propre page, en lecture seule. Le \textit{holter} envoie une mesure par minute et applique les seuils qu'il reçoit. Le bot \textit{Telegram} est un acteur secondaire : il transmet les alertes au téléphone du médecin. L'\textit{administrateur} gère les comptes. Son compte est créé au démarrage de Node-RED ; sa page \texttt{/admin} sert à créer les comptes des médecins et des patients, à affecter chaque patient à son médecin et à réinitialiser les mots de passe.
 
 \begin{figure}[htb!]
 	\centering
@@ -283,7 +283,7 @@ Trois conclusions en découlent.
 \begin{figure}[htb!]
 	\centering
 	\includegraphics[width=0.95\linewidth]{images/07-donnees.pdf}
-	\caption[Modèle de données]{Modèle de données de la base SQLite, en notation \og patte de corbeau\fg{}, regroupé en trois familles : comptes et sécurité, dossier patient, données reçues du holter. La table \texttt{journal}, marquée \og nouveau\fg{}, accompagne la page d'administration en cours de développement.}
+	\caption[Modèle de données]{Modèle de données de la base SQLite, en notation \og patte de corbeau\fg{}, regroupé en trois familles : comptes et sécurité, dossier patient, données reçues du holter. La table \texttt{journal}, marquée \og nouveau\fg{}, trace les actions sensibles : comptes, affectations, mots de passe et exports.}
 	\label{fig:donnees}
 \end{figure}
 
@@ -819,9 +819,9 @@ La Table~\ref{tab:conformite} reprend chaque fonctionnalité obligatoire du suje
 
 \paragraph{Déploiement.} Docker et HTTPS sont en place (Section~\ref{sec:Deploiement}). Il reste à installer le serveur sur le Raspberry Pi, à sauvegarder automatiquement la base et à exécuter la recette à chaque modification, dans une chaîne d'intégration continue.
 
-\paragraph{Gestion des comptes.} Une page d'administration est en cours de développement : création des comptes de médecins et de patients, affectation d'un patient à son médecin, réinitialisation d'un mot de passe, et journal des actions sensibles (table \texttt{journal} de la Figure~\ref{fig:donnees}). Chaque utilisateur pourra aussi changer son mot de passe.
+\paragraph{Gestion des comptes.} La page d'administration \texttt{/admin} crée les comptes des médecins et les patients avec leur holter, affecte chaque patient à son médecin et réinitialise un mot de passe ; le mot de passe provisoire n'est affiché qu'une fois. Chaque action sensible, exports compris, est inscrite dans le journal d'audit (table \texttt{journal} de la Figure~\ref{fig:donnees}), conservé un an. Chaque utilisateur peut changer son mot de passe ; l'ancien est exigé et ses autres sessions sont fermées. La recette automatique compte désormais 63 tests, tous réussis sur un conteneur d'essai.
 
-\paragraph{Fonctions.} L'export de l'historique d'un patient (fichier CSV, rapport imprimable en PDF) est en cours de développement. D'autres fonctions compléteraient le prototype : l'acquittement des alertes depuis Telegram, un envoi LoRa non bloquant qui pilote directement le module radio, la mesure de l'autonomie sur batterie et un boîtier imprimé en 3D.
+\paragraph{Fonctions.} L'historique d'un patient s'exporte en fichier CSV, lisible dans un tableur, et en rapport imprimable d'une page A4 (synthèse, courbe, temps par niveau, épisodes d'alerte), à enregistrer en PDF pour le dossier médical ; le patient peut exporter ses propres données. D'autres fonctions compléteraient le prototype : l'acquittement des alertes depuis Telegram, un envoi LoRa non bloquant qui pilote directement le module radio, la mesure de l'autonomie sur batterie et un boîtier imprimé en 3D.
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -844,7 +844,7 @@ Le projet a avancé par étapes, chacune terminée par un critère vérifiable :
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Conclusion}
 \label{sec:Conclusion}
-Le prototype réalisé relie un signal cardiaque au téléphone du médecin par LoRaWAN. Le holter détecte les battements et classe la situation en quatre niveaux, avec une hystérésis qui évite les fausses alternances. Il ne transmet qu'un résumé de 6~octets, et reçoit à distance de nouveaux seuils dont il accuse l'application. Le serveur gère plusieurs patients et deux rôles. Il contrôle chaque requête, prévient le médecin sur Telegram et détecte les holters muets. Il s'installe en une commande grâce à Docker, et tous les échanges passent par HTTPS.
+Le prototype réalisé relie un signal cardiaque au téléphone du médecin par LoRaWAN. Le holter détecte les battements et classe la situation en quatre niveaux, avec une hystérésis qui évite les fausses alternances. Il ne transmet qu'un résumé de 6~octets, et reçoit à distance de nouveaux seuils dont il accuse l'application. Le serveur gère plusieurs patients et trois rôles (médecin, patient, administrateur), et exporte l'historique en CSV et en rapport PDF. Il contrôle chaque requête, prévient le médecin sur Telegram et détecte les holters muets. Il s'installe en une commande grâce à Docker, et tous les échanges passent par HTTPS.
 
 Le projet a surtout demandé de travailler avec les contraintes du réseau : un débit de quelques octets par minute, un temps d'antenne compté, et des messages descendants qui n'arrivent qu'après un envoi du holter. Le calcul du budget d'antenne a ainsi montré que le rythme d'une trame par minute ne convient qu'à la démonstration, et que la période d'envoi devrait dépendre de la qualité de la liaison.
 

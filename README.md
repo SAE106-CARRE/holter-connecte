@@ -209,6 +209,10 @@ Le script vérifie la connexion, les sessions, les droits d'accès (un patient n
 | ![Cas d'utilisation](docs/diagrammes/01-cas-utilisation.svg) | ![Séquence mesure et alerte](docs/diagrammes/03-sequence-mesure-alerte.svg) |
 | ![Séquence des seuils](docs/diagrammes/04-sequence-seuils.svg) | ![États des alarmes](docs/diagrammes/05-etats-alarme.svg) |
 | ![Activité de détection](docs/diagrammes/06-activite-detection.svg) | ![Modèle de données](docs/diagrammes/07-donnees.svg) |
+| ![Avancement](docs/diagrammes/08-avancement.svg) | ![Déploiement Docker](docs/diagrammes/09-deploiement.svg) |
+| ![Connexion en HTTPS](docs/diagrammes/10-sequence-connexion.svg) | ![Trames LoRaWAN](docs/diagrammes/11-trames.svg) |
+
+Les diagrammes 02 et 07 à 11 sont générés par `node docs/diagrammes/sources/generer.js` (SVG, PNG et PDF du rapport).
 
 ---
 
