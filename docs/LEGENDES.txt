@@ -4,18 +4,31 @@ Légendes proposées pour les figures du rapport
 Diagrammes (dossier docs/diagrammes : chaque figure en PNG haute définition et en SVG vectoriel,
 net à tout zoom, accepté par Word et par LaTeX avec le paquet svg)
 
-01-cas-utilisation      Figure 1 - Diagramme de cas d'utilisation. En vert : fonctions réalisées ; en pointillés : étape 8 et suite.
-02-architecture         Figure 2 - Architecture du système : du capteur au médecin, avec le chemin retour des seuils (pointillés bleus).
-03-sequence-mesure-alerte  Figure 3 - Diagramme de séquence : traitement d'une mesure, de l'Arduino à l'alerte Telegram.
-04-sequence-seuils      Figure 4 - Diagramme de séquence : réglage des seuils à distance et accusé d'application (cfg_ver).
-05-etats-alarme         Figure 5 - Diagramme d'états des niveaux d'alarme calculés par l'Arduino.
-06-activite-detection   Figure 6 - Diagramme d'activité : boucle de mesure et de détection des battements (250 Hz).
-07-donnees              Figure 7 - Modèle de données de la base SQLite.
-08-avancement           Figure 8 - Avancement : réalisé, prévu au cahier des charges et améliorations possibles.
+01-cas-utilisation      Diagramme de cas d'utilisation. En vert : fonctions réalisées ; en pointillés : interface locale et gestion des comptes.
+02-architecture         Architecture du système : du capteur au médecin (Node-RED 5 dans Docker, HTTPS par Caddy), avec le chemin retour des seuils (pointillés bleus).
+03-sequence-mesure-alerte  Diagramme de séquence : traitement d'une mesure, de l'Arduino à l'alerte Telegram.
+04-sequence-seuils      Diagramme de séquence : réglage des seuils à distance et accusé d'application (cfg_ver).
+05-etats-alarme         Diagramme d'états des niveaux d'alarme calculés par l'Arduino, avec l'hystérésis au retour.
+06-activite-detection   Diagramme d'activité : boucle de mesure et de détection des battements (250 Hz).
+07-donnees              Modèle de données SQLite (notation « patte de corbeau ») en trois zones : comptes et sécurité,
+                        dossier patient, données reçues du holter. Clés PK/FK/UK, index, table journal marquée « nouveau ».
+08-avancement           Avancement du projet : réalisé (frise d'octobre à décembre), en cours, à faire, et conformité au sujet.
+09-deploiement          Déploiement Docker : conteneurs holter-caddy et holter-nodered, volumes, fichier .env, ports exposés
+                        (443/80 publics, 1880 sur 127.0.0.1 seulement), liaisons sortantes vers TTN (MQTT TLS) et Telegram.
+10-sequence-connexion   Diagramme de séquence de la connexion en HTTPS : redirection par Caddy, vérification scrypt,
+                        création de la session et cookie HttpOnly / SameSite=Strict / Secure, contrôle d'accès (401 / 403).
+11-trames               Trames LoRaWAN octet par octet : uplink de 6 octets (vraie trame du 15/12/2026), downlink de 5 octets,
+                        accusé version → cfg_ver, et comparaison avec la même mesure en JSON (81 octets).
+
+Les diagrammes ont un source : docs/diagrammes/sources/NN-nom.js (un module par figure, sans dépendance).
+Pour les régénérer (SVG et PNG dans docs/diagrammes, PDF vectoriel dans rapport/images) :
+    node docs/diagrammes/sources/generer.js          (tous ; Google Chrome doit être installé)
+    node docs/diagrammes/sources/generer.js 07 09    (seulement ceux qui commencent par 07 ou 09)
+Les diagrammes 01 et 03 à 06 n'ont pas encore de source : ils sont à modifier directement en SVG.
 
 Schéma 3D (dossier docs/schema-3d/captures)
 
-3d-etape-0   Figure 9 - Vue d'ensemble du schéma 3D interactif (8 équipements, deux sens de circulation).
+3d-etape-0   Vue d'ensemble du schéma 3D interactif (8 équipements, deux sens de circulation).
 3d-etape-1   Étape 1 - Le signal cardiaque (PicoECG-Sim).
 3d-etape-2   Étape 2 - Mesure et détection sur The Things Uno.
 3d-etape-3   Étape 3 - Émission LoRa.
