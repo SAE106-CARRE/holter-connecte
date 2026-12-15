@@ -36,7 +36,7 @@ Pour chaque demande d'Enzo :
 
 ## Architecture
 
-PicoECG-Sim (simulateur d'ECG, sur A0) → The Things Uno (Leonardo + RN2483) → LoRa 868 MHz → passerelle → The Things Network v3 (cluster eu1, application `holter-ecg-enzo`, appareil `holter-01-enzo`) → MQTT TLS 8883 → Node-RED 4 sur le PC → SQLite + Telegram + pages web.
+PicoECG-Sim (simulateur d'ECG, sur A0) → The Things Uno (Leonardo + RN2483) → LoRa 868 MHz → passerelle → The Things Network v3 (cluster eu1, application `holter-ecg-enzo`, appareil `holter-01-enzo`) → MQTT TLS 8883 → Node-RED 5 (sur le PC, ou en conteneur Docker sur PC ou Raspberry Pi) → SQLite + Telegram + pages web.
 
 - Uplink port 1, 6 octets : `[bpm_moy, bpm_min, bpm_max, nb_alertes, niveau 0-3, cfg_ver]` (décodé par `ttn/formatter-uplink.js`).
 - Downlink port 10, 5 octets : `[bas1, haut1, bas3, haut3, version]`, envoyé avec `down/replace`, appliqué par l'Arduino au prochain uplink (classe A), écrit en EEPROM, confirmé par `cfg_ver`.
@@ -51,6 +51,7 @@ PicoECG-Sim (simulateur d'ECG, sur A0) → The Things Uno (Leonardo + RN2483) �
 | `node-red/flows.json` | Copie versionnée de tous les flows (9 onglets). La version active est `%USERPROFILE%\.node-red\flows.json`. |
 | `node-red/pages/medecin.html`, `patient.html` | Copie lisible des pages ; la référence est le nœud template dans `flows.json` (`tpl_medecin`, `tpl_patient`). Les deux pages partagent le même code, avec `const ESPACE = 'medecin'` ou `'patient'`. |
 | `arduino/holter_ecg/holter_ecg.ino` | Sketch du holter (`secrets.h` à côté, jamais versionné). |
+| `docker-compose.yml`, `docker/` | Serveur en conteneur : image `nodered/node-red:5.0.10` + `node-red-node-sqlite`, volume `holter-data` (base), secrets dans `.env` (modèle : `.env.example`). `docker/demarrer.js` copie les flows en remplaçant le chemin de la base, écrit les identifiants TTN et, dans le conteneur seulement, déclenche au démarrage les boutons « compte médecin » (si `MEDECIN_MDP`) et « 4 patients virtuels » (si `HOLTER_VIRTUELS=1`). Éditeur désactivé si `NODE_RED_ADMIN_HASH` est vide. |
 | `tests/recette.js` | Recette automatique (36 tests, Node 18+, sans dépendance). |
 | `RECETTE.md` | Checklist de la section 9 du cahier des charges. |
 | `docs/cahier-des-charges.md` | Exigences numérotées (C, M, P, A, D, T, S, N) : s'y référer avant d'ajouter une fonction. |
@@ -85,13 +86,13 @@ PicoECG-Sim (simulateur d'ECG, sur A0) → The Things Uno (Leonardo + RN2483) �
 
 scrypt + sel unique, comparaison à temps constant, blocage 5 min après 5 échecs, cookie HttpOnly SameSite=Strict, session 8 h, contrôle d'accès sur chaque route (un patient ne voit que sa fiche, 403 sinon), SQL paramétré, `textContent` uniquement, seuils validés côté serveur et Arduino (30 ≤ bas3 < bas1 < haut1 < haut3 ≤ 220).
 
-## État du projet (14 décembre 2026)
+## État du projet (15 décembre 2026)
 
-Réalisé : acquisition 250 Hz, détection et BPM, alarmes graduées avec hystérésis, LoRaWAN OTAA, étapes 1 à 8 du cahier des charges (base, ingestion, Telegram, authentification, API, page médecin avec graphiques, seuils à distance, page patient, accès patient, patients virtuels, recette, dépôt Git), diagrammes UML, schéma 3D.
+Réalisé : acquisition 250 Hz, détection et BPM, alarmes graduées avec hystérésis, LoRaWAN OTAA, étapes 1 à 8 du cahier des charges (base, ingestion, Telegram, authentification, API, page médecin avec graphiques, seuils à distance, page patient, accès patient, patients virtuels, recette, dépôt Git), diagrammes UML, schéma 3D, rapport LaTeX (modèle CERI), Docker / docker-compose (testé hors conteneur avec les réglages du conteneur : 36/36 sur base neuve ; pas encore construit avec Docker, WSL manquant sur le PC).
 
 À faire, par priorité :
-1. **Interface locale sur Raspberry Pi** (cahier des charges) : ECG complet par USB série.
-2. Docker / docker-compose pour Node-RED (base dans un volume, variables dans un `.env` non versionné).
+1. **Interface locale sur Raspberry Pi** (cahier des charges) : ECG complet par USB série. Prévue comme un second service du même `docker-compose.yml` (accès à `/dev/ttyACM0`). Le serveur démarre avec la Pi (`restart: unless-stopped`), pas à l'arrivée du signal : les alertes TTN et les pages doivent rester disponibles en permanence.
+2. Construire et tester l'image Docker sur le PC (installer WSL 2 pour Docker Desktop) puis sur la Pi (Raspberry Pi OS 64 bits, l'image n'existe qu'en amd64 et arm64).
 3. Acquittement des alertes depuis Telegram (bouton) et commandes `/statut`.
 4. HTTPS par proxy inverse (Caddy), export CSV ou PDF de l'historique, autonomie sur batterie, tests automatiques en CI (GitHub Actions).
 5. Penser à renouveler le jeton Telegram (`/revoke` auprès de @BotFather) : il a circulé en clair.

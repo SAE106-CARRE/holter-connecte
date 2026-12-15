@@ -1,0 +1,14 @@
+# Seuls docker/ et node-red/flows.json sont utiles à l'image.
+# Tout le reste est exclu, en particulier les secrets et les données.
+.git
+.env
+**/secrets.h
+**/flows_cred.json
+*.db
+arduino/
+rapport/
+docs/
+tests/
+ttn/
+Modèle_de_rapport*/
+node_modules/

@@ -143,7 +143,8 @@ CREATE TABLE patients (
   virtuel INTEGER DEFAULT 0,
   seuil_bas1 INTEGER DEFAULT 50, seuil_haut1 INTEGER DEFAULT 100,
   seuil_bas3 INTEGER DEFAULT 40, seuil_haut3 INTEGER DEFAULT 150,
-  seuils_etat TEXT DEFAULT 'applique' -- 'envoye' puis 'applique'
+  seuils_etat TEXT DEFAULT 'applique', -- 'envoye' puis 'applique'
+  cfg_ver INTEGER DEFAULT 0           -- version des seuils confirmée par le holter
 );
 
 CREATE TABLE mesures (

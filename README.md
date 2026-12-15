@@ -29,6 +29,9 @@ arduino/holter_ecg/      Sketch du holter (+ secrets.example.h à copier en secr
 ttn/                     Formatter de la trame à coller dans la console TTN
 node-red/flows.json      Tous les flows (9 onglets) : à importer dans Node-RED
 node-red/pages/          Copie lisible des deux pages web (la référence est dans flows.json)
+docker-compose.yml       Serveur complet en une commande (Node-RED + SQLite dans un volume)
+docker/                  Image Docker : Dockerfile, réglages de Node-RED, script de démarrage
+.env.example             Modèle du fichier .env (secrets, jamais versionné)
 tests/recette.js         Recette automatique de l'API et des droits d'accès
 docs/cahier-des-charges.md   Cahier des charges de l'application (exigences C, M, P, A, D, T, S, N)
 docs/guide-de-realisation.md Guide de réalisation du projet et pistes d'amélioration
@@ -93,9 +96,45 @@ Pages : `http://localhost:1880/login`, puis `/medecin` ou `/patient` selon le co
 |---|---|---|
 | `TELEGRAM_TOKEN`, `TELEGRAM_CHAT_ID` | Bot et discussion qui reçoivent les alertes | aucun |
 | `HOLTER_PERIODE_S` | Période d'envoi du holter en secondes (60 en démo, 900 en usage réel) | 60 |
-| `MEDECIN_IDENTIFIANT`, `MEDECIN_NOM`, `MEDECIN_MDP` | Compte médecin créé au premier lancement | medecin |
+| `MEDECIN_IDENTIFIANT`, `MEDECIN_NOM`, `MEDECIN_MDP` | Compte médecin (bouton de l'onglet 4 ; avec Docker, créé au démarrage si `MEDECIN_MDP` est rempli) | medecin |
 | `HOLTER_VIRTUELS` | `1` : le générateur de patients virtuels démarre avec Node-RED | désactivé |
 | `HOLTER_TELEGRAM_VIRTUELS` | `1` : les patients virtuels envoient aussi des messages Telegram | désactivé |
+
+## Installation avec Docker
+
+Le serveur entier (Node-RED, module SQLite, flows, base) s'installe en une commande, de la même façon sur un PC et sur une Raspberry Pi (Raspberry Pi OS **64 bits**). Il faut Docker : Docker Desktop sous Windows (qui demande WSL 2), `curl -fsSL https://get.docker.com | sh` sur la Pi.
+
+```
+copy .env.example .env
+notepad .env
+docker compose up -d --build
+```
+
+- `.env` reçoit les secrets (clé d'API TTN, jeton Telegram, mot de passe médecin) ; il est ignoré par Git et par l'image Docker.
+- La base SQLite est dans le volume `holter-data` : elle survit aux mises à jour et aux redémarrages.
+- `restart: unless-stopped` : le serveur redémarre tout seul après une panne ou un redémarrage de la machine.
+- Au démarrage, `docker/demarrer.js` copie `node-red/flows.json` dans le volume en remplaçant le chemin Windows de la base, et écrit les identifiants TTN depuis `.env`. La référence des flows reste `node-red/flows.json` : une modification faite dans l'éditeur du conteneur est perdue au redémarrage.
+- L'éditeur Node-RED est désactivé tant que `NODE_RED_ADMIN_HASH` est vide ; les pages et l'API restent servies.
+
+| Commande | Effet |
+|---|---|
+| `docker compose up -d --build` | Construit l'image et démarre le serveur (à relancer après une modification des flows) |
+| `docker compose ps` | État du conteneur (`healthy` quand `/login` répond) |
+| `docker compose logs -f` | Journal de Node-RED |
+| `docker compose down` | Arrête le serveur (la base reste dans le volume) |
+| `docker compose run --rm --entrypoint npx nodered node-red admin hash-pw` | Empreinte du mot de passe de l'éditeur, à mettre entre apostrophes dans `NODE_RED_ADMIN_HASH` |
+
+Reprendre la base existante du PC (après avoir arrêté le Node-RED de Windows) :
+
+```
+docker compose up -d --build
+docker compose stop
+docker cp %USERPROFILE%\.node-red\holter.db holter-nodered:/data/holter.db
+docker compose run --rm --user root --entrypoint chown nodered node-red:node-red /data/holter.db
+docker compose start
+```
+
+`docker cp` crée le fichier au nom de `root` : la commande `chown` le rend à l'utilisateur `node-red` du conteneur, sans quoi la base serait en lecture seule.
 
 ## Démonstration avec des patients virtuels
 
@@ -130,7 +169,7 @@ Le script vérifie la connexion, les sessions, les droits d'accès (un patient n
 - En local, l'application tourne en HTTP : en démonstration distante, il faudrait HTTPS devant Node-RED (proxy inverse Caddy).
 - Le signal vient d'un simulateur ; il reste à valider la détection avec un vrai capteur AD8232.
 - L'interface locale sur Raspberry Pi n'est pas encore réalisée.
-- Pistes : déploiement par Docker, acquittement des alertes depuis Telegram, export de l'historique, estimation de l'autonomie sur batterie.
+- Pistes : acquittement des alertes depuis Telegram, export de l'historique, estimation de l'autonomie sur batterie.
 
 ## Diagrammes
 

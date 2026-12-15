@@ -1,0 +1,33 @@
+# Serveur du holter connecté en une commande :  docker compose up -d --build
+# Même fichier sur le PC et sur la Raspberry Pi (Raspberry Pi OS 64 bits).
+# Les secrets sont dans .env (copie de .env.example, jamais versionné).
+
+services:
+  nodered:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    image: holter-nodered
+    container_name: holter-nodered
+    # Redémarre tout seul après une panne ou un redémarrage de la machine.
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      TZ: Europe/Paris
+    ports:
+      - "${HOLTER_PORT:-1880}:1880"
+    volumes:
+      # Base SQLite, flows et fichiers de Node-RED : conservés entre deux mises à jour.
+      - holter-data:/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:1880/login', r => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+    # Plus tard, interface locale sur la Raspberry Pi : le holter branché en USB.
+    # devices:
+    #   - /dev/ttyACM0:/dev/ttyACM0
+
+volumes:
+  holter-data:
