@@ -57,6 +57,7 @@ PicoECG-Sim (simulateur d'ECG, sur A0) → The Things Uno (Leonardo + RN2483) �
 | `docs/guide-de-realisation.md` | Guide initial du projet (chaîne locale Raspberry Pi, améliorations). |
 | `docs/diagrammes/` | Diagrammes en PNG et SVG ; à mettre à jour si le comportement change (ex. hystérésis → `05-etats-alarme`). |
 | `docs/captures/`, `docs/schema-3d/` | Captures des pages, schéma 3D (`index.html`) et ses captures. |
+| `rapport/` | Rapport LaTeX (modèle CERI) et son PDF. Compiler dans `rapport/` : `lualatex rapport`, `biber rapport`, puis 2 × `lualatex rapport`. Le dossier `rapport/ceri/` (classe, polices Gilroy) vient d'Overleaf et n'est pas versionné. |
 | `docs/sujet/` | Sujet du prof et doc du PicoECG-Sim (local uniquement, ignoré par Git). |
 
 ## Node-RED

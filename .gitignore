@@ -12,6 +12,9 @@ settings.js
 
 # Documents de l'enseignant et de tiers : gardés en local
 docs/sujet/
+# Modèle LaTeX du CERI (classe, polices Gilroy) : à copier depuis Overleaf dans rapport/ceri/
+rapport/ceri/
+Modèle_de_rapport*/
 
 # Divers
 node_modules/
