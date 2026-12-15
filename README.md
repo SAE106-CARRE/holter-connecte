@@ -130,11 +130,12 @@ Reprendre la base existante du PC (après avoir arrêté le Node-RED de Windows)
 docker compose up -d --build
 docker compose stop
 docker cp %USERPROFILE%\.node-red\holter.db holter-nodered:/data/holter.db
-docker compose run --rm --user root --entrypoint chown nodered node-red:node-red /data/holter.db
+docker compose run --rm --user root --entrypoint sh nodered -c "rm -f /data/holter.db-wal /data/holter.db-shm && chown node-red:node-red /data/holter.db"
 docker compose start
 ```
 
-`docker cp` crée le fichier au nom de `root` : la commande `chown` le rend à l'utilisateur `node-red` du conteneur, sans quoi la base serait en lecture seule.
+- `rm` supprime le journal (`-wal`, `-shm`) de la base neuve créée au premier démarrage : SQLite l'appliquerait sinon à la base copiée et pourrait l'abîmer.
+- `docker cp` crée le fichier au nom de `root` : `chown` le rend à l'utilisateur `node-red` du conteneur, sans quoi la base serait en lecture seule.
 
 ## Démonstration avec des patients virtuels
 
