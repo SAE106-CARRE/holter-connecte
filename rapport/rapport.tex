@@ -65,7 +65,7 @@
 	\aCompleter{responsable(s) de l'UCE}
 }
 
-\summary{Ce rapport présente le prototype de holter connecté réalisé dans l'UCE Application IoT. Une carte The Things Uno lit un électrocardiogramme simulé à 250~Hz, détecte les battements, calcule la fréquence cardiaque et classe la situation en quatre niveaux d'alarme. Elle envoie un résumé de 6 octets par LoRaWAN au réseau The Things Network, puis à un serveur Node-RED. Ce serveur enregistre les mesures dans une base SQLite, prévient le médecin sur Telegram et sert deux espaces web protégés : celui du médecin, qui suit plusieurs patients et règle leurs seuils d'alarme à distance, et celui du patient, qui ne voit que ses propres données. Le serveur s'installe en une commande grâce à Docker, derrière un proxy HTTPS. Le rapport justifie les choix de conception (traitement embarqué, trame binaire, budget de temps d'antenne, contrôle d'accès), décrit la réalisation, présente les tests et leurs résultats, puis fait le bilan de la conformité au sujet, dont l'interface locale qui reste à réaliser.}
+\summary{Ce rapport présente le prototype de holter connecté réalisé dans l'UCE Application IoT. Une carte The Things Uno lit un électrocardiogramme simulé à 250~Hz, détecte les battements, calcule la fréquence cardiaque et classe la situation en quatre niveaux d'alarme. Elle envoie un résumé de 6 octets par LoRaWAN au réseau The Things Network, puis à un serveur Node-RED. Ce serveur enregistre les mesures dans une base SQLite, prévient le médecin sur Telegram et sert deux espaces web protégés : celui du médecin, qui suit plusieurs patients et règle leurs seuils d'alarme à distance, et celui du patient, qui ne voit que ses propres données. Le serveur tourne dans des conteneurs Docker, derrière un proxy HTTPS ; il a été installé sur un Raspberry Pi~2. Le rapport justifie les choix de conception (traitement embarqué, trame binaire, budget de temps d'antenne, contrôle d'accès), décrit la réalisation, présente les tests et leurs résultats, puis fait le bilan de la conformité au sujet, dont l'interface locale qui reste à réaliser.}
 
 \addbibresource{bibliographie.bib}
 
@@ -190,7 +190,7 @@ La Figure~\ref{fig:architecture} présente l'architecture du système, et la Fig
 \begin{figure}[htb!]
 	\centering
 	\includegraphics[width=\linewidth]{images/02-architecture.pdf}
-	\caption[Architecture du système]{Architecture du système, du capteur au médecin. Les pointillés bleus représentent le retour des seuils vers le holter ; le serveur tourne en conteneurs Docker (Figure~\ref{fig:deploiement}) ; le Raspberry Pi (interface locale) n'est pas encore réalisé.}
+	\caption[Architecture du système]{Architecture du système, du capteur au médecin. Les pointillés bleus représentent le retour des seuils vers le holter ; le serveur tourne en conteneurs Docker (Figure~\ref{fig:deploiement}) ; l'interface locale, sur le Raspberry Pi, n'est pas encore réalisée.}
 	\label{fig:architecture}
 \end{figure}
 
@@ -207,7 +207,7 @@ La Figure~\ref{fig:architecture} présente l'architecture du système, et la Fig
 \label{sec:TraitementEmbarque}
 Le sujet suggère de confier le calcul au Raspberry Pi. Nous avons choisi de faire détecter les battements et calculer les alarmes directement par la The Things Uno, pour trois raisons.
 \begin{itemize}
-	\item La chaîne distante devient autonome : le holter fonctionne et alerte le médecin même sans Raspberry Pi. Le Pi ne sert plus qu'à l'interface locale, qui a besoin de l'ECG brut.
+	\item La chaîne distante devient autonome : le holter fonctionne et alerte le médecin même sans Raspberry Pi. Le Pi héberge le serveur, mais un PC peut le remplacer ; seule l'interface locale, qui a besoin de l'ECG brut, dépendra de lui.
 	\item L'algorithme retenu (Section~\ref{sec:Firmware}) ne fait que quelques additions et multiplications par échantillon, et sa mémoire tient en quelques dizaines d'octets. Le programme complet occupe 41~\% de la RAM de la carte.
 	\item Les alarmes sont calculées sur le signal complet, à 250~Hz. Elles ne dépendent pas du résumé envoyé chaque minute : une alarme qui ne dure que 10~s est quand même détectée.
 \end{itemize}
@@ -301,7 +301,7 @@ Trois conclusions en découlent.
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \subsection{Déploiement}
 \label{sec:Deploiement}
-Au départ, Node-RED était installé à la main sur un PC : le serveur ne fonctionnait que sur cette machine. Il est maintenant décrit par un seul fichier, \texttt{docker-compose.yml}, et s'installe partout avec la même commande, \texttt{docker compose up -d --build} (Figure~\ref{fig:deploiement}). Le même fichier servira sur le Raspberry Pi, sous Raspberry Pi OS 64~bits, car l'image de Node-RED n'existe qu'en versions amd64 et arm64.
+Au départ, Node-RED était installé à la main sur un PC : le serveur ne fonctionnait que sur cette machine. Il est maintenant décrit par un seul fichier, \texttt{docker-compose.yml}, et démarre avec la commande \texttt{docker compose up -d} (Figure~\ref{fig:deploiement}). Le même fichier sert sur le PC de développement et sur le Raspberry Pi, où le serveur a été installé le 26~décembre.
 
 \begin{figure}[htb!]
 	\centering
@@ -312,9 +312,10 @@ Au départ, Node-RED était installé à la main sur un PC : le serveur ne fonct
 
 \begin{description}
 	\item[Deux conteneurs.] \texttt{holter-nodered} part de l'image officielle de Node-RED~5, à laquelle s'ajoute le module SQLite. \texttt{holter-caddy} est un proxy inverse qui chiffre les échanges en HTTPS. Tous deux redémarrent seuls après une panne ou un redémarrage de la machine.
-	\item[Données persistantes.] La base \texttt{holter.db} est dans un volume nommé : elle survit à l'arrêt et à la reconstruction des conteneurs. La migration de la base du PC vers ce volume a conservé les patients, les comptes et tout l'historique.
+	\item[Raspberry Pi~2, en 32~bits.] Le processeur du Raspberry Pi~2 (modèle B, révision~1.1) est un ARMv7 32~bits, alors que l'image officielle de Node-RED~5 n'existe qu'en 64~bits. Nous avons donc écrit une seconde recette d'image, à partir de Node.js~22, avec les mêmes versions de Node-RED et du module SQLite. SQLite est compilé sur le PC pour le processeur du Pi (compilation croisée), car le Pi est trop lent pour cette étape ; l'image, de 96~Mo, lui est ensuite envoyée par le réseau.
+	\item[Données persistantes.] La base \texttt{holter.db} est dans un volume nommé : elle survit à l'arrêt et à la reconstruction des conteneurs. La base a été transférée du PC vers le Raspberry Pi avec ses patients, ses comptes et son historique (17~115 mesures).
 	\item[Secrets.] La clé d'API TTN, le jeton Telegram et les mots de passe sont lus dans un fichier \texttt{.env} ignoré par Git. Au démarrage, un petit script écrit les identifiants TTN et adapte le chemin de la base ; l'éditeur de flows reste fermé tant qu'aucun mot de passe d'administration n'est défini.
-	\item[HTTPS sans nom de domaine.] Le serveur tourne sur un réseau local, sans nom de domaine public : Caddy crée sa propre autorité de certification et signe le certificat du serveur. Il suffit d'installer une fois cette racine sur chaque appareil. Node-RED n'est plus joignable en clair que depuis la machine elle-même (\texttt{127.0.0.1:1880}), pour la recette et le dépannage.
+	\item[HTTPS sans nom de domaine.] Le serveur tourne sur un réseau local, sans nom de domaine public : Caddy crée sa propre autorité de certification et signe le certificat du serveur. Il suffit d'installer une fois cette racine sur chaque appareil. L'adresse du Pi change d'un réseau à l'autre : un script la met à jour, et le nom \texttt{raspberrypi.local} reste le même. Node-RED n'est plus joignable en clair que depuis la machine elle-même (\texttt{127.0.0.1:1880}), pour la recette et le dépannage.
 \end{description}
 
 
@@ -619,7 +620,7 @@ Un script de recette (\texttt{tests/recette.js}) interroge le serveur comme le f
 	\label{tab:recette}
 \end{table}
 
-La recette a réussi tous ses tests en local, puis dans le conteneur après la migration de la base, et en HTTPS à travers Caddy. Après l'ajout de l'export et de l'administration, elle a réussi ses 63 tests en mode rapide, qui saute l'attente d'une nouvelle mesure. La Table~\ref{tab:performances} donne les performances mesurées.
+La recette a réussi tous ses tests en local, puis dans le conteneur après la migration de la base, et en HTTPS à travers Caddy. Après l'ajout de l'export et de l'administration, elle a réussi ses 63 tests en mode rapide, qui saute l'attente d'une nouvelle mesure. L'image 32~bits du Raspberry Pi a réussi les 64 tests, en émulation sur le PC. Sur le Pi lui-même, la page de connexion répond en 0,07~s environ à travers HTTPS. La Table~\ref{tab:performances} donne les performances mesurées sur le PC.
 
 \begin{table}[htb!]
 	\centering
@@ -772,7 +773,7 @@ La Table~\ref{tab:conformite} reprend chaque fonctionnalité obligatoire du suje
 
 \paragraph{Fiabilité du détecteur.} Le détecteur devrait être validé sur la base MIT-BIH, dont les battements ont été annotés un à un par des cardiologues~\cite{Moody2001}. On mesurerait ainsi la sensibilité et la valeur prédictive positive, et on comparerait le seuil adaptatif à l'algorithme de Pan et Tompkins~\cite{Pan1985}.
 
-\paragraph{Déploiement.} Docker et HTTPS sont en place (Section~\ref{sec:Deploiement}). Il reste à installer le serveur sur le Raspberry Pi, à sauvegarder automatiquement la base et à exécuter la recette à chaque modification, dans une chaîne d'intégration continue.
+\paragraph{Déploiement.} Le serveur est installé sur le Raspberry Pi, avec Docker et HTTPS (Section~\ref{sec:Deploiement}). Il reste à y passer la recette complète, à sauvegarder automatiquement la base et à exécuter la recette à chaque modification, dans une chaîne d'intégration continue.
 
 \paragraph{Fonctions.} D'autres fonctions compléteraient le prototype : l'acquittement des alertes depuis Telegram, un envoi LoRa non bloquant qui pilote directement le module radio, la mesure de l'autonomie sur batterie et un boîtier imprimé en 3D.
 
@@ -790,7 +791,7 @@ Le projet a avancé par étapes, chacune terminée par un critère vérifiable :
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Conclusion}
 \label{sec:Conclusion}
-Le prototype réalisé relie un signal cardiaque au téléphone du médecin par LoRaWAN. Le holter détecte les battements et classe la situation en quatre niveaux, avec une hystérésis qui évite les fausses alternances. Il ne transmet qu'un résumé de 6~octets, et reçoit à distance de nouveaux seuils dont il accuse l'application. Le serveur gère plusieurs patients et trois rôles (médecin, patient, administrateur), et exporte l'historique en CSV et en rapport PDF. Il contrôle chaque requête, prévient le médecin sur Telegram et détecte les holters muets. Il s'installe en une commande grâce à Docker, et tous les échanges passent par HTTPS.
+Le prototype réalisé relie un signal cardiaque au téléphone du médecin par LoRaWAN. Le holter détecte les battements et classe la situation en quatre niveaux, avec une hystérésis qui évite les fausses alternances. Il ne transmet qu'un résumé de 6~octets, et reçoit à distance de nouveaux seuils dont il accuse l'application. Le serveur gère plusieurs patients et trois rôles (médecin, patient, administrateur), et exporte l'historique en CSV et en rapport PDF. Il contrôle chaque requête, prévient le médecin sur Telegram et détecte les holters muets. Il tourne dans des conteneurs Docker sur un Raspberry Pi~2, et les pages passent par HTTPS.
 
 Le projet a surtout demandé de travailler avec les contraintes du réseau : un débit de quelques octets par minute, un temps d'antenne compté, et des messages descendants qui n'arrivent qu'après un envoi du holter. Le calcul du budget d'antenne a ainsi montré que le rythme d'une trame par minute ne convient qu'à la démonstration, et que la période d'envoi devrait dépendre de la qualité de la liaison.
 

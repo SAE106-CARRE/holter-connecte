@@ -3,13 +3,13 @@
 const { C, Dessin } = require('./lib');
 
 const d = new Dessin(1500, 900);
-d.texte(28, 42, 'Déploiement : une commande, la même sur le PC et sur la Raspberry Pi', { taille: 22, gras: 700 });
-d.texte(28, 66, 'docker compose up -d --build  ·  redémarrage automatique (restart: unless-stopped)  ·  secrets dans .env, jamais dans Git', { taille: 13.5, couleur: C.doux });
+d.texte(28, 42, 'Déploiement : le même docker-compose.yml sur le PC et sur la Raspberry Pi', { taille: 22, gras: 700 });
+d.texte(28, 66, 'docker compose up -d  ·  redémarrage automatique (restart: unless-stopped)  ·  secrets dans .env, jamais dans Git', { taille: 13.5, couleur: C.doux });
 
 // ---------- Hôte ----------
 d.rect(300, 96, 900, 690, { fond: C.zone, bord: C.gris, r: 18, ep: 1.4, tirets: true });
 d.texte(322, 124, 'MACHINE HÔTE', { taille: 12.5, gras: 700, couleur: C.gris });
-d.texte(322, 144, 'PC Windows (Docker Desktop + WSL 2) ou Raspberry Pi OS 64 bits (image arm64)', { taille: 12.5, couleur: C.doux });
+d.texte(322, 144, 'PC Windows (Docker Desktop + WSL 2, amd64) ou Raspberry Pi 2 (Raspberry Pi OS 32 bits, armv7)', { taille: 12.5, couleur: C.doux });
 
 // Projet compose
 d.rect(330, 162, 840, 470, { fond: '#fff', bord: C.bleu, r: 14, ep: 1.6 });
@@ -32,7 +32,7 @@ conteneur(356, 214, 330, 230, 'holter-caddy', 'caddy:2-alpine', C.violet, C.viol
   '• ajoute X-Forwarded-Proto: https',
   '• compression gzip'
 ]);
-conteneur(810, 214, 334, 230, 'holter-nodered', 'nodered/node-red:5.0.10', C.vert, C.vertFond, C.vertTexte, [
+conteneur(810, 214, 334, 230, 'holter-nodered', 'Node-RED 5.0.10 (amd64 ou armv7)', C.vert, C.vertFond, C.vertTexte, [
   '+ node-red-node-sqlite',
   '• demarrer.js : flows, identifiants TTN',
   '• flows : ingestion, alertes, API, pages',
@@ -105,7 +105,7 @@ d.chemin('M1170,525 H1246', { couleur: C.gris, ep: 1.6, tirets: true, fleche: fa
 
 // Légende
 d.texte(24, 820, 'Pourquoi :', { taille: 13, gras: 700 });
-d.texte(100, 820, 'un seul fichier décrit tout le serveur ; la même commande l\'installe sur n\'importe quelle machine ; les mots de passe et le cookie ne circulent jamais en clair sur le réseau.', { taille: 13, couleur: C.ligne });
+d.texte(100, 820, 'un seul fichier décrit tout le serveur, sur le PC comme sur la Raspberry Pi (image compilée sur le PC pour armv7) ; les mots de passe et le cookie ne circulent jamais en clair sur le réseau.', { taille: 13, couleur: C.ligne });
 d.texte(24, 846, 'Node-RED n\'est joignable depuis le réseau que par Caddy : son port 1880 n\'est publié que sur 127.0.0.1.', { taille: 13, couleur: C.ligne });
 
 module.exports = d.svg();

@@ -58,4 +58,6 @@ Avant : `ADMIN_MDP` rempli (dans `.env` avec Docker), puis `set ADMIN_MDP=…` p
 
 ## Résultat de référence
 
+26 décembre 2026, image 32 bits de la Raspberry Pi 2 (`docker/Dockerfile.pi32`), en émulation sur le PC, base neuve : **64 tests sur 64 réussis** (historique de 24 h en 119 ms, liste en 62 ms, mesure disponible 0,9 s après sa réception). Reste à passer sur la Pi elle-même.
+
 15 décembre 2026, conteneur Docker d'essai (Node-RED 5, base neuve, 4 patients virtuels, `ADMIN_MDP` défini) : **63 tests sur 63 réussis** en mode `--rapide` (51 sur 51 sans `ADMIN_MDP`) ; la recette complète en compte 64 (52 sans `ADMIN_MDP`), le test du délai d'affichage étant sauté en mode rapide. Version précédente, Node-RED 4 local : 36 sur 36, historique de 24 h servi en 8 ms, liste de 21 patients en 6 ms, mesure disponible 0,4 à 0,8 s après sa réception. À refaire sur la machine de démonstration avant la soutenance.

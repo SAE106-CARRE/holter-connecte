@@ -177,7 +177,7 @@ sudo docker load -i holter-pi32.tar
 sudo docker compose up -d
 ```
 
-Après une modification des flows, refaire ces deux étapes.
+Après une modification des flows, refaire ces deux étapes. Quand la Pi change de réseau : `bash ~/holter-connecte/changer-adresse.sh` (écrit la nouvelle adresse et `raspberrypi.local` dans `.env`, puis relance).
 
 ## Démonstration avec des patients virtuels
 

@@ -1,10 +1,10 @@
-// Figure 8 : avancement du projet au 15 décembre 2026 (source : CLAUDE.md, historique Git)
+// Figure 8 : avancement du projet au 26 décembre 2026 (source : CLAUDE.md, historique Git)
 'use strict';
 const { C, Dessin } = require('./lib');
 
-const d = new Dessin(1500, 900);
+const d = new Dessin(1500, 950);
 d.texte(28, 42, 'Avancement du projet', { taille: 22, gras: 700 });
-d.texte(298, 42, 'état au 15 décembre 2026', { taille: 15, couleur: C.doux });
+d.texte(298, 42, 'état au 26 décembre 2026', { taille: 15, couleur: C.doux });
 
 const colonnes = [
   { x: 28, l: 470, titre: 'Réalisé', c: C.vert, f: C.vertFond, t: C.vertTexte, plein: true, items: [
@@ -22,14 +22,15 @@ const colonnes = [
     ['Déc.', 'Export CSV et rapport PDF d\'un patient'],
     ['Déc.', 'Page administrateur : comptes, affectations'],
     ['Déc.', 'Journal d\'audit, changement de mot de passe'],
-    ['Déc.', 'Recette automatique : 64 tests (63 sur 63 en mode rapide)']
+    ['Déc.', 'Recette automatique : 64 tests sur 64'],
+    ['Déc.', 'Serveur sur la Raspberry Pi 2 (image 32 bits)']
   ] },
   { x: 516, l: 470, titre: 'En cours', c: C.bleu, f: C.bleuFond, t: C.bleuTexte, items: [
     ['Matériel', 'Holter réel : join OTAA (réception radio)']
   ] },
   { x: 1004, l: 470, titre: 'À faire', c: C.ambre, f: C.ambreFond, t: C.ambreTexte, items: [
     ['Sujet', 'Interface locale : ECG en direct sur la Pi'],
-    ['Déploiement', 'Installation sur la Raspberry Pi (arm64)'],
+    ['Déploiement', 'Recette complète sur la Raspberry Pi'],
     ['Mesures', 'Précision du BPM et délai des seuils sur le banc'],
     ['Idée', 'Acquittement des alertes depuis Telegram'],
     ['Idée', 'Sauvegarde automatique de la base'],

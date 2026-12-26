@@ -35,3 +35,4 @@ rapport/*.toc
 
 # Image Docker exportée pour la Raspberry Pi
 *.tar
+.env.avant
