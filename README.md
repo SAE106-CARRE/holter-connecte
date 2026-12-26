@@ -160,6 +160,25 @@ docker compose start
 - `rm` supprime le journal (`-wal`, `-shm`) de la base neuve créée au premier démarrage : SQLite l'appliquerait sinon à la base copiée et pourrait l'abîmer.
 - `docker cp` crée le fichier au nom de `root` : `chown` le rend à l'utilisateur `node-red` du conteneur, sans quoi la base serait en lecture seule.
 
+### Raspberry Pi 32 bits (Raspberry Pi 2)
+
+L'image officielle de Node-RED 5 n'existe qu'en 64 bits (amd64, arm64). Si `uname -m` répond `armv7l`, on utilise `docker/Dockerfile.pi32` : même Node-RED 5.0.10 et même module SQLite, sur une base `node:22` (dernière version de Node publiée en armv7). SQLite est compilé sur le PC pour le processeur de la Pi ; la Pi ne fait que charger le résultat.
+
+Sur le PC (cmd, dans le dossier du projet), puis copier le dossier sur la Pi :
+
+```
+docker buildx build --platform linux/arm/v7 -f docker/Dockerfile.pi32 -o type=docker,dest=holter-pi32.tar,name=holter-nodered:latest .
+```
+
+Sur la Pi, **sans `--build`** (il chercherait l'image 64 bits) :
+
+```
+sudo docker load -i holter-pi32.tar
+sudo docker compose up -d
+```
+
+Après une modification des flows, refaire ces deux étapes.
+
 ## Démonstration avec des patients virtuels
 
 Onglet *9 Patients virtuels* :

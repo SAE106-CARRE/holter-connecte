@@ -1,0 +1,42 @@
+# Image du serveur du holter pour une Raspberry Pi 32 bits (armv7 : Raspberry Pi 2).
+# L'image officielle nodered/node-red:5.0.10 n'existe qu'en 64 bits (amd64, arm64) :
+# on refait la même chose à partir de node:22, qui existe encore en armv7.
+#
+# À construire sur le PC, pas sur la Pi (compiler SQLite y serait très long) :
+#   docker buildx build --platform linux/arm/v7 -f docker/Dockerfile.pi32 -o type=docker,dest=holter-pi32.tar,name=holter-nodered:latest .
+# Sur la Pi :  sudo docker load -i holter-pi32.tar   puis   sudo docker compose up -d   (sans --build)
+
+# --- Étape 1 : sur le processeur du PC, télécharger les modules et compiler SQLite pour ARM ---
+FROM --platform=$BUILDPLATFORM node:22-bookworm AS modules
+RUN apt-get update && apt-get install -y --no-install-recommends g++-arm-linux-gnueabihf \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /usr/src/node-red
+RUN echo '{ "name": "holter-node-red", "private": true }' > package.json \
+    && npm install --no-audit --no-fund --omit=dev --ignore-scripts \
+        --cpu=arm --os=linux --libc=glibc \
+        --fetch-retries=6 --fetch-retry-mintimeout=10000 --fetch-retry-maxtimeout=120000 \
+        node-red@5.0.10 node-red-node-sqlite@~2.0.1
+# sqlite3 n'est pas fourni compilé pour armv7 : compilation croisée, puis on retire les
+# fichiers intermédiaires. La commande file arrête tout si le résultat n'est pas pour ARM.
+RUN cd node_modules/sqlite3 \
+    && CC=arm-linux-gnueabihf-gcc CXX=arm-linux-gnueabihf-g++ \
+       npx --yes node-gyp@11 rebuild --arch=arm -j max \
+    && file -L build/Release/node_sqlite3.node | grep -q 'ELF 32-bit.*ARM' \
+    && cp build/Release/node_sqlite3.node /tmp/ && rm -rf build deps \
+    && mkdir -p build/Release && mv /tmp/node_sqlite3.node build/Release/
+
+# --- Étape 2 : l'image de la Pi ---
+FROM node:22-bookworm-slim
+# Même utilisateur, mêmes dossiers que l'image officielle : demarrer.js, settings.js,
+# docker-compose.yml et les commandes du README restent valables.
+RUN groupmod -n node-red node && usermod -l node-red -d /usr/src/node-red node \
+    && mkdir -p /data && chown node-red:node-red /data
+WORKDIR /usr/src/node-red
+COPY --from=modules /usr/src/node-red ./
+COPY docker/settings.js settings-holter.js
+COPY docker/demarrer.js demarrer.js
+COPY node-red/flows.json flows-image.json
+USER node-red
+VOLUME /data
+EXPOSE 1880
+ENTRYPOINT ["/bin/bash", "-c", "node demarrer.js && exec node node_modules/node-red/red.js --userDir /data --settings /usr/src/node-red/settings-holter.js"]

@@ -5,6 +5,7 @@
 **/secrets.h
 **/flows_cred.json
 *.db
+*.tar
 arduino/
 rapport/
 docs/

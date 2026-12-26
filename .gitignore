@@ -32,3 +32,6 @@ rapport/*.log
 rapport/*.out
 rapport/*.run.xml
 rapport/*.toc
+
+# Image Docker exportée pour la Raspberry Pi
+*.tar
