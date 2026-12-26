@@ -220,6 +220,8 @@ const ORDRE = { bpm_nul: 0, critique: 1, alerte: 2, muet: 3, vigilance: 4, norma
   noter('S3', 'Le patient ne peut pas changer ses seuils (403)', r.statut === 403, `HTTP ${r.statut}`);
   r = await appel(`/api/patients/${cible.id}/acces`, { methode: 'POST', cookie: cPat });
   noter('S3', 'Le patient ne peut pas créer de compte (403)', r.statut === 403, `HTTP ${r.statut}`);
+  r = await appel(`/api/patients/${cible.id}/prise-en-charge`, { methode: 'POST', cookie: cPat });
+  noter('S3', 'Le patient ne peut pas prendre en charge une alerte (403)', r.statut === 403, `HTTP ${r.statut}`);
 
   r = await appel('/patient');
   noter('P1', 'La page /patient répond', r.statut === 200 && /Mon espace patient/.test(r.texte), `HTTP ${r.statut}`);
@@ -300,10 +302,22 @@ const ORDRE = { bpm_nul: 0, critique: 1, alerte: 2, muet: 3, vigilance: 4, norma
       const mdpAdmin = r.json?.mdp;
       const r3 = await appel('/api/login', { methode: 'POST', corps: { identifiant: ident, mot_de_passe: mdpAdmin || 'x' } });
       noter('G5', 'L\'administrateur réinitialise un mot de passe (affiché une fois, utilisable)', r.statut === 200 && !!mdpAdmin && r3.statut === 200 && /no-store/.test(r.entetes.get('cache-control') || ''), `HTTP ${r.statut} puis connexion ${r3.statut}`);
-      if (r3.cookie) await appel('/api/logout', { methode: 'POST', cookie: r3.cookie });
+      // Désactiver puis réactiver le compte du patient (sa session r3 est ouverte)
+      const activer = (id, actif) => appel(`/api/admin/comptes/${id}/actif`, { methode: 'POST', cookie: cAdm, corps: { actif } });
+      r = await activer(comptePatient?.id, false);
+      const coupe = (await appel('/api/moi', { cookie: r3.cookie })).statut;
+      const refuse = await appel('/api/login', { methode: 'POST', corps: { identifiant: ident, mot_de_passe: mdpAdmin || 'x' } });
+      noter('G6', 'Un compte désactivé est déconnecté aussitôt et ne peut plus se connecter', r.statut === 200 && coupe === 401 && refuse.statut === 403 && !refuse.cookie, `session HTTP ${coupe}, connexion HTTP ${refuse.statut}`);
+      r = await activer(comptePatient?.id, true);
+      const revenu = await appel('/api/login', { methode: 'POST', corps: { identifiant: ident, mot_de_passe: mdpAdmin || 'x' } });
+      noter('G6', 'Réactivé, il se reconnecte avec le même mot de passe', r.statut === 200 && revenu.statut === 200, `HTTP ${revenu.statut}`);
+      if (revenu.cookie) await appel('/api/logout', { methode: 'POST', cookie: revenu.cookie });
+      r = await activer(comptes.find(c => c.moi)?.id, false);
+      noter('G6', 'L\'administrateur ne peut pas désactiver son propre compte (400)', r.statut === 400, `HTTP ${r.statut}`);
       r = await appel('/api/admin/journal', { cookie: cAdm });
       const actions = new Set((r.json?.journal || []).map(l => l.action));
       noter('S10', 'Le journal d\'audit trace les exports, les mots de passe et l\'affectation', r.statut === 200 && ['export_csv', 'rapport', 'changer_mdp', 'affecter', 'reinit_mdp'].every(a => actions.has(a)), [...actions].join(', '));
+      noter('S14', 'Les connexions suspectes sont écrites au journal, avec l\'adresse', (r.json?.journal || []).some(l => l.action === 'connexion_bloquee' && l.cible));
       const derniere = (r.json?.journal || []).find(l => l.action.startsWith('sauvegarde'));   // la plus récente en premier
       noter('S13', 'Une sauvegarde chiffrée de la base a réussi depuis moins de 26 h', derniere?.action === 'sauvegarde' && Date.now() - derniere.t < 26 * 3600 * 1000,
             derniere ? `${derniere.cible || derniere.action} : ${derniere.detail}` : 'aucune : SAUVEGARDE_MDP est-il dans le .env ?');

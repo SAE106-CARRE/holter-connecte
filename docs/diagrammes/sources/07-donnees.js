@@ -58,14 +58,15 @@ const u = table(40, 130, 404, 'utilisateurs', C.ardoise, '#e6ecf5', [
   { nom: 'mdp_hash', type: 'TEXT · scrypt$sel$hachage' },
   { nom: 'role', type: "CHECK medecin | patient | admin" },
   { nom: 'nom', type: 'TEXT NOT NULL' },
-  { nom: 'mdp_provisoire', type: '1 : à changer · défaut 0' }
+  { nom: 'mdp_provisoire', type: '1 : à changer · défaut 0' },
+  { nom: 'desactive', type: '1 : compte fermé · défaut 0' }
 ]);
-const s = table(40, 402, 404, 'sessions', C.ardoise, '#e6ecf5', [
+const s = table(40, 424, 404, 'sessions', C.ardoise, '#e6ecf5', [
   { cle: 'PK', nom: 'jeton', type: 'TEXT · 32 octets aléatoires' },
   { cle: 'FK', nom: 'utilisateur_id', type: 'INTEGER NOT NULL' },
   { nom: 'expire', type: 'INTEGER (ms) · +8 h' }
 ]);
-table(40, 580, 404, 'tentatives', C.ardoise, '#e6ecf5', [
+table(40, 592, 404, 'tentatives', C.ardoise, '#e6ecf5', [
   { cle: 'PK', nom: 'id', type: 'INTEGER' },
   { nom: 'identifiant', type: 'TEXT · tel que tapé' },
   { nom: 'adresse', type: 'TEXT NOT NULL' },
@@ -113,7 +114,11 @@ const n = table(1024, 640, 436, 'notifications', C.ambre, C.ambreFond, [
   { cle: 'FK', nom: 'patient_id', type: 'INTEGER NOT NULL' },
   { nom: 't', type: 'INTEGER (ms) NOT NULL' },
   { nom: 'type', type: 'critique | alerte | muet…' },
-  { nom: 'message', type: 'TEXT · texte Telegram' }
+  { nom: 'message', type: 'TEXT · texte Telegram' },
+  { nom: 'telegram_id', type: 'INTEGER · message du bot' },
+  { nom: 'pris_par', type: 'TEXT · qui s\'en occupe' },
+  { nom: 'pris_t', type: 'INTEGER (ms) · depuis quand' },
+  { nom: 'relances', type: 'INTEGER · rappels · défaut 0' }
 ], { index: ['idx_notifications (patient_id, t)'], note: 'messages envoyés' });
 
 // ---------- Relations (pattes de corbeau) ----------
@@ -142,7 +147,7 @@ function relation(dPath, a, b, libelle, lx, ly, { couleur = C.gris, tirets = fal
 // médecin (utilisateurs) 1 — 0..n patients.medecin_id : part du bas de la table utilisateurs pour ne croiser aucune autre relation
 relation(`M${u.droite},${u.ys.nom} H520 V${p.ys.medecin_id} H${p.x}`,
   [u.droite, u.ys.nom, 'gauche', 'zeroUn'], [p.x, p.ys.medecin_id, 'droite', 'zeroPlusieurs'],
-  'suit ▸', 498, u.ys.nom + 34);
+  'suit ▸', 498, u.ys.nom + 20);
 // compte patient : 0..1 — 0..1
 relation(`M${u.droite},${p.ys.utilisateur_id} H${p.x}`,
   [u.droite, p.ys.utilisateur_id, 'gauche', 'zeroUn'], [p.x, p.ys.utilisateur_id, 'droite', 'zeroUn'],

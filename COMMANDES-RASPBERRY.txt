@@ -129,9 +129,11 @@ sudo docker compose logs --tail 5 lecteur
 
 
 # ============================================================
-#  MISE A JOUR : SECURITE ET SAUVEGARDE CHIFFREE
+#  MISE A JOUR : SECURITE, SAUVEGARDE CHIFFREE ET BOT TELEGRAM
 # ============================================================
 # Contient aussi l'interface locale : une seule mise a jour suffit.
+# Le serveur du PC doit rester arrete : un seul serveur a la fois
+# peut ecouter le bot Telegram.
 
 # ----- A. SUR LA PI : copie de la base avant la mise a jour --
 
@@ -186,7 +188,18 @@ del restauree.db
 
 # A voir : "Controle de la base : ok".
 
-# ----- F. FACULTATIF : copie automatique chaque soir (PC) ---
+# ----- F. ESSAYER LE BOT TELEGRAM (telephone) ---------------
+# 1. Ecrire /statut dans la discussion du bot.
+#    A voir : la liste des patients par numero, en 2 ou 3 secondes.
+# 2. Provoquer une alerte (simulateur sur SVTA ou IVR), attendre le message,
+#    toucher "Je prends en charge".
+#    A voir : "Pris en charge par ... a ..." sur le message, puis
+#    le meme texte sur la fiche du patient dans la page medecin.
+# Rien ne repond ? Sur la Pi :
+
+sudo docker compose logs --tail 50 nodered | grep -i telegram
+
+# ----- G. FACULTATIF : copie automatique chaque soir (PC) ---
 # 1. Une cle SSH, pour ne plus taper le mot de passe de la Pi
 #    (si le PC demande d'ecraser une cle existante : repondre n) :
 

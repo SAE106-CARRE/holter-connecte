@@ -43,7 +43,7 @@ La règle de base : **chaque requête est vérifiée côté serveur**. Masquer u
 | Consulter le journal d'audit | Non | Non | Oui |
 | Changer son propre mot de passe | Oui | Oui | Oui |
 
-L'administrateur a sa page `/admin` (exigences G1 à G5). Son compte est créé au démarrage à partir des variables `ADMIN_*`, comme le compte médecin initial. Un médecin peut suivre plusieurs patients ; un patient a un seul médecin référent et un seul holter.
+L'administrateur a sa page `/admin` (exigences G1 à G6). Son compte est créé au démarrage à partir des variables `ADMIN_*`, comme le compte médecin initial. Un médecin peut suivre plusieurs patients ; un patient a un seul médecin référent et un seul holter.
 
 ## 3. Exigences fonctionnelles
 
@@ -90,6 +90,7 @@ Chaque exigence a un identifiant, repris dans la recette (section 9) et dans le 
 | G3 | Créer un patient et lui attribuer son holter (`device_id` TTN) ; un holter ne peut appartenir qu'à un patient | 2 |
 | G4 | Affecter, changer ou retirer le médecin référent d'un patient ; seul un compte de rôle médecin peut être choisi | 2 |
 | G5 | Réinitialiser le mot de passe d'un compte : nouveau mot de passe provisoire, compte débloqué, sessions fermées | 2 |
+| G6 | Désactiver un compte (départ d'un médecin) puis le réactiver : ses sessions sont fermées aussitôt, il ne peut plus se connecter, rien n'est effacé ; un médecin désactivé n'est plus proposé pour un patient ; l'administrateur ne peut pas désactiver son propre compte | 2 |
 
 **Cœur animé (A)**
 
@@ -121,6 +122,9 @@ Chaque exigence a un identifiant, repris dans la recette (section 9) et dans le 
 | T7 | Jeton du bot et identifiant de la discussion en variables d'environnement, jamais dans `flows.json` | 1 |
 | T8 | Chaque notification est enregistrée dans la base et visible sur la page médecin | 2 |
 | T9 | Les messages contiennent le **numéro** du patient, jamais son nom : Telegram est un service tiers. Le médecin lit ce numéro à côté du nom sur sa page | 2 |
+| T10 | **Prise en charge** : bouton « Je prends en charge » sous chaque alerte Telegram et sur la page médecin. Le premier qui clique l'obtient ; son nom et l'heure s'affichent aux deux endroits et l'alerte n'est plus répétée, sauf aggravation | 2 |
+| T11 | **Rappel** si une alerte critique ou un BPM nul n'est pris en charge par personne après 5 min, puis après 10 min | 2 |
+| T12 | Commande `/statut` : état de tous les patients, par numéro. Le bot n'écoute que la discussion `TELEGRAM_CHAT_ID` | 2 |
 
 **Un seul cœur réel à la fois.** Le banc de test n'a qu'un simulateur PicoECG-Sim et un holter : un seul patient réel émet. L'application gère pourtant N patients ; en démonstration, les patients virtuels (D3) servent à montrer le tri et les alertes de plusieurs patients.
 
@@ -187,8 +191,11 @@ CREATE TABLE notifications (          -- journal des messages Telegram (T8)
   id INTEGER PRIMARY KEY,
   patient_id INTEGER NOT NULL REFERENCES patients(id),
   t INTEGER NOT NULL,
-  type TEXT NOT NULL,                 -- alerte, critique, bpm_nul, muet, retour, liaison
-  message TEXT NOT NULL
+  type TEXT NOT NULL,                 -- alerte, critique, bpm_nul, muet, rappel, retour, reprise, liaison
+  message TEXT NOT NULL,
+  telegram_id INTEGER,                -- message Telegram correspondant (pour retrouver l'alerte au clic)
+  pris_par TEXT, pris_t INTEGER,      -- qui l'a prise en charge, et quand (T10)
+  relances INTEGER DEFAULT 0          -- rappels déjà envoyés (T11)
 );
 
 CREATE TABLE sessions (
@@ -237,6 +244,7 @@ Le BPM d'une personne identifiée est une **donnée de santé** au sens du RGPD.
 | S11 | Chacun change son mot de passe (l'actuel est exigé, 10 caractères minimum) ; ses autres sessions sont alors fermées. Avec un mot de passe **provisoire**, le serveur refuse tout le reste (403) tant qu'il n'est pas changé | Un mot de passe provisoire ne reste pas en service |
 | S12 | En-tête **`Content-Security-Policy`** sur chaque page : seuls les scripts dont l'empreinte SHA-256 est annoncée s'exécutent, et la page ne parle qu'à ce serveur | Un script injecté dans la page ne s'exécute pas |
 | S13 | **Sauvegarde** de la base chaque nuit (et au démarrage si rien n'a été fait le jour même), chiffrée en AES-256-GCM, 14 jours conservés, à copier hors de la Raspberry Pi ; un échec est écrit au journal et envoyé sur Telegram | Une carte SD en panne ne fait pas perdre l'historique ; le fichier copié est illisible sans la phrase secrète |
+| S14 | **Alerte d'intrusion** : quand trop de mots de passe faux bloquent un appareil, message Telegram avec son adresse et ligne au journal ; au plus un message par adresse et quatre en tout par quart d'heure, sans l'identifiant tapé | Une attaque ne passe pas inaperçue, et un inconnu ne peut rien écrire sur le téléphone du médecin |
 
 S9 est réalisée dans la version Docker : le certificat vient de l'autorité locale de Caddy (`tls internal`), chaque appareil doit lui faire confiance une fois. Sans Docker (Node-RED lancé à la main), l'application reste en HTTP.
 
@@ -263,7 +271,7 @@ Huit étapes, **le médecin d'abord** : la page patient arrive en dernier. Chaqu
 | --- | --- | --- | --- |
 | 1 | Base SQLite : module `node-red-node-sqlite`, création des tables, enregistrement du holter réel | — | Un nœud debug affiche le patient lu dans la base |
 | 2 | Ingestion TTN : uplink MQTT → rattachement au patient → table `mesures` | D1, D2, N8 | Chaque uplink de `holter-01-enzo` crée une ligne ; un holter inconnu est journalisé |
-| 3 | Alertes Telegram : bot, détection des dysfonctionnements, anti-spam | T1 à T9 | Fichier SVTA ou IVR : le message arrive sur le téléphone ; simulateur arrêté : « holter muet » |
+| 3 | Alertes Telegram : bot, détection des dysfonctionnements, anti-spam, prise en charge, rappels | T1 à T12 | Fichier SVTA ou IVR : le message arrive sur le téléphone ; simulateur arrêté : « holter muet » |
 | 4 | Authentification du médecin : connexion, sessions, contrôle d'accès | C1 à C4, S1 à S4 | Une requête sans cookie reçoit 401 |
 | 5 | API médecin : liste des patients, dernier état, historique, notifications | M1, M4 | Les routes répondent en JSON, testées dans le navigateur |
 | 6 | Page médecin avec cœurs animés, fiche détaillée, historique | M1 à M6, A1 à A4 | Le cœur bat à 90 BPM avec le fichier NSR ; l'historique d'une période s'affiche |
@@ -286,7 +294,10 @@ Connexion et sécurité :
 - [ ] 5 mauvais mots de passe bloquent l'appareil 5 min pour ce compte ; un autre appareil peut toujours se connecter (C4)
 - [ ] Un mot de passe provisoire doit être changé à la première connexion (S11)
 - [ ] Un message Telegram contient le numéro du patient, pas son nom (T9)
+- [ ] Une alerte prise en charge depuis Telegram affiche le nom sur la page médecin, et ne sonne plus (T10, T11)
+- [ ] `/statut` répond avec l'état des patients (T12)
 - [ ] Une sauvegarde est récupérée sur le PC, puis restaurée (S13)
+- [ ] Trop de mauvais mots de passe : un message Telegram le signale (S14)
 - [ ] Un médecin ou un patient qui appelle `/api/admin/…` reçoit 403 (S3)
 - [ ] Le changement de mot de passe exige l'actuel, puis la connexion marche avec le nouveau (S11)
 
@@ -296,6 +307,7 @@ Administration :
 - [ ] Il crée un médecin, puis un patient avec son holter ; le médecin le voit dans sa liste (G2, G3)
 - [ ] Il retire le médecin d'un patient : le médecin ne le voit plus (G4)
 - [ ] Il réinitialise un mot de passe : l'ancien ne marche plus, le compte est débloqué (G5)
+- [ ] Il désactive un compte : la personne est déconnectée et ne peut plus se connecter ; il le réactive (G6)
 - [ ] Chaque action apparaît dans le journal d'audit (S10)
 
 Données et pages :

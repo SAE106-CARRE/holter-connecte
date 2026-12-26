@@ -96,7 +96,7 @@ d.etiquette(300, 284, 'certificat local', { taille: 11.5, couleur: C.doux });
 d.chemin('M139,460 V772 H745 V693', { couleur: C.gris, ep: 1.6, tirets: true });
 
 acteur(1246, 170, 230, 96, 'The Things Network', ['cluster eu1', 'MQTT sur TLS, port 8883'], C.bleu, C.bleuFond, C.bleuTexte);
-acteur(1246, 320, 230, 80, 'API Telegram', ['HTTPS 443, sendMessage'], C.ambre, C.ambreFond, C.ambreTexte);
+acteur(1246, 320, 230, 80, 'API Telegram', ['HTTPS 443 : alertes, boutons'], C.ambre, C.ambreFond, C.ambreTexte);
 d.chemin('M1144,250 H1200 V218 H1246', { couleur: C.bleu, ep: 2.2, debut: true });
 d.etiquette(1200, 196, 'sortant', { taille: 11.5, couleur: C.bleuTexte });
 d.chemin('M1144,330 H1200 V360 H1246', { couleur: C.ambre, ep: 2.2 });

@@ -65,7 +65,7 @@
 	\aCompleter{responsable(s) de l'UCE}
 }
 
-\summary{Ce rapport présente le prototype de holter connecté réalisé dans l'UCE Application IoT. Une carte The Things Uno lit un électrocardiogramme simulé à 250~Hz, détecte les battements, calcule la fréquence cardiaque et classe la situation en quatre niveaux d'alarme. Elle envoie un résumé de 6 octets par LoRaWAN au réseau The Things Network, puis à un serveur Node-RED. Ce serveur enregistre les mesures dans une base SQLite, prévient le médecin sur Telegram et sert deux espaces web protégés : celui du médecin, qui suit plusieurs patients et règle leurs seuils d'alarme à distance, et celui du patient, qui ne voit que ses propres données. Une interface locale affiche l'ECG complet, reçu par USB, en direct et sur une période choisie. Le serveur tourne dans des conteneurs Docker, derrière un proxy HTTPS ; il a été installé sur un Raspberry Pi~2. Le rapport justifie les choix de conception (traitement embarqué, trame binaire, budget de temps d'antenne, contrôle d'accès), décrit la réalisation, présente les tests et leurs résultats, puis fait le bilan de la conformité au sujet.}
+\summary{Ce rapport présente le prototype de holter connecté réalisé dans l'UCE Application IoT. Une carte The Things Uno lit un électrocardiogramme simulé à 250~Hz, détecte les battements, calcule la fréquence cardiaque et classe la situation en quatre niveaux d'alarme. Elle envoie un résumé de 6 octets par LoRaWAN au réseau The Things Network, puis à un serveur Node-RED. Ce serveur enregistre les mesures dans une base SQLite, prévient le médecin sur Telegram, où il prend l'alerte en charge d'un bouton, et sert deux espaces web protégés : celui du médecin, qui suit plusieurs patients et règle leurs seuils d'alarme à distance, et celui du patient, qui ne voit que ses propres données. Une interface locale affiche l'ECG complet, reçu par USB, en direct et sur une période choisie. Le serveur tourne dans des conteneurs Docker, derrière un proxy HTTPS ; il a été installé sur un Raspberry Pi~2. Le rapport justifie les choix de conception (traitement embarqué, trame binaire, budget de temps d'antenne, contrôle d'accès), décrit la réalisation, présente les tests et leurs résultats, puis fait le bilan de la conformité au sujet.}
 
 \addbibresource{bibliographie.bib}
 
@@ -129,7 +129,7 @@ Le sujet décrit une station de mesure construite autour d'une carte Arduino The
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \subsection{Acteurs et cas d'utilisation}
 \label{sec:Acteurs}
-La Figure~\ref{fig:casUtilisation} présente les acteurs et les cas d'utilisation du système. Le \textit{médecin} est l'acteur principal : il suit la liste de ses patients, consulte la fiche et l'historique de chacun, règle leurs seuils d'alarme et reçoit les alertes. Le \textit{patient} consulte sa propre page, en lecture seule. Le \textit{holter} envoie une mesure par minute et applique les seuils qu'il reçoit. Le bot \textit{Telegram} est un acteur secondaire : il transmet les alertes au téléphone du médecin. L'\textit{administrateur} gère les comptes. Son compte est créé au démarrage de Node-RED ; sa page \texttt{/admin} sert à créer les comptes des médecins et des patients, à affecter chaque patient à son médecin et à réinitialiser les mots de passe.
+La Figure~\ref{fig:casUtilisation} présente les acteurs et les cas d'utilisation du système. Le \textit{médecin} est l'acteur principal : il suit la liste de ses patients, consulte la fiche et l'historique de chacun, règle leurs seuils d'alarme et reçoit les alertes. Le \textit{patient} consulte sa propre page, en lecture seule. Le \textit{holter} envoie une mesure par minute et applique les seuils qu'il reçoit. Le bot \textit{Telegram} est un acteur secondaire : il transmet les alertes au téléphone du médecin. L'\textit{administrateur} gère les comptes. Son compte est créé au démarrage de Node-RED ; sa page \texttt{/admin} sert à créer les comptes des médecins et des patients, à affecter chaque patient à son médecin, à réinitialiser les mots de passe et à désactiver un compte.
 
 \begin{figure}[htb!]
 	\centering
@@ -144,7 +144,7 @@ Le sujet ne parle que d'un patient. Or un médecin suit en pratique plusieurs pa
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \subsection{Cahier des charges}
 \label{sec:CahierCharges}
-Avant de développer la partie serveur, nous avons rédigé un cahier des charges : 59 exigences, réparties en neuf familles (Table~\ref{tab:exigences}). Chaque exigence a une priorité : la priorité~1 couvre le sujet, la priorité~2 améliore le prototype. La recette automatique (Section~\ref{sec:Recette}) vérifie ces exigences une à une.
+Avant de développer la partie serveur, nous avons rédigé un cahier des charges : 64 exigences, réparties en neuf familles (Table~\ref{tab:exigences}). Chaque exigence a une priorité : la priorité~1 couvre le sujet, la priorité~2 améliore le prototype. La recette automatique (Section~\ref{sec:Recette}) vérifie ces exigences une à une.
 
 \begin{table}[htb!]
 	\centering
@@ -153,17 +153,17 @@ Avant de développer la partie serveur, nous avons rédigé un cahier des charge
 		\toprule
 		\textbf{Domaine} & \multicolumn{2}{l}{\textbf{Exigences}} & \textbf{Exemple} \\
 		\midrule
-		Connexion & 4 & \jauge{4}{13}{fgRed} & 5 essais ratés par compte et par adresse \\
-		Page médecin & 7 & \jauge{7}{13}{fgRed} & Patients triés par gravité \\
-		Page patient & 6 & \jauge{6}{13}{fgRed} & Historique entre deux dates choisies \\
-		Cœur animé & 4 & \jauge{4}{13}{fgRed} & Un battement dure $60/f$ secondes \\
-		Données et démonstration & 3 & \jauge{3}{13}{fgRed} & Un holter inconnu est ignoré sans erreur \\
-		Alertes Telegram & 9 & \jauge{9}{13}{fgRed} & Un seul message du même type en 15~min \\
-		Sécurité & 13 & \jauge{13}{13}{fgRed} & Contrôle d'accès sur chaque route \\
-		Non fonctionnelles & 8 & \jauge{8}{13}{fgRed} & Affichage moins de 10~s après réception \\
-		Administration & 5 & \jauge{5}{13}{fgRed} & Affecter un patient à son médecin \\
+		Connexion & 4 & \jauge{4}{14}{fgRed} & 5 essais ratés par compte et par adresse \\
+		Page médecin & 7 & \jauge{7}{14}{fgRed} & Patients triés par gravité \\
+		Page patient & 6 & \jauge{6}{14}{fgRed} & Historique entre deux dates choisies \\
+		Cœur animé & 4 & \jauge{4}{14}{fgRed} & Un battement dure $60/f$ secondes \\
+		Données et démonstration & 3 & \jauge{3}{14}{fgRed} & Un holter inconnu est ignoré sans erreur \\
+		Alertes Telegram & 12 & \jauge{12}{14}{fgRed} & Un bouton pour prendre l'alerte en charge \\
+		Sécurité & 14 & \jauge{14}{14}{fgRed} & Contrôle d'accès sur chaque route \\
+		Non fonctionnelles & 8 & \jauge{8}{14}{fgRed} & Affichage moins de 10~s après réception \\
+		Administration & 6 & \jauge{6}{14}{fgRed} & Affecter un patient à son médecin \\
 		\midrule
-		\textbf{Total} & \textbf{59} & & \\
+		\textbf{Total} & \textbf{64} & & \\
 		\bottomrule
 	\end{tabular}
 	\caption[Familles d'exigences]{Familles d'exigences du cahier des charges, avec un exemple pour chacune ($f$ désigne la fréquence cardiaque en BPM).}
@@ -295,7 +295,7 @@ Trois conclusions en découlent.
 	\label{fig:donnees}
 \end{figure}
 
-\paragraph{Telegram.} Une application mobile dédiée aurait été longue à développer. L'API des bots Telegram permet d'envoyer une notification sur le téléphone du médecin par une simple requête HTTPS~\cite{TelegramBotAPI}.
+\paragraph{Telegram.} Une application mobile dédiée aurait été longue à développer. L'API des bots Telegram permet d'envoyer une notification sur le téléphone du médecin par une simple requête HTTPS~\cite{TelegramBotAPI}, avec un bouton sous le message. Pour recevoir les clics, le serveur interroge Telegram (\textit{long polling}) au lieu d'attendre d'être appelé : le Raspberry Pi n'a donc aucun port à ouvrir sur Internet.
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -461,11 +461,13 @@ Une fois la bonne clé en place, la console de TTN montrait \og Accept join-requ
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \subsection{Serveur Node-RED}
 \label{sec:Serveur}
-Le serveur compte 323 nœuds répartis en douze onglets, un par fonction : base, ingestion, alertes Telegram, authentification, API, page médecin, seuils à distance, page patient, patients virtuels, administration, interface locale, sauvegarde. Chaque onglet contient des boutons de test, qui vérifient une étape sans matériel : simuler un uplink, une alerte, un holter inconnu, etc.
+Le serveur compte 371 nœuds répartis en treize onglets, un par fonction : base, ingestion, alertes Telegram, authentification, API, page médecin, seuils à distance, page patient, patients virtuels, administration, interface locale, sauvegarde, bot Telegram. Chaque onglet contient des boutons de test, qui vérifient une étape sans matériel : simuler un uplink, une alerte, un holter inconnu, etc.
 
 \paragraph{Ingestion.} Le nœud \texttt{fn\_valider} vérifie chaque message MQTT. Les messages qui ne sont pas des mesures (accusés, demandes d'activation) sont ignorés. Les valeurs sont bornées (le niveau entre 0 et 3, par exemple). Si plusieurs passerelles ont reçu la trame, la meilleure est retenue. La mesure est ensuite rattachée au patient par l'identifiant du holter. Un holter inconnu est journalisé puis ignoré, sans erreur. Un message malformé ne bloque jamais le flow.
 
 \paragraph{Alertes Telegram.} La Figure~\ref{fig:seqMesure} montre le traitement complet d'une mesure, jusqu'à la notification. Le nœud \texttt{fn\_decider} envoie un message pour une alerte, un niveau critique ou un BPM nul, ainsi qu'au retour à la normale. Un même type de message n'est pas répété pour un patient avant 15~min, sauf en cas d'aggravation. Toutes les 30~s, le nœud \texttt{fn\_muet} cherche les holters silencieux depuis plus de deux périodes plus une minute (3~min en démonstration, 31~min en usage réel). Un tel silence peut venir d'une batterie vide, d'une perte de portée radio ou d'une panne. Une liaison dégradée sur trois messages de suite (RSSI~$< -115$~dBm ou SNR~$< -10$~dB) est aussi signalée. Chaque message envoyé est enregistré dans la base et visible sur la page du médecin. Telegram étant un service tiers, un message ne contient que le numéro du patient (\og Patient n\textsuperscript{o}~3\fg{}) ; le médecin retrouve ce numéro à côté du nom sur sa page.
+
+\paragraph{Prise en charge.} Une alerte utile est une alerte dont quelqu'un s'occupe. Chaque message d'alerte porte donc un bouton \og Je prends en charge\fg{}, présent aussi sur la page du médecin (Figure~\ref{fig:pageMedecin}). Au premier clic, le nom et l'heure s'affichent aux deux endroits, et l'alerte n'est plus répétée tant que l'état ne s'aggrave pas. Si deux personnes cliquent en même temps, une seule l'obtient : la requête SQL ne modifie que les alertes encore libres et renvoie celles qu'elle a prises. Sans réponse, une alerte critique ou un BPM nul est rappelé après 5, puis 10~min. La commande \texttt{/statut} renvoie l'état de tous les patients, par numéro. N'importe qui peut écrire à un bot Telegram : le serveur n'écoute donc que la discussion du médecin et ignore le reste.
 
 \begin{figure}[htb!]
 	\centering
@@ -474,7 +476,7 @@ Le serveur compte 323 nœuds répartis en douze onglets, un par fonction : base,
 	\label{fig:seqMesure}
 \end{figure}
 
-\paragraph{Administration et exports.} Un rôle administrateur dispose de la page \texttt{/admin} : il crée les comptes des médecins et les patients avec leur holter, affecte chaque patient à son médecin et réinitialise un mot de passe, dont la version provisoire n'est affichée qu'une fois. L'historique d'un patient s'exporte en CSV et en rapport imprimable d'une page A4, à joindre au dossier médical. Chaque action sensible, exports compris, est inscrite dans un journal d'audit conservé un an.
+\paragraph{Administration et exports.} Un rôle administrateur dispose de la page \texttt{/admin} : il crée les comptes des médecins et les patients avec leur holter, affecte chaque patient à son médecin et réinitialise un mot de passe, dont la version provisoire n'est affichée qu'une fois. Au départ d'un médecin, il désactive son compte : ses sessions sont fermées aussitôt, sans perte d'historique, et ses patients sont signalés comme à réaffecter. L'historique d'un patient s'exporte en CSV et en rapport imprimable d'une page A4, à joindre au dossier médical. Chaque action sensible, exports compris, est inscrite dans un journal d'audit conservé un an.
 
 \paragraph{Contrôle d'accès.} Toutes les routes protégées passent par un même sous-flow, \texttt{sf\_auth}, en trois étapes. Il lit le cookie de session, vérifie en base que la session est valide et que le rôle est autorisé pour la route, puis rend la requête avec l'utilisateur identifié. Chaque route déclare les rôles qu'elle accepte (Table~\ref{tab:routes}). Une seconde vérification porte ensuite sur le patient demandé. Un médecin n'accède qu'à ses patients ; un patient n'accède qu'à sa propre fiche, et toute autre demande reçoit une erreur 403.
 
@@ -502,6 +504,7 @@ Le serveur compte 323 nœuds répartis en douze onglets, un par fonction : base,
 		\GET & \texttt{/api/patients/:id/notifications} & \Med{} du patient \\
 		\POST & \texttt{/api/patients/:id/seuils} & \Med{} du patient \\
 		\POST & \texttt{/api/patients/:id/acces} & \Med{} du patient \\
+		\POST & \texttt{/api/patients/:id/prise-en-charge} & \Med{} du patient \\
 		\bottomrule
 	\end{tabular}
 	\caption[Routes HTTP]{Routes HTTP du serveur et rôles autorisés. Le rôle administrateur, accepté partout où un médecin l'est, n'est pas répété.}
@@ -587,15 +590,16 @@ La Table~\ref{tab:securite} résume les mesures de sécurité du cahier des char
 		Changement de son mot de passe, obligatoire s'il est provisoire & Un mot de passe provisoire qui reste en service & \oui \\
 		En-tête \texttt{Content-Security-Policy} avec l'empreinte des scripts & Un script injecté qui s'exécute dans la page & \oui \\
 		Sauvegarde chiffrée de la base, chaque nuit & Perte de l'historique avec la carte SD & \oui \\
+		Message Telegram et journal après trop d'essais de connexion & Une attaque qui passe inaperçue & \oui \\
 		\bottomrule
 	\end{tabular}
-	\caption[Mesures de sécurité]{Mesures de sécurité du cahier des charges : les treize sont en place.}
+	\caption[Mesures de sécurité]{Mesures de sécurité du cahier des charges : les quatorze sont en place.}
 	\label{tab:securite}
 \end{table}
 
 \paragraph{Mots de passe.} scrypt est une fonction de dérivation de clé volontairement coûteuse en calcul et en mémoire, ce qui ralentit une attaque par force brute~\cite{Percival2016, OWASPPassword}. Le sel unique empêche de comparer d'un coup les hachages de plusieurs comptes. La comparaison à temps constant ne révèle pas, par sa durée, à partir de quel octet le hachage diffère.
 
-\paragraph{Essais de connexion.} Dans une première version, cinq échecs bloquaient le compte pendant 5~min. Ce choix avait deux défauts : n'importe qui pouvait empêcher un médecin de se connecter, et le blocage révélait qu'un compte existait. Les échecs sont maintenant comptés par compte \emph{et} par adresse : l'appareil qui se trompe cinq fois est bloqué 5~min, et le médecin se connecte normalement depuis le sien. Une seconde limite, de vingt échecs par adresse, arrête celui qui essaie beaucoup de comptes. Un compte inexistant est compté de la même façon, donc la réponse ne révèle rien. L'essai est inscrit en base avant la vérification du mot de passe, en une seule requête SQL : douze essais envoyés en même temps n'en font examiner que cinq. L'adresse vient de l'en-tête \texttt{X-Forwarded-For}, que Caddy réécrit : un client ne peut pas en inventer une.
+\paragraph{Essais de connexion.} Dans une première version, cinq échecs bloquaient le compte pendant 5~min. Ce choix avait deux défauts : n'importe qui pouvait empêcher un médecin de se connecter, et le blocage révélait qu'un compte existait. Les échecs sont maintenant comptés par compte \emph{et} par adresse : l'appareil qui se trompe cinq fois est bloqué 5~min, et le médecin se connecte normalement depuis le sien. Une seconde limite, de vingt échecs par adresse, arrête celui qui essaie beaucoup de comptes. Un compte inexistant est compté de la même façon, donc la réponse ne révèle rien. L'essai est inscrit en base avant la vérification du mot de passe, en une seule requête SQL : douze essais envoyés en même temps n'en font examiner que cinq. L'adresse vient de l'en-tête \texttt{X-Forwarded-For}, que Caddy réécrit : un client ne peut pas en inventer une. Un blocage est signalé au médecin sur Telegram, avec l'adresse mais sans l'identifiant tapé : un inconnu pourrait y écrire ce qu'il veut. Ces messages sont limités à quatre par quart d'heure, pour qu'une attaque ne noie pas les alertes médicales.
 
 \paragraph{Sessions.} La session expire après 8~h d'inactivité, et la déconnexion la supprime côté serveur : un ancien cookie ne donne plus accès à rien~\cite{OWASPSession}. Le mot de passe provisoire d'un patient est affiché une seule fois au médecin. Seul son hachage est conservé, et la réponse qui le contient interdit la mise en cache. À la première connexion, le patient doit le remplacer : le sous-flow \texttt{sf\_auth} refuse toute autre route avec une erreur 403, même si la page est contournée.
 
@@ -626,7 +630,7 @@ Les tests couvrent trois niveaux : le serveur et ses droits d'accès, par une re
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \subsection{Recette automatique}
 \label{sec:Recette}
-Un script de recette (\texttt{tests/recette.js}) interroge le serveur comme le ferait un navigateur, avec un compte médecin, un compte patient et, s'il est fourni, un compte administrateur. Il exécute 86 tests (73 sans le compte administrateur), chacun rattaché à une exigence du cahier des charges (Table~\ref{tab:recette}). Il ne demande aucune bibliothèque externe et produit un rapport en Markdown.
+Un script de recette (\texttt{tests/recette.js}) interroge le serveur comme le ferait un navigateur, avec un compte médecin, un compte patient et, s'il est fourni, un compte administrateur. Il exécute 91 tests (74 sans le compte administrateur), chacun rattaché à une exigence du cahier des charges (Table~\ref{tab:recette}). Il ne demande aucune bibliothèque externe et produit un rapport en Markdown.
 
 \begin{table}[htb!]
 	\centering
@@ -636,23 +640,23 @@ Un script de recette (\texttt{tests/recette.js}) interroge le serveur comme le f
 		\textbf{Thème} & \multicolumn{2}{l}{\textbf{Tests}} & \textbf{Exemple} \\
 		\midrule
 		Connexion et mots de passe & 19 & \jauge{19}{19}{dgBleu} & Un autre appareil n'est pas bloqué \\
-		Contrôle d'accès & 16 & \jauge{16}{19}{dgBleu} & 403 si un patient demande la fiche d'un autre \\
+		Contrôle d'accès & 17 & \jauge{17}{19}{dgBleu} & 403 si un patient demande la fiche d'un autre \\
 		Validation des entrées & 3 & \jauge{3}{19}{dgBleu} & 400 pour des seuils dans le désordre \\
 		Données et pages & 12 & \jauge{12}{19}{dgBleu} & Historique de 24~h complet \\
 		Export CSV et rapport & 6 & \jauge{6}{19}{dgBleu} & Période de plus de 31 jours refusée \\
-		Administration & 13 & \jauge{13}{19}{dgBleu} & Holter déjà attribué refusé \\
+		Administration & 16 & \jauge{16}{19}{dgBleu} & Compte désactivé déconnecté aussitôt \\
 		Interface locale & 7 & \jauge{7}{19}{dgBleu} & 250 mesures par seconde reçues en direct \\
-		CSP et sauvegarde & 7 & \jauge{7}{19}{dgBleu} & Empreinte du script correcte sur les six pages \\
+		CSP, sauvegarde, intrusion & 8 & \jauge{8}{19}{dgBleu} & Empreinte du script correcte sur les six pages \\
 		Performances & 3 & \jauge{3}{19}{dgBleu} & Historique de 24~h servi en moins de 1~s \\
 		\midrule
-		\textbf{Total} & \textbf{86} & & \\
+		\textbf{Total} & \textbf{91} & & \\
 		\bottomrule
 	\end{tabular}
-	\caption[Recette automatique]{Répartition des 86 tests de la recette automatique.}
+	\caption[Recette automatique]{Répartition des 91 tests de la recette automatique.}
 	\label{tab:recette}
 \end{table}
 
-La recette a réussi tous ses tests en local, puis dans le conteneur après la migration de la base, et en HTTPS à travers Caddy. Sa version actuelle a réussi ses 82 tests en HTTPS, en mode rapide, qui saute l'attente d'une nouvelle mesure ; les essais depuis plusieurs adresses ne s'y simulent pas, puisque Caddy refuse les adresses inventées. L'image 32~bits du Raspberry Pi a réussi les 86 tests, en émulation sur le PC, interface locale comprise : l'ECG y était produit par un programme qui imite la carte. Dans cette émulation, 24~h d'ECG sont relues en 0,94~s. La restauration d'une sauvegarde a été essayée à part : la base obtenue est intacte, et une mauvaise phrase secrète, un octet modifié ou un fichier coupé sont refusés. Un faux port série a aussi servi à vérifier les cas difficiles : mesures perdues, carte redémarrée, câble débranché. \aCompleter{essai de l'interface locale avec le holter branché sur le Raspberry Pi} Sur le Pi lui-même, la page de connexion répond en 0,07~s environ à travers HTTPS. La Table~\ref{tab:performances} donne les performances mesurées sur le PC.
+La recette a réussi tous ses tests en local, puis dans le conteneur après la migration de la base, et en HTTPS à travers Caddy. Sa version actuelle a réussi ses 87 tests en HTTPS, en mode rapide, qui saute l'attente d'une nouvelle mesure ; les essais depuis plusieurs adresses ne s'y simulent pas, puisque Caddy refuse les adresses inventées. L'image 32~bits du Raspberry Pi a réussi les 91 tests, en émulation sur le PC, interface locale comprise : l'ECG y était produit par un programme qui imite la carte. Dans cette émulation, 24~h d'ECG sont relues en 0,94~s. La restauration d'une sauvegarde a été essayée à part : la base obtenue est intacte, et une mauvaise phrase secrète, un octet modifié ou un fichier coupé sont refusés. Le bot a son propre script (\texttt{tests/telegram.js}, 17~tests réussis) : un faux serveur Telegram reçoit les messages et simule les clics, y compris ceux d'une discussion étrangère. \aCompleter{essai du bouton et de \texttt{/statut} avec le vrai Telegram} Un faux port série a aussi servi à vérifier les cas difficiles : mesures perdues, carte redémarrée, câble débranché. \aCompleter{essai de l'interface locale avec le holter branché sur le Raspberry Pi} Sur le Pi lui-même, la page de connexion répond en 0,07~s environ à travers HTTPS. La Table~\ref{tab:performances} donne les performances mesurées sur le PC.
 
 \begin{table}[htb!]
 	\centering
@@ -792,7 +796,7 @@ La Table~\ref{tab:conformite} reprend chaque fonctionnalité obligatoire du suje
 	\item \textbf{Signal simulé.} Le détecteur n'a été testé que sur un signal propre. Avec de vraies électrodes, le bruit du secteur (50~Hz), les mouvements et les électrodes décollées le mettront à l'épreuve. L'AD8232 signale une électrode décollée par deux broches, que le programme ne lit pas encore.
 	\item \textbf{Mode de démonstration.} Une trame par minute dépasse la limite de temps d'antenne de TTN si elle tourne toute la journée (Section~\ref{sec:BudgetAntenne}).
 	\item \textbf{Serveur.} Les conteneurs redémarrent seuls et les échanges sont chiffrés, mais le serveur tourne sur une seule machine : c'est un point de défaillance unique. La base est sauvegardée chaque nuit ; l'ECG complet, trop volumineux, ne l'est pas. Le certificat, signé par une autorité locale, doit être installé sur chaque appareil.
-	\item \textbf{Sécurité.} Les alertes Telegram ne contiennent plus le nom du patient, mais sa fréquence cardiaque et son numéro passent toujours par un service tiers : c'est une pseudonymisation, pas un anonymat. Les appareils qui partagent une même adresse partagent aussi la limite d'essais de connexion. La connexion ne demande qu'un mot de passe. La politique de contenu autorise encore les styles écrits dans la page. La base et le fichier \texttt{.env} ne sont pas chiffrés sur la carte SD, et les résumés reçus par LoRa n'ont pas de durée de conservation (l'ECG complet, lui, est effacé après 7~jours).
+	\item \textbf{Sécurité.} Les alertes Telegram ne contiennent plus le nom du patient, mais sa fréquence cardiaque et son numéro passent toujours par un service tiers : c'est une pseudonymisation, pas un anonymat. Les appareils qui partagent une même adresse partagent aussi la limite d'essais de connexion. Toute personne admise dans la discussion Telegram peut prendre une alerte en charge, sous le nom de son compte Telegram. La connexion ne demande qu'un mot de passe. La politique de contenu autorise encore les styles écrits dans la page. La base et le fichier \texttt{.env} ne sont pas chiffrés sur la carte SD, et les résumés reçus par LoRa n'ont pas de durée de conservation (l'ECG complet, lui, est effacé après 7~jours).
 	\item \textbf{Usage médical.} Ce prototype n'est ni un dispositif médical, ni hébergé chez un hébergeur certifié pour les données de santé~\cite{ANSHDS}.
 \end{itemize}
 
@@ -807,7 +811,7 @@ La Table~\ref{tab:conformite} reprend chaque fonctionnalité obligatoire du suje
 
 \paragraph{Sécurité.} Les prochaines étapes seraient un second facteur pour le médecin et l'administrateur, un accès SSH par clé, le chiffrement de la carte SD et une purge des mesures anciennes.
 
-\paragraph{Fonctions.} D'autres fonctions compléteraient le prototype : l'acquittement des alertes depuis Telegram, la mesure de l'autonomie sur batterie et un boîtier imprimé en 3D.
+\paragraph{Fonctions.} D'autres fonctions compléteraient le prototype : la mesure de l'autonomie sur batterie et un boîtier imprimé en 3D.
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -823,7 +827,7 @@ Le projet a avancé par étapes, chacune terminée par un critère vérifiable :
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Conclusion}
 \label{sec:Conclusion}
-Le prototype réalisé relie un signal cardiaque au téléphone du médecin par LoRaWAN. Le holter détecte les battements et classe la situation en quatre niveaux, avec une hystérésis qui évite les fausses alternances. Il ne transmet qu'un résumé de 6~octets, et reçoit à distance de nouveaux seuils dont il accuse l'application. Le serveur gère plusieurs patients et trois rôles (médecin, patient, administrateur), et exporte l'historique en CSV et en rapport PDF. Il contrôle chaque requête, prévient le médecin sur Telegram et détecte les holters muets. Il tourne dans des conteneurs Docker sur un Raspberry Pi~2, et les pages passent par HTTPS. Sur place, une interface locale montre l'ECG complet, en direct et enregistré.
+Le prototype réalisé relie un signal cardiaque au téléphone du médecin par LoRaWAN. Le holter détecte les battements et classe la situation en quatre niveaux, avec une hystérésis qui évite les fausses alternances. Il ne transmet qu'un résumé de 6~octets, et reçoit à distance de nouveaux seuils dont il accuse l'application. Le serveur gère plusieurs patients et trois rôles (médecin, patient, administrateur), et exporte l'historique en CSV et en rapport PDF. Il contrôle chaque requête, prévient le médecin sur Telegram, relance une alerte critique que personne n'a prise en charge et détecte les holters muets. Il tourne dans des conteneurs Docker sur un Raspberry Pi~2, et les pages passent par HTTPS. Sur place, une interface locale montre l'ECG complet, en direct et enregistré.
 
 Le projet a surtout demandé de travailler avec les contraintes du réseau : un débit de quelques octets par minute, un temps d'antenne compté, et des messages descendants qui n'arrivent qu'après un envoi du holter. Le calcul du budget d'antenne a ainsi montré que le rythme d'une trame par minute ne convient qu'à la démonstration, et que la période d'envoi devrait dépendre de la qualité de la liaison.
 

@@ -467,7 +467,9 @@ dialog.det::backdrop{background:rgba(13,15,17,.45)}
       <div class="haut">Holter Enzo Alertes</div>
       <div class="bulle">🔴 CRITIQUE — Patient n° 1
 BPM moyen 156 (min 150, max 162)
-Niveau 3 à 17:45.<time>17:45</time></div>
+Niveau 3 à 17:45.
+
+✅ Pris en charge par Camille à 17:47<time>17:45</time></div>
       <div class="bulle">✅ Patient n° 1
 Retour à la normale : 90 BPM à 17:58.<time>17:58</time></div>
       <div class="bulle">⚪ HOLTER MUET — Patient n° 1
@@ -485,9 +487,12 @@ Batterie, portée radio ou panne : à vérifier.<time>18:12</time></div>
       <li><b>Holter muet</b> : plus aucun résumé depuis 2 périodes + 1 min.</li>
       <li><b>Retour à la normale</b>, ou holter qui réémet.</li>
       <li><b>Liaison dégradée</b> : RSSI ou SNR trop faibles 3 fois de suite.</li>
+      <li><b>Rappel</b> après 5 min si personne n'a pris l'alerte en charge.</li>
+      <li><b>Connexions suspectes</b> : trop de mots de passe faux.</li>
     </ul>
     <h3>Comment ça marche</h3>
     <p>Node-RED appelle l'API de Telegram (<code>sendMessage</code>) avec le jeton du bot et l'identifiant de la discussion, lus dans les variables d'environnement. Le message contient le numéro du patient, jamais son nom, car Telegram est un service tiers. Chaque message est enregistré dans la base et visible sur la page médecin.</p>
+    <p>Le bouton « Je prends en charge » affiche le nom du médecin sur le message et sur sa page. Node-RED interroge Telegram pour recevoir les clics : aucun port n'est ouvert sur Internet.</p>
   </div>
 </template>
 

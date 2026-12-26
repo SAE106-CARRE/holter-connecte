@@ -392,7 +392,7 @@ const COEUR_PATH = 'M12 21s-7.5-4.6-9.6-9.2C.9 8.5 3 4.5 6.8 4.5c2.1 0 3.6 1.1 4
 const LIBELLES = { bpm_nul: 'BPM nul', critique: 'Critique', alerte: 'Alerte', muet: 'Holter muet',
                    vigilance: 'Vigilance', normal: 'Normal', sans_donnees: 'Sans données' };
 const NIVEAUX = ['Normal', 'Vigilance', 'Alerte', 'Critique'];
-const TYPES_NOTIF = { critique: 'Critique', alerte: 'Alerte', bpm_nul: 'BPM nul', muet: 'Holter muet',
+const TYPES_NOTIF = { rappel: 'Rappel', reprise: 'Reprise', critique: 'Critique', alerte: 'Alerte', bpm_nul: 'BPM nul', muet: 'Holter muet',
                       retour: 'Retour à la normale', liaison: 'Liaison dégradée' };
 
 const etat = { patients: [], selection: null, ecart: 0, periode_s: 60,
@@ -522,6 +522,32 @@ function afficherBandeau() {
     : `⚠ ${graves.length} patients en alerte : ${graves.map(p => p.nom).join(', ')}`;     // M6
 }
 
+// ---------- Prise en charge d'une alerte (T10) ----------
+function afficherAlarme(p) {
+  const bloc = $('d-alarme');
+  if (!bloc) return;                                       // page patient : rien à prendre en charge
+  const a = p.alarme;
+  bloc.hidden = !a;
+  if (!a) return;
+  const libre = !a.pris_t;
+  bloc.classList.toggle('libre', libre);
+  $('d-alarme-texte').textContent = libre
+    ? `🔔 ${TYPES_NOTIF[a.type]} à ${heure(a.t)} : personne ne s'en occupe encore.`
+    : `✅ ${TYPES_NOTIF[a.type]} à ${heure(a.t)} : pris en charge par ${a.pris_par} à ${heure(a.pris_t)}.`;
+  $('d-prendre').hidden = !libre;
+}
+if ($('d-prendre')) $('d-prendre').addEventListener('click', async () => {
+  const id = etat.selection;
+  $('d-prendre').disabled = true;
+  try {
+    const r = await fetch(`/api/patients/${id}/prise-en-charge`, { method: 'POST' });
+    if (r.status === 401) { location.href = '/login?expire=1'; return; }
+    if (!r.ok && r.status !== 409) $('d-alarme-texte').textContent = (await r.json().catch(() => ({}))).erreur || `Erreur ${r.status}`;
+    else { await rafraichir(); chargerHistorique(); }      // 409 : quelqu'un vient de la prendre, on affiche son nom
+  } catch { $('d-alarme-texte').textContent = 'Serveur injoignable : réessaie.'; }
+  finally { $('d-prendre').disabled = false; }
+});
+
 // ---------- Fiche détaillée (M4) ----------
 const STATUT_NIVEAU = ['normal', 'vigilance', 'alerte', 'critique'];
 // Qualité de la liaison LoRa d'après le RSSI (repères usuels en dBm)
@@ -545,6 +571,7 @@ function afficherFiche() {
   if (!p) return;
   const d = p.dernier;
   $('d-nom').textContent = p.nom;
+  afficherAlarme(p);
   $('d-numero').textContent = p.id;                        // seul repère envoyé à Telegram (T9)
   $('d-statut').textContent = LIBELLES[p.statut];
   $('d-statut').setAttribute('data-statut', p.statut);
@@ -855,6 +882,7 @@ function afficherNotifications(notifs) {
   ul.replaceChildren(...notifs.map(n => {
     const li = creer('li');
     li.append(creer('time', {}, `${heure(n.t, true)} · ${TYPES_NOTIF[n.type] || n.type}`), document.createTextNode(n.message));
+    if (n.pris_t) li.append(creer('span', { class: 'pris' }, `✅ Pris en charge par ${n.pris_par} à ${heure(n.pris_t)}`));
     return li;
   }));
 }

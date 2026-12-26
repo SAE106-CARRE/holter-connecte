@@ -49,7 +49,7 @@ msg('Navigateur', 'Caddy', 398, 'POST /api/login  { identifiant, mot_de_passe }'
 msg('Caddy', 'Node-RED', 438, 'même requête + X-Forwarded-For et -Proto', { couleur: C.violet, sous: 'réseau interne Docker' });
 msg('Node-RED', 'SQLite', 488, 'INSERT essai (si < 5 ratés), puis SELECT compte', { couleur: C.bleu });
 msg('SQLite', 'Node-RED', 522, 'essai permis ?  mdp_hash, mdp_provisoire', { retour: true, couleur: C.bleu });
-auto('Node-RED', 540, ['fn_verifier', '5 ratés (ce compte, cette adresse) → 429', 'scrypt(mot de passe, sel) puis', 'comparaison à temps constant', 'échec → 401 ; succès → essais effacés'], C.vert, C.vertFond);
+auto('Node-RED', 540, ['fn_verifier', '5 ratés (compte et adresse) → 429 + Telegram', 'scrypt(mot de passe, sel) puis', 'comparaison à temps constant', 'échec → 401 ; succès → essais effacés'], C.vert, C.vertFond);
 msg('Node-RED', 'SQLite', 690, 'INSERT session (jeton 32 octets, +8 h)', { couleur: C.bleu });
 msg('Node-RED', 'Navigateur', 738, '200 { redirection: "/medecin" }', { retour: true, couleur: C.vert });
 d.add(`<rect x="160" y="760" width="700" height="34" rx="8" fill="${C.vertFond}" stroke="${C.vert}" stroke-width="1.2"/>`);
@@ -58,7 +58,7 @@ d.texte(510, 782, 'Set-Cookie: holter_session=…; HttpOnly; SameSite=Strict; Se
 phase(828, '③ Chaque requête suivante : le sous-flow sf_auth', C.bleu);
 msg('Navigateur', 'Node-RED', 872, 'GET /api/patients  (cookie envoyé automatiquement)', { sous: 'via Caddy, toujours en HTTPS' });
 msg('Node-RED', 'SQLite', 914, 'session valide ? rôle autorisé ?', { couleur: C.bleu });
-auto('Node-RED', 928, ['refus possibles', '401 : pas de cookie, jeton inventé ou expiré', '403 : rôle refusé, ou mot de passe provisoire'], C.rouge, C.rougeFond);
+auto('Node-RED', 928, ['refus possibles', '401 : pas de cookie, jeton expiré, compte désactivé', '403 : rôle refusé, ou mot de passe provisoire'], C.rouge, C.rougeFond);
 msg('Node-RED', 'Navigateur', 1032, '200 : seulement SES patients (WHERE medecin_id = son id)', { retour: true, couleur: C.vert });
 
 // Encadré « pourquoi »

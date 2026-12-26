@@ -126,7 +126,7 @@
   <div class="tuiles">
     <div class="tuile"><span class="chiffre" id="t-medecins">–</span><span class="libelle">médecins</span></div>
     <div class="tuile"><span class="chiffre" id="t-patients">–</span><span class="libelle">patients suivis</span></div>
-    <div class="tuile" id="t-sans-bloc"><span class="chiffre" id="t-sans">–</span><span class="libelle">patients sans médecin référent</span></div>
+    <div class="tuile" id="t-sans-bloc"><span class="chiffre" id="t-sans">–</span><span class="libelle">patients sans médecin actif</span></div>
     <div class="tuile" id="t-bloques-bloc"><span class="chiffre" id="t-bloques">–</span><span class="libelle">comptes visés par trop d'essais ratés</span></div>
   </div>
 
@@ -215,8 +215,11 @@ const ACTIONS = {
   creer_medecin: 'Création d\'un médecin', creer_patient: 'Création d\'un patient', affecter: 'Affectation du médecin',
   reinit_mdp: 'Réinitialisation du mot de passe', changer_mdp: 'Changement de son mot de passe',
   export_csv: 'Export CSV', rapport: 'Rapport consulté',
-  sauvegarde: 'Sauvegarde de la base', sauvegarde_echec: 'Sauvegarde RATÉE'
+  sauvegarde: 'Sauvegarde de la base', sauvegarde_echec: 'Sauvegarde RATÉE',
+  prise_en_charge: 'Alerte prise en charge', connexion_bloquee: 'Connexions suspectes bloquées',
+  desactiver: 'Compte désactivé', reactiver: 'Compte réactivé'
 };
+const AUTEURS = { sauvegarde: 'serveur', sauvegarde_echec: 'serveur', connexion_bloquee: 'serveur', prise_en_charge: 'Telegram' };   // actions sans compte
 const etat = { moi: null, comptes: [], patients: [] };
 
 function creer(tag, attributs = {}, texte) {
@@ -269,11 +272,12 @@ $('dlg-secret').addEventListener('close', () => { $('s-mdp').textContent = ''; }
 
 // ---------- Affichage ----------
 function medecins() { return etat.comptes.filter(c => c.role === 'medecin'); }
+function sansMedecin(p) { const m = etat.comptes.find(c => c.id === p.medecin_id); return !m || m.desactive; }
 
 function remplirSelectMedecin(select, choisi) {
   select.replaceChildren(creer('option', { value: '' }, '— aucun médecin —'));
-  for (const m of medecins()) {
-    const o = creer('option', { value: String(m.id) }, `${m.nom} (${m.identifiant})`);
+  for (const m of medecins().filter(m => !m.desactive || m.id === choisi)) {
+    const o = creer('option', { value: String(m.id) }, `${m.nom} (${m.desactive ? 'désactivé' : m.identifiant})`);
     if (m.id === choisi) o.selected = true;
     select.append(o);
   }
@@ -297,7 +301,7 @@ function afficherPatients() {
     const compte = creer('td');
     if (p.acces) compte.append(creer('code', {}, p.acces)); else compte.append(creer('span', { class: 'pastille etat-muet' }, 'pas de compte'));
     const choix = creer('td');
-    const select = creer('select', { class: 'affecter' + (p.medecin_id ? '' : ' sans'), 'aria-label': `Médecin référent de ${p.nom}` });
+    const select = creer('select', { class: 'affecter' + (sansMedecin(p) ? ' sans' : ''), 'aria-label': `Médecin référent de ${p.nom}` });
     remplirSelectMedecin(select, p.medecin_id);
     select.addEventListener('change', () => affecter(p, select));
     choix.append(select);
@@ -318,14 +322,16 @@ function afficherComptes() {
                 : c.role === 'patient' ? (c.patient ? `fiche : ${c.patient}` : 'aucune fiche') : '—';
     tr.append(creer('td', {}, suivi));
     const etatCompte = creer('td');
-    etatCompte.append(creer('span', { class: 'pastille ' + (c.bloque ? 'etat-bloque' : 'etat-ok') }, c.bloque ? 'trop d\'essais' : c.provisoire ? 'mot de passe provisoire' : 'actif'));
+    etatCompte.append(creer('span', { class: 'pastille ' + (c.desactive ? 'etat-muet' : c.bloque ? 'etat-bloque' : 'etat-ok') }, c.desactive ? 'désactivé' : c.bloque ? 'trop d\'essais' : c.provisoire ? 'mot de passe provisoire' : 'actif'));
     tr.append(etatCompte);
     const action = creer('td');
     if (c.moi) action.append(creer('span', { class: 'info' }, 'c\'est vous'));
     else {
       const b = creer('button', { class: 'bouton', type: 'button' }, c.bloque ? 'Débloquer (nouveau mot de passe)' : 'Réinitialiser le mot de passe');
       b.addEventListener('click', () => reinitialiser(c, b));
-      action.append(b);
+      const d = creer('button', { class: 'bouton', type: 'button' }, c.desactive ? 'Réactiver' : 'Désactiver');
+      d.addEventListener('click', () => changerActif(c, d));
+      action.append(b, ' ', d);
     }
     tr.append(action);
     corps.append(tr);
@@ -333,7 +339,7 @@ function afficherComptes() {
 }
 
 function afficherTuiles() {
-  const sans = etat.patients.filter(p => !p.medecin_id).length;
+  const sans = etat.patients.filter(sansMedecin).length;
   const bloques = etat.comptes.filter(c => c.bloque).length;
   $('t-medecins').textContent = medecins().length;
   $('t-patients').textContent = etat.patients.length;
@@ -350,7 +356,7 @@ function afficherJournal(lignes) {
   for (const l of lignes) {
     const li = creer('li');
     li.append(creer('span', { class: 'quand' }, dateHeure(l.t)));
-    li.append(creer('span', { class: 'qui' }, l.auteur || (l.action.startsWith('sauvegarde') ? 'serveur' : '(compte supprimé)')));
+    li.append(creer('span', { class: 'qui' }, l.auteur || AUTEURS[l.action] || '(compte supprimé)'));
     const quoi = creer('span', { class: 'quoi' }, `${ACTIONS[l.action] || l.action}${l.cible ? ' · ' + l.cible : ''}`);
     if (l.detail) quoi.append(creer('span', { class: 'sous' }, ' — ' + l.detail));
     li.append(quoi);
@@ -387,6 +393,15 @@ async function reinitialiser(c, bouton) {
     const r = await api(`/api/admin/comptes/${c.id}/mdp`, { methode: 'POST' });
     montrerSecret('Nouveau mot de passe provisoire', `${c.nom} · identifiant ${r.identifiant}`, r.mdp);
   } catch (e) { annoncer(e.message, false); }
+  bouton.disabled = false;
+  await recharger().catch(() => {});
+}
+
+async function changerActif(c, bouton) {
+  if (!c.desactive && !confirm(`Désactiver le compte de ${c.nom} (${c.identifiant}) ?\nIl sera déconnecté et ne pourra plus se connecter. Rien n'est effacé.`)) return;
+  bouton.disabled = true;
+  try { annoncer((await api(`/api/admin/comptes/${c.id}/actif`, { methode: 'POST', corps: { actif: c.desactive } })).message); }
+  catch (e) { annoncer(e.message, false); }
   bouton.disabled = false;
   await recharger().catch(() => {});
 }
