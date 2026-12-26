@@ -1,0 +1,117 @@
+# ============================================================
+#  HOLTER CONNECTE : INSTALLATION SUR LA RASPBERRY PI 2 (32 bits)
+#  Copier-coller les commandes UNE PAR UNE, dans l'ordre.
+#  Les lignes qui commencent par # sont des explications.
+#  La Pi doit avoir Internet. Le serveur du PC doit être arrêté.
+# ============================================================
+
+
+# ----- 1. VERIFIER DOCKER -----------------------------------
+
+sudo docker run --rm hello-world
+
+# A voir : "Hello from Docker!"
+
+sudo docker compose version
+
+# A voir : un numero de version.
+# SEULEMENT si une des deux commandes echoue :
+
+sudo apt update
+sudo apt install -y docker.io docker-compose
+
+# Puis refaire les deux verifications. Si ca echoue encore, s'arreter la.
+
+df -h /
+
+# A voir : au moins 2 Go dans la colonne Avail (ou Dispo).
+
+
+# ----- 2. COPIER LE PROJET DEPUIS LA CLE USB ----------------
+
+# Brancher la cle, attendre 10 secondes, puis :
+
+cp -r /media/$USER/*/holter-connecte ~/
+
+# SEULEMENT si "No such file or directory" (Pi sans bureau) :
+# lsblk montre le nom de la cle, souvent sda1.
+
+lsblk
+sudo mount /dev/sda1 /mnt
+cp -r /mnt/holter-connecte ~/
+sudo umount /mnt
+
+# Dans tous les cas, verifier :
+
+cd ~/holter-connecte
+ls -a
+
+# A voir : .env  docker  docker-compose.yml  holter-pi.db  holter-pi32.tar
+
+
+# ----- 3. ECRIRE L'ADRESSE DE LA PI DANS .env ---------------
+
+sed -i 's/\r$//; /^HOLTER_IP=/d' .env
+printf '\nHOLTER_IP=%s\n' "$(hostname -I | cut -d' ' -f1)" >> .env
+grep HOLTER_IP .env
+
+# A voir : HOLTER_IP=192.168.x.x (ou une autre adresse). LA NOTER.
+
+
+# ----- 4. INSTALLER LE SERVEUR ET LA BASE -------------------
+
+# NE JAMAIS ajouter --build sur la Pi (il chercherait l'image 64 bits).
+# A faire UNE SEULE FOIS : la copie de la base ecrase celle de la Pi.
+
+sudo docker load -i holter-pi32.tar
+
+# A voir : "Loaded image: holter-nodered:latest"
+
+sudo docker compose create
+sudo docker cp holter-pi.db holter-nodered:/data/holter.db
+sudo docker compose run --rm --user root --entrypoint sh nodered -c "rm -f /data/holter.db-wal /data/holter.db-shm && chown node-red:node-red /data/holter.db"
+sudo docker compose up -d
+
+
+# ----- 5. VERIFIER ------------------------------------------
+
+# Attendre 2 a 3 minutes, puis :
+
+sudo docker compose ps
+
+# A voir : holter-nodered "healthy" et holter-caddy "Up".
+# Sur le telephone (meme reseau) : https://ADRESSE_NOTEE/login
+# Accepter l'avertissement du certificat, puis se connecter.
+
+
+# ----- 6. NETTOYER (quand tout marche) ----------------------
+
+# holter-pi.db et l'archive ne servent plus sur la Pi.
+# Effacer aussi le dossier de la cle USB : il contient des secrets.
+
+rm holter-pi.db holter-pi32.tar
+
+
+# ============================================================
+#  COMMANDES UTILES ENSUITE (toujours dans ~/holter-connecte)
+# ============================================================
+
+cd ~/holter-connecte
+
+# Voir l'etat :
+sudo docker compose ps
+
+# Voir les 50 dernieres lignes du journal :
+sudo docker compose logs --tail 50 nodered
+
+# Arreter / relancer (la base est conservee) :
+sudo docker compose stop
+sudo docker compose start
+
+# Apres une modification de .env :
+sudo docker compose up -d
+
+# NE JAMAIS lancer "docker compose down -v" : le -v efface la base.
+
+# Eteindre la Pi proprement (le serveur redemarre tout seul ensuite) :
+sudo shutdown -h now
