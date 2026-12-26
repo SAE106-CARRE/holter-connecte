@@ -4,9 +4,9 @@ Légendes proposées pour les figures du rapport
 Diagrammes (dossier docs/diagrammes : chaque figure en PNG haute définition et en SVG vectoriel,
 net à tout zoom, accepté par Word et par LaTeX avec le paquet svg)
 
-01-cas-utilisation      Diagramme de cas d'utilisation. En vert : fonctions réalisées ; en pointillés : interface locale et gestion des comptes.
+01-cas-utilisation      Diagramme de cas d'utilisation. Toutes les fonctions sont réalisées, interface locale comprise.
 02-architecture         Architecture du système : du capteur au médecin. Serveur sur la Raspberry Pi 2 (Docker : Caddy, Node-RED 5, SQLite),
-                        interface locale à faire (gris), avec le chemin retour des seuils (pointillés bleus).
+                        ECG complet par USB vers l'interface locale, avec le chemin retour des seuils (pointillés bleus).
 03-sequence-mesure-alerte  Diagramme de séquence : traitement d'une mesure, de l'Arduino à l'alerte Telegram.
 04-sequence-seuils      Diagramme de séquence : réglage des seuils à distance et accusé d'application (cfg_ver).
 05-etats-alarme         Diagramme d'états des niveaux d'alarme calculés par l'Arduino, avec l'hystérésis au retour.
@@ -14,15 +14,14 @@ net à tout zoom, accepté par Word et par LaTeX avec le paquet svg)
 07-donnees              Modèle de données SQLite (notation « patte de corbeau ») en trois zones : comptes et sécurité,
                         dossier patient, données reçues du holter. Clés PK/FK/UK, index, table journal marquée « nouveau ».
 08-avancement           Avancement du projet : réalisé (frise d'octobre à décembre), en cours, à faire, et conformité au sujet.
-09-deploiement          Déploiement Docker : conteneurs holter-caddy et holter-nodered, volumes, fichier .env, ports exposés
+09-deploiement          Déploiement Docker : conteneurs holter-caddy, holter-nodered et holter-lecteur, volumes, fichier .env, ports exposés
                         (443/80 publics, 1880 sur 127.0.0.1 seulement), liaisons sortantes vers TTN (MQTT TLS) et Telegram.
 10-sequence-connexion   Diagramme de séquence de la connexion en HTTPS : redirection par Caddy, vérification scrypt,
                         création de la session et cookie HttpOnly / SameSite=Strict / Secure, contrôle d'accès (401 / 403).
 11-trames               Trames LoRaWAN octet par octet : uplink de 6 octets (vraie trame du 15/12/2026), downlink de 5 octets,
                         accusé version → cfg_ver, et comparaison avec la même mesure en JSON (81 octets).
-12-cablage              Câblage du banc : sortie ECG du PicoECG-Sim vers A0, masse commune, USB vers le PC (COM3 simulateur,
-                        COM7 holter : alimentation et moniteur série), RN2483 sur Serial1, antenne et passerelle.
-                        Le serveur (Raspberry Pi 2) n'a aucun fil vers le holter : il reçoit les mesures de TTN.
+12-cablage              Câblage du banc : sortie ECG du PicoECG-Sim vers A0, masse commune, simulateur en USB sur le PC (COM3),
+                        holter en USB sur la Raspberry Pi 2 (ECG complet et alimentation), RN2483 sur Serial1, antenne, passerelle.
 
 Les diagrammes ont un source : docs/diagrammes/sources/NN-nom.js (un module par figure, sans dépendance).
 Pour les régénérer (SVG et PNG dans docs/diagrammes, PDF vectoriel dans rapport/images) :
@@ -51,6 +50,7 @@ Captures des pages (dossier docs/captures, données de patients virtuels)
 page-connexion-telephone   Page de connexion sur téléphone.
 page-medecin               Espace médecin : patients triés par gravité, fiche, règle des seuils.
 page-medecin-complete      Espace médecin, page entière (graphiques, épisodes, accès du patient).
+page-locale                Interface locale : ECG en direct et enregistré, BPM, RSSI et SNR (signal simulé, valeurs radio d'essai).
 page-patient               Espace patient : ses seules données, seuils en lecture seule.
 page-patient-complete      Espace patient, page entière.
 page-patient-telephone     Espace patient sur téléphone (exigence N4).

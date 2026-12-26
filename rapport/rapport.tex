@@ -65,7 +65,7 @@
 	\aCompleter{responsable(s) de l'UCE}
 }
 
-\summary{Ce rapport présente le prototype de holter connecté réalisé dans l'UCE Application IoT. Une carte The Things Uno lit un électrocardiogramme simulé à 250~Hz, détecte les battements, calcule la fréquence cardiaque et classe la situation en quatre niveaux d'alarme. Elle envoie un résumé de 6 octets par LoRaWAN au réseau The Things Network, puis à un serveur Node-RED. Ce serveur enregistre les mesures dans une base SQLite, prévient le médecin sur Telegram et sert deux espaces web protégés : celui du médecin, qui suit plusieurs patients et règle leurs seuils d'alarme à distance, et celui du patient, qui ne voit que ses propres données. Le serveur tourne dans des conteneurs Docker, derrière un proxy HTTPS ; il a été installé sur un Raspberry Pi~2. Le rapport justifie les choix de conception (traitement embarqué, trame binaire, budget de temps d'antenne, contrôle d'accès), décrit la réalisation, présente les tests et leurs résultats, puis fait le bilan de la conformité au sujet, dont l'interface locale qui reste à réaliser.}
+\summary{Ce rapport présente le prototype de holter connecté réalisé dans l'UCE Application IoT. Une carte The Things Uno lit un électrocardiogramme simulé à 250~Hz, détecte les battements, calcule la fréquence cardiaque et classe la situation en quatre niveaux d'alarme. Elle envoie un résumé de 6 octets par LoRaWAN au réseau The Things Network, puis à un serveur Node-RED. Ce serveur enregistre les mesures dans une base SQLite, prévient le médecin sur Telegram et sert deux espaces web protégés : celui du médecin, qui suit plusieurs patients et règle leurs seuils d'alarme à distance, et celui du patient, qui ne voit que ses propres données. Une interface locale affiche l'ECG complet, reçu par USB, en direct et sur une période choisie. Le serveur tourne dans des conteneurs Docker, derrière un proxy HTTPS ; il a été installé sur un Raspberry Pi~2. Le rapport justifie les choix de conception (traitement embarqué, trame binaire, budget de temps d'antenne, contrôle d'accès), décrit la réalisation, présente les tests et leurs résultats, puis fait le bilan de la conformité au sujet.}
 
 \addbibresource{bibliographie.bib}
 
@@ -134,7 +134,7 @@ La Figure~\ref{fig:casUtilisation} présente les acteurs et les cas d'utilisatio
 \begin{figure}[htb!]
 	\centering
 	\includegraphics[width=\linewidth]{images/01-cas-utilisation.pdf}
-	\caption[Cas d'utilisation]{Diagramme de cas d'utilisation. Les cas en vert sont réalisés ; les cas en pointillés gris (interface locale sur le Raspberry Pi) ne le sont pas encore.}
+	\caption[Cas d'utilisation]{Diagramme de cas d'utilisation. Tous les cas sont réalisés.}
 	\label{fig:casUtilisation}
 \end{figure}
 
@@ -190,14 +190,14 @@ La Figure~\ref{fig:architecture} présente l'architecture du système, et la Fig
 \begin{figure}[htb!]
 	\centering
 	\includegraphics[width=\linewidth]{images/02-architecture.pdf}
-	\caption[Architecture du système]{Architecture du système, du capteur au médecin. Les pointillés bleus représentent le retour des seuils vers le holter ; le serveur tourne sur le Raspberry Pi~2, en conteneurs Docker (Figure~\ref{fig:deploiement}). L'interface locale, en gris, est prévue sur ce même Raspberry Pi, mais n'est pas encore réalisée.}
+	\caption[Architecture du système]{Architecture du système, du capteur au médecin. Les pointillés bleus représentent le retour des seuils vers le holter ; le serveur tourne sur le Raspberry Pi~2, en conteneurs Docker (Figure~\ref{fig:deploiement}). L'ECG complet y arrive par USB, pour l'interface locale.}
 	\label{fig:architecture}
 \end{figure}
 
 \begin{figure}[htb!]
 	\centering
 	\adjustbox{trim={0} {.15\height} {.247\width} {0},clip,width=\linewidth}{\includegraphics{images/vue-3d.png}}
-	\caption[Vue 3D de l'architecture]{Vue en trois dimensions de la chaîne : signal ECG analogique (vert), ECG brut par USB vers l'interface locale (bleu clair, à venir), résumé montant (rouge), seuils descendants (orange), pages et Telegram (violet). L'interface locale est dessinée à part, mais elle tournera sur le même Raspberry Pi que le serveur.}
+	\caption[Vue 3D de l'architecture]{Vue en trois dimensions de la chaîne : signal ECG analogique (vert), ECG complet par USB vers l'interface locale (bleu clair), résumé montant (rouge), seuils descendants (orange), pages et Telegram (violet). L'interface locale est dessinée à part, mais elle tourne sur le même Raspberry Pi que le serveur.}
 	\label{fig:vue3d}
 \end{figure}
 
@@ -207,8 +207,8 @@ La Figure~\ref{fig:architecture} présente l'architecture du système, et la Fig
 \label{sec:TraitementEmbarque}
 Le sujet suggère de confier le calcul au Raspberry Pi. Nous avons choisi de faire détecter les battements et calculer les alarmes directement par la The Things Uno, pour trois raisons.
 \begin{itemize}
-	\item La chaîne distante devient autonome : le holter fonctionne et alerte le médecin même sans Raspberry Pi. Le Pi héberge le serveur, mais un PC peut le remplacer ; seule l'interface locale, qui a besoin de l'ECG brut, dépendra de lui.
-	\item L'algorithme retenu (Section~\ref{sec:Firmware}) ne fait que quelques additions et multiplications par échantillon, et sa mémoire tient en quelques dizaines d'octets. Le programme complet occupe 41~\% de la RAM de la carte.
+	\item La chaîne distante devient autonome : le holter fonctionne et alerte le médecin même sans Raspberry Pi. Le Pi héberge le serveur, mais un PC peut le remplacer ; seule l'interface locale, qui a besoin de l'ECG complet, dépend du câble USB.
+	\item L'algorithme retenu (Section~\ref{sec:Firmware}) ne fait que quelques additions et multiplications par échantillon, et sa mémoire tient en quelques dizaines d'octets. Le programme complet occupe 44~\% de la RAM de la carte.
 	\item Les alarmes sont calculées sur le signal complet, à 250~Hz. Elles ne dépendent pas du résumé envoyé chaque minute : une alarme qui ne dure que 10~s est quand même détectée.
 \end{itemize}
 Ce choix a un coût : un détecteur aussi simple est moins robuste au bruit qu'un algorithme de référence comme celui de Pan et Tompkins~\cite{Pan1985}, qui filtre le signal et le dérive avant de le seuiller. Avec un simulateur, dont le signal est propre, ce compromis est acceptable. Il devra être réévalué avec de vraies électrodes (Section~\ref{sec:Perspectives}).
@@ -311,7 +311,7 @@ Au départ, Node-RED était installé à la main sur un PC : le serveur ne fonct
 \end{figure}
 
 \begin{description}
-	\item[Deux conteneurs.] \texttt{holter-nodered} part de l'image officielle de Node-RED~5, à laquelle s'ajoute le module SQLite. \texttt{holter-caddy} est un proxy inverse qui chiffre les échanges en HTTPS. Tous deux redémarrent seuls après une panne ou un redémarrage de la machine.
+	\item[Trois conteneurs.] \texttt{holter-nodered} part de l'image officielle de Node-RED~5, à laquelle s'ajoute le module SQLite. \texttt{holter-caddy} est un proxy inverse qui chiffre les échanges en HTTPS. \texttt{holter-lecteur} lit l'ECG du holter branché en USB (Section~\ref{sec:Local}). Tous trois redémarrent seuls après une panne ou un redémarrage de la machine.
 	\item[Raspberry Pi~2, en 32~bits.] Le processeur du Raspberry Pi~2 (modèle B, révision~1.1) est un ARMv7 32~bits, alors que l'image officielle de Node-RED~5 n'existe qu'en 64~bits. Nous avons donc écrit une seconde recette d'image, à partir de Node.js~22, avec les mêmes versions de Node-RED et du module SQLite. SQLite est compilé sur le PC pour le processeur du Pi (compilation croisée), car le Pi est trop lent pour cette étape ; l'image, de 96~Mo, lui est ensuite envoyée par le réseau.
 	\item[Données persistantes.] La base \texttt{holter.db} est dans un volume nommé : elle survit à l'arrêt et à la reconstruction des conteneurs. La base a été transférée du PC vers le Raspberry Pi avec ses patients, ses comptes et son historique (17~115 mesures).
 	\item[Secrets.] La clé d'API TTN, le jeton Telegram et les mots de passe sont lus dans un fichier \texttt{.env} ignoré par Git. Au démarrage, un petit script écrit les identifiants TTN et adapte le chemin de la base ; l'éditeur de flows reste fermé tant qu'aucun mot de passe d'administration n'est défini.
@@ -330,14 +330,14 @@ Cette section suit le chemin d'une mesure, du banc de test jusqu'aux pages web.
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \subsection{Banc de test}
 \label{sec:Banc}
-Le PicoECG-Sim reçoit un enregistrement depuis le PC par USB, puis le rejoue en boucle de façon autonome~\cite{PicoECG2026}. Sa sortie analogique est reliée à l'entrée \texttt{A0} de la The Things Uno, avec une masse commune. Avant de relier ces deux cartes, il faut vérifier que la tension de sortie reste entre 0 et 3,3~V, pour ne pas endommager l'entrée de la carte. La Figure~\ref{fig:cablage} montre le câblage complet : deux fils entre les cartes, et deux câbles USB vers le PC, qui les alimente. Le Raspberry Pi, qui héberge le serveur, n'a aucun fil vers le holter : il reçoit les mesures de TTN, par Internet. Les enregistrements fournis avec le simulateur (rythme sinusal normal, tachycardie, etc.) servent de cas de test : chacun correspond à une fréquence cardiaque connue d'avance.
+Le PicoECG-Sim reçoit un enregistrement depuis le PC par USB, puis le rejoue en boucle de façon autonome~\cite{PicoECG2026}. Sa sortie analogique est reliée à l'entrée \texttt{A0} de la The Things Uno, avec une masse commune. Avant de relier ces deux cartes, il faut vérifier que la tension de sortie reste entre 0 et 3,3~V, pour ne pas endommager l'entrée de la carte. La Figure~\ref{fig:cablage} montre le câblage complet : deux fils entre les cartes, et deux câbles USB. Le premier relie le simulateur au PC. Le second relie le holter au Raspberry Pi, qui l'alimente et reçoit l'ECG complet ; les résumés, eux, passent toujours par LoRa et TTN. Les enregistrements fournis avec le simulateur (rythme sinusal normal, tachycardie, etc.) servent de cas de test : chacun correspond à une fréquence cardiaque connue d'avance.
 
 Le simulateur rejoue 10~s en boucle : au raccord, un battement peut être coupé ou doublé, ce qui peut décaler ponctuellement le BPM d'une ou deux unités. Ce n'est pas une erreur du holter.
 
 \begin{figure}[htb!]
 	\centering
 	\includegraphics[width=\linewidth]{images/12-cablage.pdf}
-	\caption[Câblage du banc]{Câblage du banc de test. Le PC alimente les deux cartes par USB ; le moniteur série de la The Things Uno (COM7) affiche les battements et les alarmes. Le serveur, sur le Raspberry Pi~2, n'est relié au banc que par LoRa et Internet.}
+	\caption[Câblage du banc]{Câblage du banc de test. Le holter est branché en USB sur le Raspberry Pi~2 pour l'interface locale ; il se branche sur le PC pour être programmé.}
 	\label{fig:cablage}
 \end{figure}
 
@@ -393,7 +393,11 @@ Les variables de l'Algorithme~\ref{alg:detection} sont les suivantes : $m$ la li
 
 Un battement est compté au moment où le signal franchit le seuil vers le haut. Le booléen $a$ empêche de compter plusieurs fois le même pic. La \textit{période réfractaire} de 250~ms (condition $t - t_d > 250$) empêche de prendre l'onde T, qui suit le pic R, pour un second battement ; elle limite la mesure à 240~BPM. Si aucun battement n'arrive pendant 5~s, la fréquence passe à 0 : cela peut signifier un arrêt cardiaque ou une électrode décollée, et le serveur le signale en priorité.
 
-\paragraph{Calcul du BPM.} La fréquence cardiaque est calculée sur les huit derniers intervalles RR au plus (Ligne~\ref{lne:rr} de l'Algorithme~\ref{alg:detection}). Par exemple, huit intervalles de 667~ms donnent $f = 60\,000 \times 8 / 5\,336 \approx 90$~BPM. Moyenner sur huit intervalles stabilise la valeur sans trop retarder la réaction : à 90~BPM, ces huit intervalles couvrent environ 5~s. Pendant un envoi LoRa, la bibliothèque bloque le programme 2 à 3~s, le temps des fenêtres de réception. L'intervalle qui chevauche un envoi serait donc faux : il est ignoré.
+\paragraph{Calcul du BPM.} La fréquence cardiaque est calculée sur les huit derniers intervalles RR au plus (Ligne~\ref{lne:rr} de l'Algorithme~\ref{alg:detection}). Par exemple, huit intervalles de 667~ms donnent $f = 60\,000 \times 8 / 5\,336 \approx 90$~BPM. Moyenner sur huit intervalles stabilise la valeur sans trop retarder la réaction : à 90~BPM, ces huit intervalles couvrent environ 5~s. 
+
+\paragraph{Mesurer pendant l'envoi.} Pendant un envoi LoRa, la bibliothèque attend 2 à 3~s, le temps des fenêtres de réception ; pendant l'activation OTAA, elle peut attendre bien plus. Dans la première version, l'ECG n'était plus lu pendant ce temps. Or la bibliothèque attend en lisant sans arrêt le port du module radio. Nous lui donnons donc un port à nous, une petite classe dérivée de \texttt{Stream}, qui prend une mesure de l'ECG à chaque lecture quand c'est l'heure. La détection et les alarmes continuent ainsi pendant l'envoi, et même avant que le holter ait rejoint le réseau.
+
+\paragraph{ECG complet par USB.} Le Raspberry Pi envoie la lettre \texttt{E} pour demander l'ECG. La carte envoie alors 50~lignes par seconde, de la forme \texttt{E,1200,410,412,415,409,411} : le numéro de la première mesure, puis cinq mesures. Un saut dans la numérotation révèle une perte. Si le tampon USB est plein, la ligne est abandonnée : la détection ne doit jamais attendre le Raspberry Pi.
 
 \paragraph{Alarmes graduées.} La fréquence est comparée à deux paires de seuils : $[b_1 ; h_1]$ pour la vigilance (50 et 100~BPM par défaut) et $[b_3 ; h_3]$ pour le niveau critique (40 et 150~BPM). La Figure~\ref{fig:etats} et la Table~\ref{tab:niveaux} décrivent les quatre niveaux. Une alarme n'est déclarée qu'après 10~s hors seuil : un battement isolé, ou une erreur de détection, ne déclenche rien.
 
@@ -425,7 +429,7 @@ Un battement est compté au moment où le signal franchit le seuil vers le haut.
 
 \paragraph{Seuils à distance.} À la réception d'un downlink sur le port~10, le holter vérifie les seuils avec la même règle que le serveur : $30 \leq b_3 < b_1 < h_1 < h_3 \leq 220$. Un message invalide est refusé. Un jeu valide est appliqué aussitôt, puis écrit en EEPROM avec sa version. L'écriture n'a lieu que si la valeur change, pour ménager cette mémoire, dont le nombre d'écritures est limité. Un octet marqueur indique si l'EEPROM contient un réglage : au démarrage, la carte reprend ses derniers seuils, ou ceux d'usine si elle n'a jamais été réglée.
 
-\paragraph{Ressources.} Le programme compilé occupe 14~482~octets de mémoire programme (50~\%) et 1~054~octets de RAM (41~\%). Il reste donc de la marge pour des évolutions.
+\paragraph{Ressources.} Le programme compilé occupe 16~860~octets de mémoire programme (58~\%) et 1~140~octets de RAM (44~\%). Il reste donc de la marge pour des évolutions.
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -538,6 +542,25 @@ Les deux pages partagent le même code. Une seule constante les distingue : l'es
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\subsection{Interface locale}
+\label{sec:Local}
+LoRa ne peut pas transporter l'ECG complet. Il reste donc sur place : le holter est branché en USB sur le Raspberry Pi, et la page \texttt{/local} l'affiche (Figure~\ref{fig:pageLocale}).
+
+\begin{figure}[htb!]
+	\centering
+	\adjustbox{trim={0} {.663\height} {0} {0},clip,width=\linewidth}{\includegraphics{images/page-locale.png}}
+	\caption[Interface locale]{Interface locale : ECG en direct sur 8~s, fréquence cardiaque mesurée sur l'ECG, RSSI et SNR de la liaison LoRa. Capture faite avec un signal simulé et des valeurs radio d'essai.}
+	\label{fig:pageLocale}
+\end{figure}
+
+\paragraph{Lecteur.} Un petit programme Node.js (\texttt{local/lecteur.js}) lit le port USB dans son propre conteneur : une panne de l'USB ne touche ni les alertes ni les autres pages. Il trouve la carte tout seul, écarte le simulateur grâce à son identifiant de fabricant, et se reconnecte après un débranchement. Il range l'ECG dans une seconde base SQLite, \texttt{ecg.db}, à raison d'une ligne par seconde de signal. Une journée pèse 56~Mo ; les données sont effacées après 7~jours. Les écritures sont groupées toutes les 5~s pour ménager la carte SD.
+
+\paragraph{Page.} Le tracé avance avec 1,5~s de retard, ce qui le rend régulier. Pour l'historique, l'utilisateur choisit un début et une fin, jusqu'à 24~h. Au-delà d'une minute, le serveur n'envoie que le minimum et le maximum de chaque tranche de temps : 24~h tiennent ainsi en 1~200 points. Un clic sur cette vue affiche le détail de 10~s à cet instant. La page montre aussi le BPM battement par battement, et l'évolution du RSSI et du SNR, que seul TTN connaît.
+
+\paragraph{Accès.} Le lecteur n'est pas joignable depuis le réseau. C'est Node-RED qui l'interroge, après avoir vérifié la session et le droit sur le patient : seuls le médecin de ce patient, le patient lui-même et l'administrateur voient l'ECG.
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \subsection{Sécurité}
 \label{sec:Securite}
 La Table~\ref{tab:securite} résume les mesures de sécurité du cahier des charges et leur état.
@@ -596,7 +619,7 @@ Les tests couvrent trois niveaux : le serveur et ses droits d'accès, par une re
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \subsection{Recette automatique}
 \label{sec:Recette}
-Un script de recette (\texttt{tests/recette.js}) interroge le serveur comme le ferait un navigateur, avec un compte médecin, un compte patient et, s'il est fourni, un compte administrateur. Il exécute 64 tests (52 sans le compte administrateur), chacun rattaché à une exigence du cahier des charges (Table~\ref{tab:recette}). Il ne demande aucune bibliothèque externe et produit un rapport en Markdown.
+Un script de recette (\texttt{tests/recette.js}) interroge le serveur comme le ferait un navigateur, avec un compte médecin, un compte patient et, s'il est fourni, un compte administrateur. Il exécute 73 tests (61 sans le compte administrateur), chacun rattaché à une exigence du cahier des charges (Table~\ref{tab:recette}). Il ne demande aucune bibliothèque externe et produit un rapport en Markdown.
 
 \begin{table}[htb!]
 	\centering
@@ -605,22 +628,23 @@ Un script de recette (\texttt{tests/recette.js}) interroge le serveur comme le f
 		\toprule
 		\textbf{Thème} & \multicolumn{2}{l}{\textbf{Tests}} & \textbf{Exemple} \\
 		\midrule
-		Connexion et mots de passe & 13 & \jauge{13}{14}{dgBleu} & Ancien cookie refusé après déconnexion \\
-		Contrôle d'accès & 14 & \jauge{14}{14}{dgBleu} & 403 si un patient demande la fiche d'un autre \\
-		Validation des entrées & 3 & \jauge{3}{14}{dgBleu} & 400 pour des seuils dans le désordre \\
-		Données et pages & 12 & \jauge{12}{14}{dgBleu} & Historique de 24~h complet \\
-		Export CSV et rapport & 6 & \jauge{6}{14}{dgBleu} & Période de plus de 31 jours refusée \\
-		Administration & 13 & \jauge{13}{14}{dgBleu} & Holter déjà attribué refusé \\
-		Performances & 3 & \jauge{3}{14}{dgBleu} & Historique de 24~h servi en moins de 1~s \\
+		Connexion et mots de passe & 13 & \jauge{13}{16}{dgBleu} & Ancien cookie refusé après déconnexion \\
+		Contrôle d'accès & 16 & \jauge{16}{16}{dgBleu} & 403 si un patient demande la fiche d'un autre \\
+		Validation des entrées & 3 & \jauge{3}{16}{dgBleu} & 400 pour des seuils dans le désordre \\
+		Données et pages & 12 & \jauge{12}{16}{dgBleu} & Historique de 24~h complet \\
+		Export CSV et rapport & 6 & \jauge{6}{16}{dgBleu} & Période de plus de 31 jours refusée \\
+		Administration & 13 & \jauge{13}{16}{dgBleu} & Holter déjà attribué refusé \\
+		Interface locale & 7 & \jauge{7}{16}{dgBleu} & 250 mesures par seconde reçues en direct \\
+		Performances & 3 & \jauge{3}{16}{dgBleu} & Historique de 24~h servi en moins de 1~s \\
 		\midrule
-		\textbf{Total} & \textbf{64} & & \\
+		\textbf{Total} & \textbf{73} & & \\
 		\bottomrule
 	\end{tabular}
-	\caption[Recette automatique]{Répartition des 64 tests de la recette automatique.}
+	\caption[Recette automatique]{Répartition des 73 tests de la recette automatique.}
 	\label{tab:recette}
 \end{table}
 
-La recette a réussi tous ses tests en local, puis dans le conteneur après la migration de la base, et en HTTPS à travers Caddy. Après l'ajout de l'export et de l'administration, elle a réussi ses 63 tests en mode rapide, qui saute l'attente d'une nouvelle mesure. L'image 32~bits du Raspberry Pi a réussi les 64 tests, en émulation sur le PC. Sur le Pi lui-même, la page de connexion répond en 0,07~s environ à travers HTTPS. La Table~\ref{tab:performances} donne les performances mesurées sur le PC.
+La recette a réussi tous ses tests en local, puis dans le conteneur après la migration de la base, et en HTTPS à travers Caddy. Après l'ajout de l'export et de l'administration, elle a réussi ses 63 tests en mode rapide, qui saute l'attente d'une nouvelle mesure. L'image 32~bits du Raspberry Pi a réussi les 73 tests, en émulation sur le PC, interface locale comprise : l'ECG y était produit par un programme qui imite la carte. Dans cette émulation, 24~h d'ECG sont relues en 0,94~s. Un faux port série a aussi servi à vérifier les cas difficiles : mesures perdues, carte redémarrée, câble débranché. \aCompleter{essai de l'interface locale avec le holter branché sur le Raspberry Pi} Sur le Pi lui-même, la page de connexion répond en 0,07~s environ à travers HTTPS. La Table~\ref{tab:performances} donne les performances mesurées sur le PC.
 
 \begin{table}[htb!]
 	\centering
@@ -723,7 +747,7 @@ L'effet de l'hystérésis a aussi été mesuré sur les patients virtuels. Sur u
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \subsection{Conformité au sujet}
 \label{sec:Conformite}
-La Table~\ref{tab:conformite} reprend chaque fonctionnalité obligatoire du sujet (Section~\ref{sec:Sujet}). L'interface distante est complète, et va au-delà du sujet : plusieurs patients, trois rôles (médecin, patient, administrateur), alertes Telegram, exports. L'interface locale, en revanche, n'est pas réalisée. Nous avons donné la priorité à la chaîne LoRaWAN complète et à sa sécurité, qui forment le cœur de l'UCE, plutôt que de mener les deux interfaces de front.
+La Table~\ref{tab:conformite} reprend chaque fonctionnalité obligatoire du sujet (Section~\ref{sec:Sujet}). Les deux interfaces sont réalisées. L'interface distante va au-delà du sujet : plusieurs patients, trois rôles (médecin, patient, administrateur), alertes Telegram, exports. L'interface locale a été ajoutée en dernier, une fois la chaîne LoRaWAN et sa sécurité en place.
 
 \begin{table}[htb!]
 	\centering
@@ -737,11 +761,11 @@ La Table~\ref{tab:conformite} reprend chaque fonctionnalité obligatoire du suje
 		\rowcolor{fondVert} & RSSI et SNR de la liaison LoRa & \oui & Réalisé \\
 		\rowcolor{fondVert}\multirow{-4}{*}{\textbf{Distante}} & Réglage des seuils à distance & \oui & Réalisé, avec accusé \\
 		\midrule
-		\rowcolor{fondAmbre} & Mesures issues directement de l'ECG & \non & À réaliser \\
-		\rowcolor{fondAmbre} & Tracé de l'ECG en direct & \non & À réaliser \\
-		\rowcolor{fondAmbre} & Historique sur une période réglable & \non & À réaliser \\
-		\rowcolor{fondAmbre} & Tracé de l'ECG enregistré & \non & À réaliser \\
-		\rowcolor{fondAmbre}\multirow{-5}{*}{\textbf{Locale}} & RSSI et SNR de la liaison LoRa & \non & À réaliser \\
+		\rowcolor{fondVert} & Mesures issues directement de l'ECG & \oui & Réalisé \\
+		\rowcolor{fondVert} & Tracé de l'ECG en direct & \oui & Réalisé \\
+		\rowcolor{fondVert} & Historique sur une période réglable & \oui & Réalisé \\
+		\rowcolor{fondVert} & Tracé de l'ECG enregistré & \oui & Réalisé \\
+		\rowcolor{fondVert}\multirow{-5}{*}{\textbf{Locale}} & RSSI et SNR de la liaison LoRa & \oui & Réalisé \\
 		\midrule
 		\rowcolor{fondGris} & Capteur AD8232 et électrodes & $\sim$ & Remplacé par le simulateur \\
 		\rowcolor{fondGris}\multirow{-2}{*}{\textbf{Matériel}} & Boîtier imprimé en 3D (facultatif) & \non & Non réalisé \\
@@ -756,12 +780,11 @@ La Table~\ref{tab:conformite} reprend chaque fonctionnalité obligatoire du suje
 \subsection{Limites}
 \label{sec:Limites}
 \begin{itemize}
-	\item \textbf{Interface locale absente.} L'ECG brut n'est ni enregistré ni affiché : seule la fréquence cardiaque est exploitée.
+	\item \textbf{Interface locale.} Elle a été testée avec un signal produit par un programme ; il reste à mesurer les pertes sur une longue durée avec la carte. L'ECG est affiché sans filtre, en volts lus par la carte et non en millivolts sur la peau.
 	\item \textbf{Signal simulé.} Le détecteur n'a été testé que sur un signal propre. Avec de vraies électrodes, le bruit du secteur (50~Hz), les mouvements et les électrodes décollées le mettront à l'épreuve. L'AD8232 signale une électrode décollée par deux broches, que le programme ne lit pas encore.
-	\item \textbf{Envoi bloquant.} Pendant chaque envoi LoRa, le programme est bloqué 2 à 3~s. Les battements de cet intervalle sont perdus et le premier intervalle RR qui suit est ignoré.
 	\item \textbf{Mode de démonstration.} Une trame par minute dépasse la limite de temps d'antenne de TTN si elle tourne toute la journée (Section~\ref{sec:BudgetAntenne}).
 	\item \textbf{Serveur.} Les conteneurs redémarrent seuls et les échanges sont chiffrés, mais la base n'a pas encore de sauvegarde automatique, et le serveur tourne sur une seule machine : c'est un point de défaillance unique. Le certificat, signé par une autorité locale, doit être installé sur chaque appareil.
-	\item \textbf{Sécurité.} Les alertes Telegram contiennent le nom du patient et sa fréquence cardiaque : ces données passent par un service tiers. Le blocage après cinq échecs révèle qu'un compte existe, et permet à un tiers de bloquer le compte d'un médecin. La connexion ne demande qu'un mot de passe. La base et le fichier \texttt{.env} ne sont pas chiffrés sur la carte SD, et les mesures n'ont pas de durée de conservation.
+	\item \textbf{Sécurité.} Les alertes Telegram contiennent le nom du patient et sa fréquence cardiaque : ces données passent par un service tiers. Le blocage après cinq échecs révèle qu'un compte existe, et permet à un tiers de bloquer le compte d'un médecin. La connexion ne demande qu'un mot de passe. La base et le fichier \texttt{.env} ne sont pas chiffrés sur la carte SD, et les résumés reçus par LoRa n'ont pas de durée de conservation (l'ECG complet, lui, est effacé après 7~jours).
 	\item \textbf{Usage médical.} Ce prototype n'est ni un dispositif médical, ni hébergé chez un hébergeur certifié pour les données de santé~\cite{ANSHDS}.
 \end{itemize}
 
@@ -770,15 +793,13 @@ La Table~\ref{tab:conformite} reprend chaque fonctionnalité obligatoire du suje
 \subsection{Perspectives}
 \label{sec:Perspectives}
 
-\paragraph{Interface locale.} C'est la priorité. Le holter enverrait chaque échantillon au Raspberry Pi par la liaison USB série, sous forme d'une ligne de texte numérotée. Le numéro permet de détecter une perte. À 250~Hz et une dizaine de caractères par ligne, le débit est d'environ 2~500~octets par seconde, bien en dessous des 11~520~octets par seconde d'une liaison à 115~200~bauds. Le Pi enregistrerait l'ECG dans une base locale et servirait une page avec le tracé en direct et l'historique d'une période. Il lirait aussi le RSSI et le SNR auprès de TTN, avec une clé d'API en lecture seule.
-
 \paragraph{Fiabilité du détecteur.} Le détecteur devrait être validé sur la base MIT-BIH, dont les battements ont été annotés un à un par des cardiologues~\cite{Moody2001}. On mesurerait ainsi la sensibilité et la valeur prédictive positive, et on comparerait le seuil adaptatif à l'algorithme de Pan et Tompkins~\cite{Pan1985}.
 
 \paragraph{Déploiement.} Le serveur est installé sur le Raspberry Pi, avec Docker et HTTPS (Section~\ref{sec:Deploiement}). Il reste à y passer la recette complète, à sauvegarder automatiquement la base et à exécuter la recette à chaque modification, dans une chaîne d'intégration continue.
 
 \paragraph{Sécurité.} Les premières corrections sont simples : remplacer le nom du patient par un numéro dans les alertes, limiter les tentatives de connexion par adresse et non plus seulement par compte, imposer le changement du mot de passe provisoire et ajouter un en-tête \texttt{Content-Security-Policy}. Viendraient ensuite un second facteur pour le médecin et l'administrateur, des sauvegardes chiffrées hors du Raspberry Pi, un accès SSH par clé et une purge des mesures anciennes.
 
-\paragraph{Fonctions.} D'autres fonctions compléteraient le prototype : l'acquittement des alertes depuis Telegram, un envoi LoRa non bloquant qui pilote directement le module radio, la mesure de l'autonomie sur batterie et un boîtier imprimé en 3D.
+\paragraph{Fonctions.} D'autres fonctions compléteraient le prototype : l'acquittement des alertes depuis Telegram, la mesure de l'autonomie sur batterie et un boîtier imprimé en 3D.
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -794,11 +815,11 @@ Le projet a avancé par étapes, chacune terminée par un critère vérifiable :
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Conclusion}
 \label{sec:Conclusion}
-Le prototype réalisé relie un signal cardiaque au téléphone du médecin par LoRaWAN. Le holter détecte les battements et classe la situation en quatre niveaux, avec une hystérésis qui évite les fausses alternances. Il ne transmet qu'un résumé de 6~octets, et reçoit à distance de nouveaux seuils dont il accuse l'application. Le serveur gère plusieurs patients et trois rôles (médecin, patient, administrateur), et exporte l'historique en CSV et en rapport PDF. Il contrôle chaque requête, prévient le médecin sur Telegram et détecte les holters muets. Il tourne dans des conteneurs Docker sur un Raspberry Pi~2, et les pages passent par HTTPS.
+Le prototype réalisé relie un signal cardiaque au téléphone du médecin par LoRaWAN. Le holter détecte les battements et classe la situation en quatre niveaux, avec une hystérésis qui évite les fausses alternances. Il ne transmet qu'un résumé de 6~octets, et reçoit à distance de nouveaux seuils dont il accuse l'application. Le serveur gère plusieurs patients et trois rôles (médecin, patient, administrateur), et exporte l'historique en CSV et en rapport PDF. Il contrôle chaque requête, prévient le médecin sur Telegram et détecte les holters muets. Il tourne dans des conteneurs Docker sur un Raspberry Pi~2, et les pages passent par HTTPS. Sur place, une interface locale montre l'ECG complet, en direct et enregistré.
 
 Le projet a surtout demandé de travailler avec les contraintes du réseau : un débit de quelques octets par minute, un temps d'antenne compté, et des messages descendants qui n'arrivent qu'après un envoi du holter. Le calcul du budget d'antenne a ainsi montré que le rythme d'une trame par minute ne convient qu'à la démonstration, et que la période d'envoi devrait dépendre de la qualité de la liaison.
 
-L'interface locale, avec le tracé de l'ECG en direct sur le Raspberry Pi, reste à réaliser : c'est la principale suite du projet, avant la validation du détecteur sur de vrais signaux annotés.
+La principale suite du projet est la validation du détecteur sur de vrais signaux annotés, puis avec le capteur AD8232 et de vraies électrodes.
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

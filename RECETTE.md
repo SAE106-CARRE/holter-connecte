@@ -45,6 +45,20 @@ Avant : `ADMIN_MDP` rempli (dans `.env` avec Docker), puis `set ADMIN_MDP=…` p
 | ☐ | Avec 2 patients virtuels actifs, le médecin voit les cartes triées par gravité | D3, M2 | auto | capture de la liste |
 | ☐ | Les pages s'affichent correctement sur téléphone | N4 | manuel : téléphone sur le même réseau, `http://<ip-du-PC>:1880/login` | captures |
 
+## Interface locale (sujet, partie 5.1)
+
+Avant : sketch à jour téléversé, holter branché en USB sur la Raspberry Pi, simulateur en marche.
+
+| ✔ | Test | Comment | Preuve |
+|---|---|---|---|
+| ☐ | `/local` affiche « En direct » et la courbe défile | auto (250 mesures par seconde) + navigateur | vidéo |
+| ☐ | Le BPM de `/local` correspond au fichier rejoué par le simulateur | auto (présence) + navigateur | capture |
+| ☐ | Une période choisie affiche l'ECG enregistré ; un clic montre le détail | auto + navigateur | capture |
+| ☐ | RSSI et SNR visibles sur `/local` | auto + navigateur | capture |
+| ☐ | Pendant un envoi LoRa (une fois par minute), la courbe n'a pas de trou et « Mesures perdues » reste proche de 0 % | manuel | vidéo |
+| ☐ | Câble USB débranché : « Holter débranché » ; rebranché : la courbe revient seule | manuel | vidéo |
+| ☐ | Un autre patient reçoit 403 sur `/api/local/…` | auto | sortie du script |
+
 ## Exigences complémentaires vérifiées par le script
 
 | Exigences | Test |
@@ -57,6 +71,8 @@ Avant : `ADMIN_MDP` rempli (dans `.env` avec Docker), puis `set ADMIN_MDP=…` p
 | D2 | Manuel : onglet 2, « Test : holter inconnu » : ligne « Holter inconnu » dans le journal, aucune erreur |
 
 ## Résultat de référence
+
+26 décembre 2026, avec l'interface locale, image 32 bits en émulation sur le PC, base neuve, signal simulé : **73 tests sur 73 réussis** (ECG de 24 h relu en 941 ms, historique de 24 h en 145 ms, mesure disponible 0,6 s après sa réception). Reste à passer sur la Pi elle-même, avec la carte branchée.
 
 26 décembre 2026, image 32 bits de la Raspberry Pi 2 (`docker/Dockerfile.pi32`), en émulation sur le PC, base neuve : **64 tests sur 64 réussis** (historique de 24 h en 119 ms, liste en 62 ms, mesure disponible 0,9 s après sa réception). Reste à passer sur la Pi elle-même.
 

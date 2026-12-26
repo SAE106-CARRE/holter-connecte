@@ -51,9 +51,10 @@ d.lignes(1245, 382, ['SQLite', 'holter.db'], { taille: 13, premierGras: true, co
 bloc(1340, 336, 130, 88, ['Caddy', 'proxy HTTPS'], C.violet, C.violetFond, C.violetTexte);
 d.chemin('M1245,287 V333', { debut: true, ep: 2 });
 d.chemin('M1405,334 V287', { couleur: C.violet, debut: true, ep: 2 });
-bloc(1180, 466, 290, 68, ['Interface locale (à faire)', 'ECG complet, reçu par USB'], '#8f98a3', C.grisFond, C.gris, true);
-d.chemin('M420,305 V500 H1178', { tirets: true, ep: 2 });
-d.etiquette(760, 504, 'liaison série USB (à faire)', { couleur: C.gris });
+bloc(1180, 466, 290, 78, ['Lecteur ECG : interface locale', 'ECG complet, gardé 7 jours (ecg.db)', 'page /local, servie par Node-RED'], ...vert);
+d.chemin('M1325,287 V464', { debut: true, ep: 2 });
+d.chemin('M420,305 V505 H1178', { couleur: C.rouge, ep: 2.4 });
+d.etiquette(760, 492, 'USB : ECG complet, 250 mesures par seconde', { couleur: C.rougeTexte });
 
 // ---------- Médecin et patient ----------
 bloc(560, 640, 200, 84, ['Téléphone', 'du médecin'], ...ambre);
@@ -67,8 +68,8 @@ d.chemin('M1472,380 H1540 V638', { couleur: C.violet, debut: true, ep: 2.2 });
 d.etiquette(1540, 588, 'HTTPS + cookie', { couleur: C.violetTexte, taille: 12 });
 
 // ---------- Légende ----------
-[[C.rouge, C.rougeFond, 'Matériel'], [C.bleu, C.bleuFond, 'Réseau LoRaWAN'], [C.vert, C.vertFond, 'Serveur'], [C.ambre, C.ambreFond, 'Services et écrans'], ['#8f98a3', C.grisFond, 'À faire']].forEach(([c, fd, t], i) => {
-  d.rect(40, 600 + i * 28, 26, 18, { fond: fd, bord: c, r: 5, tirets: i === 4 });
+[[C.rouge, C.rougeFond, 'Matériel'], [C.bleu, C.bleuFond, 'Réseau LoRaWAN'], [C.vert, C.vertFond, 'Serveur'], [C.ambre, C.ambreFond, 'Services et écrans']].forEach(([c, fd, t], i) => {
+  d.rect(40, 600 + i * 28, 26, 18, { fond: fd, bord: c, r: 5 });
   d.texte(78, 614 + i * 28, t, { taille: 13, couleur: C.gris });
 });
 

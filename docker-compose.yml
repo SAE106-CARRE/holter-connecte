@@ -1,10 +1,10 @@
 # Serveur du holter connecté en une commande :  docker compose up -d --build
-# Même fichier sur le PC et sur la Raspberry Pi (Raspberry Pi OS 64 bits).
+# Même fichier sur le PC et sur la Raspberry Pi (Raspberry Pi 2, 32 bits : sans --build, voir README).
 # Les secrets sont dans .env (copie de .env.example, jamais versionné).
 
 services:
   nodered:
-    build:
+    build: &image-holter
       context: .
       dockerfile: docker/Dockerfile
     image: holter-nodered
@@ -21,15 +21,48 @@ services:
     volumes:
       # Base SQLite, flows et fichiers de Node-RED : conservés entre deux mises à jour.
       - holter-data:/data
+      # Flows du dossier : une mise à jour se fait en copiant ce fichier, sans refaire l'image.
+      - ./node-red/flows.json:/usr/src/node-red/flows-image.json:ro
     healthcheck:
       test: ["CMD", "node", "-e", "require('http').get('http://localhost:1880/login', r => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"]
       interval: 30s
       timeout: 5s
       start_period: 60s
       retries: 3
-    # Plus tard, interface locale sur la Raspberry Pi : le holter branché en USB.
-    # devices:
-    #   - /dev/ttyACM0:/dev/ttyACM0
+
+  # Interface locale (page /local) : lit l'ECG complet du holter branché en USB et l'enregistre.
+  # Programme séparé : si l'USB pose problème, les alertes et les pages continuent.
+  lecteur:
+    build: *image-holter
+    image: holter-nodered
+    container_name: holter-lecteur
+    restart: unless-stopped
+    entrypoint: ["node", "--disable-warning=ExperimentalWarning", "/app/lecteur.js"]
+    environment:
+      TZ: Europe/Paris
+      # auto : trouve le holter tout seul ; simulation : faux signal, pour essayer sans matériel.
+      HOLTER_USB: ${HOLTER_USB:-auto}
+      # Nombre de jours d'ECG conservés (environ 56 Mo par jour).
+      HOLTER_ECG_JOURS: ${HOLTER_ECG_JOURS:-7}
+    volumes:
+      - ./local:/app:ro
+      - ecg-data:/data
+      # /dev entier : le holter peut être branché ou débranché pendant que le conteneur tourne.
+      # La règle suivante n'ajoute que le droit d'ouvrir les ports série USB (166 = ttyACM).
+      - /dev:/dev
+    device_cgroup_rules:
+      - "c 166:* rmw"
+    # Groupe « dialout » (20), propriétaire des ports série.
+    group_add: ["20"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # Aucun port publié : seul Node-RED l'interroge (http://lecteur:1881), après contrôle d'accès.
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:1881/etat').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 60s
+      timeout: 10s
+      start_period: 30s
+      retries: 3
 
   # Proxy inverse HTTPS : https://localhost (ou https://<IP de la Pi>) → Node-RED.
   caddy:
@@ -58,5 +91,6 @@ services:
 
 volumes:
   holter-data:
+  ecg-data:
   caddy-data:
   caddy-config:

@@ -3,7 +3,9 @@
 // Série (115200 bauds) :
 //   B,<bpm>                      chaque battement
 //   A,<niveau>,<sens>,<bpm>      chaque changement d'alarme (sens : N, H, B)
-//   G                            envoi LoRa en cours (trou de 2 à 3 s)
+//   G                            envoi LoRa en cours (la mesure continue pendant l'attente)
+//   E,<n>,<v1>,...,<v5>          ECG brut : 5 mesures (0 à 1023), n = numéro de la première
+//                                seulement après réception de la lettre « E » (« e » pour arrêter)
 //   S,<b1>,<h1>,<b3>,<h3>,<ver>  nouveaux seuils reçus et appliqués
 // LoRa montant (port 1, toutes les PERIODE_LORA_MS) : 6 octets
 //   [BPM moyen, BPM min, BPM max, nb d'alertes, niveau actuel, version des seuils]
@@ -14,8 +16,26 @@
 #include <EEPROM.h>
 #include "secrets.h"                                   // appEui, appKey : jamais sur Git
 
-#define loraSerial Serial1                             // module radio RN2483
-TheThingsNetwork ttn(loraSerial, Serial, TTN_FP_EU868);
+void acquerir();                                       // une mesure de l'ECG, si c'est l'heure (plus bas)
+
+// --- Module radio RN2483, sur Serial1 ---
+// La bibliothèque TTN attend la réponse du module en appelant read() en boucle (2 à 3 s par envoi,
+// bien plus pendant le join). On lui donne donc un port qui, à chaque read(), en profite pour
+// mesurer l'ECG : ni la détection ni les alarmes ne s'arrêtent pendant que la radio travaille.
+class PortRadio : public Stream {
+ public:
+  int available() { return Serial1.available(); }
+  int read() { acquerir(); return Serial1.read(); }
+  int peek() { return Serial1.peek(); }
+  void flush() { Serial1.flush(); }
+  size_t write(uint8_t c) { return Serial1.write(c); }
+  using Print::write;
+};
+PortRadio portRadio;
+TheThingsNetwork ttn(portRadio, Serial, TTN_FP_EU868);
+
+// delay() appelle yield() en boucle : même astuce pour les pauses de la bibliothèque (entre deux joins).
+void yield() { acquerir(); }
 
 // --- Envoi LoRa ---
 // 1 min pour la démo. En usage réel : 900000UL (15 min), règle TTN des 30 s d'antenne par jour.
@@ -29,11 +49,19 @@ uint8_t bpmMin = 255, bpmMax = 0, nbAlertes = 0;
 const uint8_t PIN_ECG = A0;
 const unsigned long PERIODE_US = 4000;                 // 250 mesures par seconde
 const unsigned long REFRACTAIRE_MS = 250;              // jamais 2 battements à moins de 250 ms
+const unsigned long RETARD_MAX_US = 20000;             // au-delà, on saute les mesures manquées au lieu de les rattraper
+
+// --- ECG brut par USB, pour l'interface locale (Raspberry Pi) ---
+const uint8_t TAILLE_BLOC = 5;                         // 5 mesures par ligne : 50 lignes par seconde
+bool ecgActif = false;                                 // la Pi l'active en envoyant « E »
+uint16_t bloc[TAILLE_BLOC];
+uint8_t nBloc = 0;
+unsigned long numero = 0;                              // numéro de la prochaine mesure : un saut = des mesures perdues
 
 // --- Détection des battements ---
 float moyenne, enveloppe;
 bool auDessus = false;
-unsigned long dernierBattement = 0, prochain;
+unsigned long dernierBattement = 0, prochain = 0;
 unsigned long rr[8];
 uint8_t nRR = 0, iRR = 0;
 int bpm = 0;
@@ -166,6 +194,14 @@ void verifierSeuils(unsigned long maintenant) {
 // ---------------------------------------------------------------------
 // Résumé LoRa de la période
 // ---------------------------------------------------------------------
+void viderResume() {
+  sommeBpm = 0;
+  nbBpm = 0;
+  bpmMin = 255;
+  bpmMax = 0;
+  nbAlertes = 0;
+}
+
 void envoyerResume() {
   uint8_t payload[6];
   payload[0] = nbBpm ? sommeBpm / nbBpm : 0;
@@ -175,41 +211,78 @@ void envoyerResume() {
   payload[4] = niveau;
   payload[5] = cfgVer;                                 // le serveur sait ainsi quels seuils sont appliqués
 
+  viderResume();                                       // avant l'envoi : les battements détectés pendant l'attente comptent pour la période suivante
+
   Serial.println("G");
   ttn.sendBytes(payload, sizeof(payload), 1);          // un downlink éventuel arrive pendant cet appel
+}
 
-  sommeBpm = 0;
-  nbBpm = 0;
-  bpmMin = 255;
-  bpmMax = 0;
-  nbAlertes = 0;
-  ignorerRR = true;
-  prochain = micros();
+// ---------------------------------------------------------------------
+// ECG brut par USB
+// ---------------------------------------------------------------------
+// Écrit la ligne E,<n>,<v1>,... d'un seul coup. S'il n'y a pas la place dans le tampon USB (la Pi ne
+// lit plus), la ligne est abandonnée : attendre retarderait les mesures. Le trou se voit au numéro.
+void envoyerBloc() {
+  if (nBloc && ecgActif) {
+    char ligne[2 + 10 + TAILLE_BLOC * 5 + 3] = "E,";
+    ultoa(numero - nBloc, ligne + 2, 10);
+    uint8_t l = strlen(ligne);
+    for (uint8_t i = 0; i < nBloc; i++) {
+      ligne[l++] = ',';
+      utoa(bloc[i], ligne + l, 10);
+      l += strlen(ligne + l);
+    }
+    ligne[l++] = '\n';
+    if (Serial.availableForWrite() >= l) Serial.write((const uint8_t *)ligne, l);
+  }
+  nBloc = 0;
+}
+
+// La Pi envoie « E » pour recevoir l'ECG brut. Sans demande, le moniteur série reste lisible.
+void lireCommande() {
+  if (!Serial.available()) return;
+  char c = Serial.read();
+  if (c == 'E') ecgActif = true;
+  else if (c == 'e') ecgActif = false;
 }
 
 // ---------------------------------------------------------------------
 void setup() {
   Serial.begin(115200);
-  loraSerial.begin(57600);
+  Serial1.begin(57600);
   while (!Serial && millis() < 10000) {}
   chargerSeuils();
   afficherSeuils();
+  moyenne = enveloppe = analogRead(PIN_ECG);
+  prochain = micros();                                 // la mesure commence ici : elle continue pendant le join
   ttn.onMessage(surDownlink);
   ttn.showStatus();
   // Longueurs seulement (jamais les clés) : 16 et 32 attendus, sinon la bibliothèque refuse le join.
   Serial.print(F("K,")); Serial.print(strlen(appEui)); Serial.print(','); Serial.println(strlen(appKey));
-  ttn.join(appEui, appKey);
-  moyenne = enveloppe = analogRead(PIN_ECG);
-  prochain = micros();
+  ttn.join(appEui, appKey);                            // réessaie jusqu'à réussir ; la surveillance tourne pendant ce temps
+  viderResume();                                       // le premier résumé ne couvre que la minute à venir
   dernierEnvoi = millis();
 }
 
 // ---------------------------------------------------------------------
-void loop() {
-  if ((long)(micros() - prochain) < 0) return;
+// Une mesure de l'ECG toutes les 4 ms : détection, alarmes, copie vers l'USB.
+// Appelée par loop(), et par la radio pendant ses attentes.
+void acquerir() {
+  long retard = (long)(micros() - prochain);
+  if (retard < 0) return;
+  if (retard > (long)RETARD_MAX_US) {                  // trop tard : on compte les mesures perdues et on repart
+    envoyerBloc();
+    unsigned long perdues = retard / PERIODE_US;
+    numero += perdues;
+    prochain += perdues * PERIODE_US;
+    ignorerRR = true;                                  // un battement a pu passer : cet intervalle ne compte pas
+  }
   prochain += PERIODE_US;
 
   int x = analogRead(PIN_ECG);
+  bloc[nBloc++] = x;
+  numero++;
+  if (nBloc == TAILLE_BLOC) { envoyerBloc(); lireCommande(); }
 
   moyenne += (x - moyenne) * 0.004;
   if (x > enveloppe) enveloppe = x;
@@ -244,7 +317,12 @@ void loop() {
   }
 
   verifierSeuils(maintenant);
+}
 
+// ---------------------------------------------------------------------
+void loop() {
+  acquerir();
+  unsigned long maintenant = millis();
   if (maintenant - dernierEnvoi >= PERIODE_LORA_MS) {
     dernierEnvoi = maintenant;
     envoyerResume();

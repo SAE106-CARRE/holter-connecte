@@ -10,6 +10,8 @@ arduino/
 rapport/
 docs/
 tests/
+local/
+.venv/
 ttn/
 Modèle_de_rapport*/
 node_modules/

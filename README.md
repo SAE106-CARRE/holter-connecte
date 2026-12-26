@@ -19,19 +19,21 @@ Un holter mesure le rythme cardiaque, détecte les anomalies sur place et envoie
 | Serveur (Node-RED) | Ingestion et rattachement au patient, base SQLite, alertes Telegram (anti-spam, holter muet, retour à la normale), API avec contrôle d'accès sur chaque route |
 | Page médecin `/medecin` | Cartes des patients triées par gravité avec cœur animé, fiche détaillée, graphiques avec zones de seuils, épisodes d'alerte, messages envoyés, réglage des seuils (« envoyé » puis « appliqué »), création de l'accès du patient, **export CSV** et **rapport PDF** de la période affichée |
 | Page patient `/patient` | Son cœur animé, ses dernières valeurs, son historique, ses alertes et la qualité de sa liaison radio, en lecture seule ; export de ses propres données (CSV, rapport) |
+| Interface locale `/local` | ECG complet du holter branché en USB sur la Raspberry Pi : tracé en direct, ECG enregistré sur une période choisie (7 jours conservés), BPM battement par battement, RSSI et SNR |
 | Administration `/admin` | Comptes médecins, patients et leur holter, affectation du médecin référent, réinitialisation et déblocage des comptes, journal d'audit (qui a fait quoi, exports compris) |
 | Rapport `/rapport` | Rapport imprimable d'une période (synthèse, courbe, temps par niveau, épisodes d'alerte, résumé par jour), à enregistrer en PDF pour le dossier médical |
 | Démonstration | Générateur de patients virtuels (désactivé par défaut) : faux uplinks au format TTN, qui suivent exactement le chemin des vrais |
 | Comptes | Chacun change son mot de passe (bouton « Mot de passe ») ; les mots de passe provisoires sont générés par le serveur et affichés une seule fois |
-| Recette | Script automatique `tests/recette.js` (64 tests avec `ADMIN_MDP`, 52 sans ; option `--rapide` : 63 et 51) et checklist [RECETTE.md](RECETTE.md) |
+| Recette | Script automatique `tests/recette.js` (73 tests avec `ADMIN_MDP`, 61 sans ; un de moins avec `--rapide`, quatre de moins si aucun holter n'est branché en USB) et checklist [RECETTE.md](RECETTE.md) |
 
 ## Contenu du dépôt
 
 ```
 arduino/holter_ecg/      Sketch du holter (+ secrets.example.h à copier en secrets.h)
 ttn/                     Formatter de la trame à coller dans la console TTN
-node-red/flows.json      Tous les flows (9 onglets) : à importer dans Node-RED
-node-red/pages/          Copie lisible des deux pages web (la référence est dans flows.json)
+node-red/flows.json      Tous les flows (11 onglets) : à importer dans Node-RED
+node-red/pages/          Copie lisible des pages web (la référence est dans flows.json)
+local/                   Interface locale : lecteur.js (lit l'ECG par USB et l'enregistre), holter-simule.js (faux holter)
 docker-compose.yml       Serveur complet en une commande (Node-RED + SQLite dans un volume, HTTPS par Caddy)
 docker/                  Image Docker : Dockerfile, réglages de Node-RED, script de démarrage, Caddyfile
 .env.example             Modèle du fichier .env (secrets, jamais versionné)
@@ -177,7 +179,18 @@ sudo docker load -i holter-pi32.tar
 sudo docker compose up -d
 ```
 
-Après une modification des flows, refaire ces deux étapes. Quand la Pi change de réseau : `bash ~/holter-connecte/changer-adresse.sh` (écrit la nouvelle adresse et `raspberrypi.local` dans `.env`, puis relance).
+Après une modification des flows, copier `node-red/flows.json` sur la Pi puis `sudo docker compose restart nodered` : l'image n'est pas à refaire. Quand la Pi change de réseau : `bash ~/holter-connecte/changer-adresse.sh` (écrit la nouvelle adresse et `raspberrypi.local` dans `.env`, puis relance).
+
+### Interface locale : l'ECG complet par USB
+
+1. Téléverser le sketch à jour sur la The Things Uno (il envoie l'ECG quand la Pi le demande).
+2. Brancher la carte en USB sur la Raspberry Pi. Le conteneur `holter-lecteur` la trouve tout seul, même branchée après le démarrage ; le PicoECG-Sim est ignoré s'il est branché aussi.
+3. Se connecter, puis « ECG en direct » (ou `https://raspberrypi.local/local`). Seuls le médecin du patient, ce patient et l'administrateur y ont accès.
+
+- Sans matériel : `HOLTER_USB=simulation` dans `.env`, puis `docker compose up -d`. La page affiche alors « Signal simulé ».
+- Docker Desktop sous Windows ne donne pas accès aux ports USB : sur le PC, seule la simulation fonctionne.
+- L'ECG est gardé `HOLTER_ECG_JOURS` jours (7 par défaut, environ 56 Mo par jour) dans le volume `ecg-data`, séparé de la base principale.
+- En cas de problème : `docker compose logs lecteur`.
 
 ## Démonstration avec des patients virtuels
 
@@ -218,7 +231,7 @@ Le script vérifie la connexion, les sessions, les droits d'accès (un patient n
 
 - Le certificat HTTPS vient d'une autorité locale (Caddy) : chaque appareil doit lui faire confiance une fois. Avec un nom de domaine public, Caddy obtiendrait un certificat Let's Encrypt reconnu partout.
 - Le signal vient d'un simulateur ; il reste à valider la détection avec un vrai capteur AD8232.
-- Le serveur tourne sur la Raspberry Pi 2, mais l'interface locale (ECG complet par USB) n'est pas encore réalisée.
+- L'interface locale a été testée avec un signal simulé et un faux port série ; l'essai avec la carte branchée sur la Raspberry Pi reste à faire.
 - Sécurité, à améliorer : nom du patient dans les alertes Telegram, blocage de connexion par compte et non par adresse, pas de second facteur, pas de `Content-Security-Policy`, base non chiffrée et sans sauvegarde automatique, pas de durée de conservation des mesures.
 - Pistes : acquittement des alertes depuis Telegram, estimation de l'autonomie sur batterie, désactivation d'un compte (départ d'un médecin) sans le supprimer.
 

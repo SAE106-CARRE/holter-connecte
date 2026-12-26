@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Holter connecté · Interface locale</title>
+<style>
+  :root {
+    --fond: #f3f5f8; --carte: #ffffff; --texte: #18212b; --doux: #5a6676; --bord: #d8dee6; --survol: #eef2f6;
+    --coeur: #d62839; --coeur-fort: #9e1222; --vigilance: #d98a00; --muet: #8a94a3;
+    --normal-fond: #e3f4ea; --normal-texte: #1d6b3f;
+    --vig-fond: #fff1d6; --vig-texte: #8a5600;
+    --alerte-fond: #ffe1dc; --alerte-texte: #a0261b;
+    --crit-fond: #a0261b; --crit-texte: #ffffff;
+    --muet-fond: #e7eaee; --muet-texte: #4b5563;
+    --ligne: #c62839; --bande: rgba(198, 40, 57, .14); --grille: #e4e8ee; --ref1: #d98a00; --ref3: #a0261b;
+    --serie2: #2563eb; --selection: #2563eb;
+    --zone-ok: rgba(34, 160, 90, .09); --zone-vig: rgba(217, 138, 0, .12); --zone-crit: rgba(198, 40, 57, .09);
+    --zone-ok-plein: #cdeedb; --zone-vig-plein: #ffe2a6; --zone-crit-plein: #f8c4bd;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fond: #0f141a; --carte: #18202a; --texte: #e6ebf1; --doux: #9aa6b5; --bord: #2a3542; --survol: #1f2934;
+      --coeur: #ef4b5d; --coeur-fort: #ff2d44; --vigilance: #f2a93b; --muet: #6b7686;
+      --normal-fond: #173826; --normal-texte: #7fdca6;
+      --vig-fond: #3d2e0d; --vig-texte: #ffcf73;
+      --alerte-fond: #4a1b17; --alerte-texte: #ffaba0;
+      --crit-fond: #d23a2d; --crit-texte: #ffffff;
+      --muet-fond: #2a323d; --muet-texte: #b4bcc8;
+      --ligne: #ff6b7a; --bande: rgba(255, 107, 122, .16); --grille: #26303c; --ref1: #f2a93b; --ref3: #ff7b6e;
+      --serie2: #6ea0ff; --selection: #6ea0ff;
+      --zone-ok: rgba(127, 220, 166, .08); --zone-vig: rgba(242, 169, 59, .11); --zone-crit: rgba(255, 107, 122, .10);
+      --zone-ok-plein: #1f4a33; --zone-vig-plein: #5a4314; --zone-crit-plein: #5e2620;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fond); color: var(--texte); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  [hidden] { display: none !important; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 20px; background: var(--carte); border-bottom: 1px solid var(--bord); }
+  .marque { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 17px; }
+  .marque svg { width: 24px; height: 24px; fill: var(--coeur); }
+  .marque small { font-weight: 500; color: var(--doux); font-size: 14px; }
+  .droite { margin-left: auto; display: flex; align-items: center; gap: 14px; color: var(--doux); font-size: 13px; }
+  .bouton { display: inline-block; padding: 6px 12px; border: 1px solid var(--bord); border-radius: 8px; background: var(--carte); color: var(--texte); text-decoration: none; }
+  .bouton:hover { background: var(--survol); }
+  .principal { background: var(--serie2); border-color: var(--serie2); color: #fff; font-weight: 600; }
+  .principal:hover { background: var(--serie2); filter: brightness(1.08); }
+  main { max-width: 1280px; margin: 0 auto; padding: 20px; display: grid; gap: 20px; }
+  .carte { background: var(--carte); border: 1px solid var(--bord); border-radius: 14px; padding: 16px 18px; min-width: 0; }
+  .titre { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 12px; }
+  h1 { font-size: 18px; margin: 0; }
+  h2 { font-size: 14px; margin: 18px 0 6px; }
+  .etat { padding: 2px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; background: var(--muet-fond); color: var(--muet-texte); }
+  .etat.ok { background: var(--normal-fond); color: var(--normal-texte); }
+  .etat.attention { background: var(--vig-fond); color: var(--vig-texte); }
+  .tuiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 14px; }
+  .tuile { padding: 10px 14px; border: 1px solid var(--bord); border-radius: 10px; }
+  .tuile b { display: block; font-size: 26px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+  .tuile span, .note { color: var(--doux); font-size: 13px; }
+  canvas { display: block; width: 100%; border: 1px solid var(--bord); border-radius: 10px; }
+  #c-direct { height: 280px; } #c-periode { height: 170px; cursor: pointer; } #c-detail { height: 240px; } #c-bpm, #c-lora { height: 150px; }
+  .barre { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+  .barre label { font-size: 13px; color: var(--doux); display: grid; gap: 2px; }
+  .barre input { padding: 6px 8px; border: 1px solid var(--bord); border-radius: 8px; background: var(--fond); color: var(--texte); }
+  .message { padding: 10px 14px; border-radius: 10px; background: var(--alerte-fond); color: var(--alerte-texte); }
+  .note { margin: 6px 0 0; }
+  .carre { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin: 0 4px 0 10px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="marque">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.5 3 4.5 6.8 4.5c2.1 0 3.6 1.1 4.2 2.5.6-1.4 2.1-2.5 4.2-2.5 3.8 0 5.9 4 4.4 7.3C19.5 16.4 12 21 12 21z"/></svg>
+    Holter connecté <small>Interface locale</small>
+  </div>
+  <div class="droite"><span id="patient"></span><a id="retour" class="bouton" href="/login">Retour</a></div>
+</header>
+
+<main>
+  <div id="erreur" class="message" role="alert" hidden></div>
+
+  <section class="carte" aria-labelledby="t-direct">
+    <div class="titre"><h1 id="t-direct">ECG en direct</h1><span id="etat" class="etat" aria-live="polite">Connexion…</span></div>
+    <div class="tuiles">
+      <div class="tuile"><span>Fréquence cardiaque</span><b id="bpm">–</b><span>mesurée sur l'ECG, battement par battement</span></div>
+      <div class="tuile"><span>Puissance LoRa (RSSI)</span><b id="rssi">–</b><span id="rssi-note">dernière trame reçue par TTN</span></div>
+      <div class="tuile"><span>Signal / bruit LoRa (SNR)</span><b id="snr">–</b><span id="snr-note"></span></div>
+      <div class="tuile"><span>Mesures perdues</span><b id="pertes">–</b><span>sur les 30 dernières secondes</span></div>
+    </div>
+    <canvas id="c-direct" role="img" aria-label="Tracé de l'électrocardiogramme en direct, sur 8 secondes"></canvas>
+    <p class="note">8 secondes à l'écran, 250 mesures par seconde. Tension lue sur l'entrée A0 (0 à 5 V), sans filtre. Petit carreau : 0,2 s.</p>
+  </section>
+
+  <section class="carte" aria-labelledby="t-hist">
+    <div class="titre"><h1 id="t-hist">ECG enregistré</h1><span id="conservation" class="note"></span></div>
+    <form id="periode" class="barre">
+      <label>Début <input id="debut" type="datetime-local" step="1" required></label>
+      <label>Fin <input id="fin" type="datetime-local" step="1" required></label>
+      <button class="bouton principal" type="submit">Afficher</button>
+      <button class="bouton" type="button" data-s="10">10 s</button>
+      <button class="bouton" type="button" data-s="60">1 min</button>
+      <button class="bouton" type="button" data-s="600">10 min</button>
+      <button class="bouton" type="button" data-s="3600">1 h</button>
+      <button class="bouton" type="button" data-s="86400">24 h</button>
+    </form>
+    <p id="resume" class="note" aria-live="polite">Choisis une période (24 h au maximum).</p>
+    <div id="resultat" hidden>
+      <h2>Vue de la période : clique pour voir le détail à cet instant</h2>
+      <canvas id="c-periode" role="img" aria-label="ECG de toute la période choisie"></canvas>
+      <h2>Détail : <span id="detail-heure"></span></h2>
+      <canvas id="c-detail" role="img" aria-label="Détail de 10 secondes d'ECG"></canvas>
+      <div class="barre" style="margin-top:8px">
+        <button id="avant" class="bouton" type="button">◀ 10 s avant</button>
+        <button id="apres" class="bouton" type="button">10 s après ▶</button>
+      </div>
+      <h2>Fréquence cardiaque mesurée sur l'ECG (BPM)</h2>
+      <canvas id="c-bpm" role="img" aria-label="Fréquence cardiaque sur la période"></canvas>
+      <h2>Liaison LoRa : <i class="carre" style="background:var(--serie2)"></i>RSSI (dBm) <i class="carre" style="background:var(--vigilance)"></i>SNR (dB)</h2>
+      <canvas id="c-lora" role="img" aria-label="RSSI et SNR de la liaison LoRa sur la période"></canvas>
+    </div>
+  </section>
+</main>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const FENETRE = 2000;                    // 8 s à l'écran
+let patient = null;
+
+async function api(chemin) {
+  const r = await fetch(chemin);
+  if (r.status === 401) { location.href = '/login'; throw new Error('Session expirée.'); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.erreur || 'Erreur du serveur.');
+  return j;
+}
+function erreur(texte) { $('erreur').hidden = !texte; $('erreur').textContent = texte || ''; }
+
+// ---------- Dessin ----------
+const couleur = nom => getComputedStyle(document.documentElement).getPropertyValue(nom).trim();
+const volts = v => (v * 5 / 1023);
+const heure = (t, s = true) => new Date(t).toLocaleTimeString('fr-FR', s ? {} : { hour: '2-digit', minute: '2-digit' });
+
+function toile(id) {
+  const c = $(id), e = window.devicePixelRatio || 1, l = c.clientWidth, h = c.clientHeight;
+  if (c.width !== Math.round(l * e) || c.height !== Math.round(h * e)) { c.width = Math.round(l * e); c.height = Math.round(h * e); }
+  const g = c.getContext('2d');
+  g.setTransform(e, 0, 0, e, 0, 0); g.clearRect(0, 0, l, h);
+  g.font = '11px system-ui, sans-serif'; g.lineJoin = 'round';
+  return { g, l, h };
+}
+function vide(id, texte) { const { g, l, h } = toile(id); g.fillStyle = couleur('--doux'); g.textAlign = 'center'; g.font = '14px system-ui, sans-serif'; g.fillText(texte, l / 2, h / 2); }
+function bornes(valeurs, marge) {
+  let a = Infinity, b = -Infinity;
+  for (const v of valeurs) if (v !== null) { if (v < a) a = v; if (v > b) b = v; }
+  if (a > b) return null;
+  const m = Math.max((b - a) * 0.12, marge);
+  return [a - m, b + m];
+}
+function quadrillage(g, l, h, secondes, decalage = 0) {   // papier ECG : un trait par 0,2 s, plus marqué chaque seconde
+  const parS = l / secondes;
+  for (let i = 0; i <= secondes * 5 + 5; i++) {
+    const x = (i / 5 - decalage) * parS;
+    if (x < 0 || x > l) continue;
+    g.strokeStyle = couleur(i % 5 ? '--grille' : '--bord'); g.lineWidth = 1;
+    g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke();
+  }
+  g.strokeStyle = couleur('--grille');
+  for (let y = 0; y < h; y += parS / 5) { g.beginPath(); g.moveTo(0, y); g.lineTo(l, y); g.stroke(); }
+}
+function echelle(g, h, y, min, max, texte) {              // trois repères à gauche
+  g.fillStyle = couleur('--doux'); g.textAlign = 'left';
+  for (const v of [max - (max - min) * 0.08, (min + max) / 2, min + (max - min) * 0.08]) g.fillText(texte(v), 6, Math.min(h - 4, Math.max(12, y(v) + 4)));
+}
+function heures(g, l, h, debut, fin) {
+  g.fillStyle = couleur('--doux');
+  for (let i = 0; i <= 4; i++) {
+    g.textAlign = i === 0 ? 'left' : i === 4 ? 'right' : 'center';
+    g.fillText(heure(debut + (fin - debut) * i / 4, fin - debut < 7200000), l * i / 4 + (i === 0 ? 4 : i === 4 ? -4 : 0), h - 5);
+  }
+}
+function courbe(g, points, teinte, epaisseur) {           // points : [x, y], y nul = trait interrompu
+  g.strokeStyle = teinte; g.lineWidth = epaisseur; g.beginPath();
+  let leve = true;
+  for (const [x, y] of points) { if (y === null) { leve = true; continue; } if (leve) g.moveTo(x, y); else g.lineTo(x, y); leve = false; }
+  g.stroke();
+}
+
+// ---------- Direct ----------
+// La page demande les nouvelles mesures chaque seconde et les affiche avec 1,5 s de retard :
+// le tracé avance ainsi régulièrement au lieu de sauter.
+let mesures = [], position = null, lecture = 0, dernierDessin = 0, ech = null, recoit = false;
+
+async function lireDirect() {
+  try {
+    const r = await api('/api/local/direct' + (position === null ? '' : '?depuis=' + position));
+    if (!r.suite) { mesures = []; lecture = r.position - Math.min(r.v.length, 375); }
+    mesures.push(...r.v);
+    position = r.position;
+    if (mesures.length > 7500) mesures = mesures.slice(-5000);
+    afficherEtat(r.etat);
+    erreur('');
+  } catch (e) { recoit = false; afficherEtat(null); erreur(e.message); }
+  setTimeout(lireDirect, document.hidden ? 5000 : 1000);
+}
+function afficherEtat(e) {
+  recoit = !!(e && e.recoit);
+  const [texte, classe] = !e ? ['Lecteur injoignable', ''] : e.recoit ? (e.simulation ? ['Signal simulé', 'attention'] : ['En direct', 'ok'])
+    : e.branche ? ['Holter branché, pas de signal', 'attention'] : ['Holter débranché', ''];
+  if ($('etat').textContent !== texte) { $('etat').textContent = texte; $('etat').className = 'etat ' + classe; }
+  $('bpm').textContent = e && e.recoit && e.bpm ? e.bpm + ' BPM' : '–';
+  $('pertes').textContent = e && e.recoit && e.pertes_pct !== null ? String(e.pertes_pct).replace('.', ',') + ' %' : '–';
+  if (e) $('conservation').textContent = 'Conservé ' + e.jours + ' jours' + (e.premier ? ', depuis le ' + new Date(e.premier).toLocaleString('fr-FR') : '');
+}
+function animer(t) {
+  requestAnimationFrame(animer);
+  if (t - dernierDessin < 33) return;                     // 30 images par seconde suffisent
+  const dt = Math.min(0.2, (t - dernierDessin) / 1000); dernierDessin = t;
+  if (position === null) return;
+  if (!recoit && lecture >= position) return vide('c-direct', 'Pas de signal : branche le holter en USB sur la Raspberry Pi.');
+  const retard = position - lecture;                      // 375 mesures = 1,5 s
+  lecture = retard > 1500 ? position - 375 : Math.min(position, lecture + dt * 250 * (1 + (retard - 375) / 2000));
+  const fin = mesures.length - (position - Math.floor(lecture));
+  const vue = mesures.slice(Math.max(0, fin - FENETRE), Math.max(0, fin));
+  const { g, l, h } = toile('c-direct');
+  quadrillage(g, l, h, 8, 0);
+  const b = bornes(vue, 10);
+  if (!b) return;
+  ech = ech ? [ech[0] + (b[0] - ech[0]) * 0.1, ech[1] + (b[1] - ech[1]) * 0.1] : b;    // l'échelle s'ajuste en douceur
+  const y = v => h - (v - ech[0]) / (ech[1] - ech[0]) * h;
+  const x0 = FENETRE - vue.length;
+  courbe(g, vue.map((v, i) => [(x0 + i) * l / FENETRE, v === null ? null : y(v)]), couleur('--ligne'), 1.8);
+  echelle(g, h, y, ech[0], ech[1], v => volts(v).toFixed(2).replace('.', ',') + ' V');
+}
+
+// ---------- Patient et liaison LoRa ----------
+async function lireEtat() {
+  try {
+    const r = await api('/api/local/etat');
+    patient = r.patient;
+    $('patient').textContent = patient.nom;
+    const m = r.lora;
+    if (m) {
+      const n = (v, u) => (v === null ? '–' : String(v).replace('.', ',') + ' ' + u);
+      $('rssi').textContent = n(m.rssi, 'dBm'); $('snr').textContent = n(m.snr, 'dB');
+      $('rssi-note').textContent = 'trame du ' + new Date(m.t).toLocaleString('fr-FR');
+      $('snr-note').textContent = m.snr === null ? '' : 'liaison ' + (m.snr >= 0 ? 'bonne' : m.snr >= -7 ? 'correcte' : 'faible') + (m.sf ? ', SF' + m.sf : '');
+    } else $('rssi-note').textContent = 'aucune trame reçue';
+  } catch (e) { erreur(e.message); }
+}
+
+// ---------- Historique ----------
+let vuePeriode = null, detailT = 0;
+const versChamp = t => new Date(t - new Date(t).getTimezoneOffset() * 60000).toISOString().slice(0, 19);
+
+async function afficherPeriode(debut, fin) {
+  $('debut').value = versChamp(debut); $('fin').value = versChamp(fin);
+  $('resume').textContent = 'Chargement…';
+  try {
+    if (!patient) await lireEtat();
+    const [r, lora] = await Promise.all([api('/api/local/ecg?debut=' + debut + '&fin=' + fin),
+      api('/api/patients/' + patient.id + '/historique?debut=' + debut + '&fin=' + fin)]);
+    erreur('');
+    vuePeriode = { r, lora: lora.mesures };
+    const s = r.resume, min = Math.floor(s.enregistre_s / 60);
+    $('resume').textContent = s.enregistre_s
+      ? (min ? min + ' min ' : '') + (s.enregistre_s % 60) + ' s d\'ECG enregistré · ' + s.battements + ' battements'
+        + (s.bpm_moy ? ' · BPM moyen ' + s.bpm_moy + ' (de ' + s.bpm_min + ' à ' + s.bpm_max + ')' : '') + ' · ' + r.alarmes.length + ' changement(s) d\'alarme'
+      : 'Aucun ECG enregistré sur cette période.';
+    $('resultat').hidden = !s.enregistre_s && !lora.mesures.length;
+    if ($('resultat').hidden) return;
+    dessinerPeriode();
+    const premier = r.mode === 'brut' ? r.blocs[0]?.t : r.tranches[0]?.[0];
+    if (premier !== undefined) await afficherDetail(Math.max(premier, debut)); else vide('c-detail', 'Aucun ECG');
+  } catch (e) { $('resume').textContent = ''; erreur(e.message); }
+}
+function dessinerPeriode() {
+  const { r, lora } = vuePeriode, duree = r.fin - r.debut;
+  // ECG de la période : tracé exact jusqu'à 1 min, minimum et maximum de chaque tranche au-delà
+  if (r.mode === 'brut') tracerBrut('c-periode', r, false);
+  else {
+    const { g, l, h } = toile('c-periode'), b = bornes(r.tranches.flatMap(x => [x[1], x[2]]), 10);
+    if (b) {
+      const y = v => h - 18 - (v - b[0]) / (b[1] - b[0]) * (h - 18), large = Math.max(1, r.tranche_ms / duree * l);
+      g.fillStyle = couleur('--ligne');
+      for (const [t, mini, maxi] of r.tranches) g.fillRect((t - r.debut) / duree * l, y(maxi), large, Math.max(1, y(mini) - y(maxi)));
+      heures(g, l, h, r.debut, r.fin);
+    } else vide('c-periode', 'Aucun ECG sur cette période');
+  }
+  tracerSerie('c-bpm', [[r.bpm, '--ligne', 0]], 'Aucun battement sur cette période');
+  tracerSerie('c-lora', [[lora.map(m => [m.t, m.rssi]), '--serie2', 0], [lora.map(m => [m.t, m.snr]), '--vigilance', 1]], 'Aucune trame LoRa sur cette période');
+}
+function tracerBrut(id, r, grille) {
+  const { g, l, h } = toile(id), duree = r.fin - r.debut;
+  const b = bornes(r.blocs.flatMap(x => x.v), 10);
+  if (!b) return vide(id, 'Aucun ECG à cet instant');
+  if (grille) quadrillage(g, l, h, duree / 1000);
+  const y = v => h - 18 - (v - b[0]) / (b[1] - b[0]) * (h - 18), points = [];
+  let fin = null;
+  for (const bloc of r.blocs) {
+    if (fin !== null && bloc.t - fin > 40) points.push([0, null]);       // trou entre deux blocs
+    bloc.v.forEach((v, i) => points.push([(bloc.t + i * r.pas_ms - r.debut) / duree * l, v === null ? null : y(v)]));
+    fin = bloc.t + bloc.v.length * r.pas_ms;
+  }
+  courbe(g, points, couleur('--ligne'), grille ? 1.8 : 1);
+  if (grille) echelle(g, h, y, b[0], b[1], v => volts(v).toFixed(2).replace('.', ',') + ' V');
+  heures(g, l, h, r.debut, r.fin);
+}
+function tracerSerie(id, series, texteVide) {
+  const { r } = vuePeriode, { g, l, h } = toile(id), duree = r.fin - r.debut;
+  if (!series.some(([p]) => p.some(x => x[1] !== null))) return vide(id, texteVide);
+  for (const [points, teinte, cote] of series) {          // cote : échelle à gauche (0) ou à droite (1)
+    const b = bornes(points.map(p => p[1]), 3);
+    if (!b) continue;
+    const y = v => h - 18 - (v - b[0]) / (b[1] - b[0]) * (h - 18), c = couleur(teinte);
+    const ecart = Math.max(180000, duree / 100), suite = [];
+    points.forEach(([t, v], i) => { if (i && t - points[i - 1][0] > ecart) suite.push([0, null]); suite.push([(t - r.debut) / duree * l, v === null ? null : y(v)]); });
+    courbe(g, suite, c, 1.8);
+    g.fillStyle = c;
+    if (points.length < 80) for (const [x, yy] of suite) if (yy !== null) { g.beginPath(); g.arc(x, yy, 2.5, 0, 7); g.fill(); }
+    g.textAlign = cote ? 'right' : 'left';
+    for (const v of [b[1] - (b[1] - b[0]) * 0.1, b[0] + (b[1] - b[0]) * 0.1]) g.fillText(Math.round(v), cote ? l - 6 : 6, y(v) + 4);
+  }
+  heures(g, l, h, r.debut, r.fin);
+}
+let detail = null;
+async function afficherDetail(t) {
+  detailT = Math.round(t);
+  try {
+    detail = await api('/api/local/ecg?debut=' + detailT + '&fin=' + (detailT + 10000));
+    $('detail-heure').textContent = new Date(detailT).toLocaleString('fr-FR') + ', 10 secondes';
+    tracerBrut('c-detail', detail, true);
+  } catch (e) { erreur(e.message); }
+}
+
+$('periode').addEventListener('submit', e => { e.preventDefault(); afficherPeriode(Date.parse($('debut').value), Date.parse($('fin').value)); });
+document.querySelectorAll('[data-s]').forEach(b => b.addEventListener('click', () => { const fin = Date.now(); afficherPeriode(fin - Number(b.dataset.s) * 1000, fin); }));
+$('c-periode').addEventListener('click', e => {
+  const { r } = vuePeriode, x = (e.clientX - e.target.getBoundingClientRect().left) / e.target.clientWidth;
+  afficherDetail(Math.max(r.debut, r.debut + x * (r.fin - r.debut) - 5000));
+});
+$('avant').addEventListener('click', () => afficherDetail(detailT - 10000));
+$('apres').addEventListener('click', () => afficherDetail(detailT + 10000));
+window.addEventListener('resize', () => { if (vuePeriode && !$('resultat').hidden) { dessinerPeriode(); if (detail) tracerBrut('c-detail', detail, true); } });
+
+(async () => {
+  try {
+    const moi = await api('/api/moi');
+    $('retour').href = '/' + (moi.role || moi.utilisateur?.role || 'login');
+  } catch { return; }
+  await lireEtat();
+  if (!patient) return void ($('etat').textContent = 'Indisponible');
+  setInterval(lireEtat, 15000);
+  lireDirect();
+  requestAnimationFrame(animer);
+})();
+</script>
+</body>
+</html>

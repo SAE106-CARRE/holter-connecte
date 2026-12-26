@@ -46,6 +46,7 @@
   .marque svg { width: 24px; height: 24px; fill: var(--coeur); }
   .marque small { font-weight: 500; color: var(--doux); font-size: 14px; }
   .entete-droite { margin-left: auto; display: flex; align-items: center; gap: 14px; color: var(--doux); font-size: 13px; }
+  a.bouton { color: var(--texte); text-decoration: none; }
   .bouton { padding: 6px 12px; border: 1px solid var(--bord); border-radius: 8px; background: var(--carte); }
   .bouton:hover { background: var(--survol); }
   .bouton.actif { border-color: var(--selection); color: var(--selection); font-weight: 600; }
@@ -259,6 +260,7 @@
   <div class="entete-droite">
     <span id="medecin"></span>
     <span id="maj" aria-live="polite"></span>
+    <a id="lien-local" class="bouton" href="/local" hidden>ECG en direct</a>
     <button id="b-mdp" class="bouton" type="button">Mot de passe</button>
     <button id="deconnexion" class="bouton" type="button">Se déconnecter</button>
   </div>
@@ -1079,6 +1081,8 @@ new ResizeObserver(() => {
 (async function demarrer() {
   try {
     const moi = await api('/api/moi');
+    // Interface locale : lien montré seulement si le holter branché sur la Pi est celui d'un patient autorisé
+    fetch('/api/local/etat').then(r => { $('lien-local').hidden = r.status === 401 || r.status === 403; }).catch(() => {});
     if ((moi.role === 'patient') !== (ESPACE === 'patient')) { location.href = moi.role === 'patient' ? '/patient' : '/medecin'; return; }
     $('medecin').textContent = moi.nom;
     if (moi.role === 'admin') $('b-mdp').before(creer('a', { class: 'bouton', href: '/admin' }, 'Administration'));

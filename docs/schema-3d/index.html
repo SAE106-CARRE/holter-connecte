@@ -71,7 +71,7 @@ header p{color:var(--doux);margin:10px 0 0;max-width:62ch}
       <div class="secours" id="secours">Chargement de la maquette 3D…</div>
       <div class="legende" aria-hidden="true">
         <span style="--c:#10b981">Signal ECG analogique</span>
-        <span style="--c:#38bdf8">ECG brut par USB (à venir)</span>
+        <span style="--c:#38bdf8">ECG complet par USB</span>
         <span style="--c:#e8251a">Résumé montant (uplink)</span>
         <span style="--c:#f5a524">Seuils descendants (downlink)</span>
         <span style="--c:#a78bfa">Page médecin et Telegram</span>
@@ -142,7 +142,7 @@ header p{color:var(--doux);margin:10px 0 0;max-width:62ch}
     <article data-etape="2">
       <div class="tete"><span class="num">2</span><h3>Mesure et détection</h3></div>
       <div class="equip">The Things Uno (Arduino Leonardo + module radio RN2483)</div>
-      <p>L'Arduino lit A0 250 fois par seconde. Il suit la moyenne du signal et la hauteur des pics, place un seuil à 60 % entre les deux, et compte un battement à chaque pic R qui le franchit. Le BPM est la moyenne des 8 derniers intervalles. Il gère aussi les alarmes : vigilance après 10 s hors seuils, alerte après 1 min, critique au-delà des seuils extrêmes. Plus tard, l'ECG complet ira par USB vers l'interface locale.</p>
+      <p>L'Arduino lit A0 250 fois par seconde. Il suit la moyenne du signal et la hauteur des pics, place un seuil à 60 % entre les deux, et compte un battement à chaque pic R qui le franchit. Le BPM est la moyenne des 8 derniers intervalles. Il gère aussi les alarmes : vigilance après 10 s hors seuils, alerte après 1 min, critique au-delà des seuils extrêmes. L'ECG complet part par USB vers l'interface locale.</p>
       <dl><dt>Entrée</dt><dd>Tension sur A0</dd><dt>Sortie</dt><dd>BPM, niveau d'alarme, lignes série B, A, S</dd><dt>Principe</dt><dd>Traitement en périphérie : on calcule là où naît la donnée</dd></dl>
       <button type="button" class="voir" data-etape="2">Voir dans la maquette</button>
     </article>
@@ -341,28 +341,28 @@ dialog.det::backdrop{background:rgba(13,15,17,.45)}
   </div>
 </template>
 
-<template id="t-pi" data-titre="Interface locale (à venir)" data-sous="Sur la Raspberry Pi : l'ECG complet, battement par battement" data-couleur="#2f9a52">
+<template id="t-pi" data-titre="Interface locale" data-sous="Sur la même Raspberry Pi que le serveur : l'ECG complet, page /local" data-couleur="#2f9a52">
   <div class="det-visuel">
     <div class="terminal" aria-label="Exemple de lignes reçues par le port série">
       <div class="defile">
-        <div>E,1201,108</div><div>E,1202,111</div><div>E,1203,130</div><div>E,1204,226</div><div class="b">B,90</div><div>E,1205,392</div><div>E,1206,458</div><div>E,1207,400</div><div>E,1208,213</div><div>E,1209,137</div><div>E,1210,119</div><div>E,1211,113</div><div>E,1212,110</div><div>E,1213,112</div><div>E,1214,118</div><div>E,1215,124</div>
-        <div>E,1201,108</div><div>E,1202,111</div><div>E,1203,130</div><div>E,1204,226</div><div class="b">B,90</div><div>E,1205,392</div><div>E,1206,458</div><div>E,1207,400</div><div>E,1208,213</div><div>E,1209,137</div><div>E,1210,119</div><div>E,1211,113</div><div>E,1212,110</div><div>E,1213,112</div><div>E,1214,118</div><div>E,1215,124</div>
+        <div>E,1200,108,111,130,226,392</div><div class="b">B,90</div><div>E,1205,458,400,213,137,119</div><div>E,1210,113,110,112,118,124</div><div>E,1215,108,111,130,226,392</div><div class="b">B,90</div><div>E,1220,458,400,213,137,119</div><div>E,1225,113,110,112,118,124</div>
+        <div>E,1200,108,111,130,226,392</div><div class="b">B,90</div><div>E,1205,458,400,213,137,119</div><div>E,1210,113,110,112,118,124</div><div>E,1215,108,111,130,226,392</div><div class="b">B,90</div><div>E,1220,458,400,213,137,119</div><div>E,1225,113,110,112,118,124</div>
       </div>
     </div>
-    <p style="margin:0;font-size:13px;color:var(--doux)">Format prévu : <b>E</b>,compteur,valeur pour chaque mesure (à ajouter au programme) ; <b>B</b>,bpm à chaque battement (déjà envoyé).</p>
+    <p style="margin:0;font-size:13px;color:var(--doux)"><b>E</b>,numéro, puis 5 mesures (0 à 1023) ; <b>B</b>,bpm à chaque battement.</p>
   </div>
   <div class="det-texte">
-    <h3>Rôle prévu</h3>
+    <h3>Rôle</h3>
     <p>Le cahier des charges demande une interface locale : l'ECG en direct et son historique, consultables sur place. LoRa ne peut pas transporter l'ECG ; le câble USB, si.</p>
     <h3>Comment ça marche</h3>
     <ol>
-      <li>L'Arduino enverra chaque mesure par USB, 250 lignes par seconde.</li>
-      <li>La Pi les lira, repérera les pertes grâce au compteur, et les enregistrera.</li>
-      <li>Elle servira un site local : tracé de l'ECG en direct et sur une période choisie, RSSI et SNR de la liaison.</li>
+      <li>L'Arduino envoie chaque mesure par USB : 50 lignes de 5 mesures par seconde.</li>
+      <li>La Pi les lit, repère les pertes grâce au numéro, et les garde 7 jours.</li>
+      <li>Elle sert la page /local : tracé de l'ECG en direct et sur une période choisie, RSSI et SNR de la liaison.</li>
     </ol>
     <h3>Pourquoi sur place</h3>
     <p>Une minute d'ECG pèse environ 30 000 octets : 5 000 fois plus que le résumé LoRa. Le détail reste donc local, seul l'essentiel part à distance.</p>
-    <div class="cles"><div><b>115 200</b><span>bauds sur l'USB</span></div><div><b>250</b><span>lignes par seconde</span></div><div><b>0</b><span>octet de l'ECG par radio</span></div></div>
+    <div class="cles"><div><b>56 Mo</b><span>d'ECG par jour</span></div><div><b>250</b><span>mesures par seconde</span></div><div><b>0</b><span>octet de l'ECG par radio</span></div></div>
   </div>
 </template>
 
@@ -529,7 +529,7 @@ Batterie, portée radio ou panne : à vérifier.<time>18:12</time></div>
   <h2>Vue d'ensemble</h2>
   <div class="equip">Huit équipements, deux sens de circulation</div>
   <p>Le signal du cœur monte de gauche à droite : mesuré et résumé par l'Arduino, il traverse la radio LoRa, Internet et TTN jusqu'au serveur Node-RED, qui alerte le médecin. Les seuils qu'il règle redescendent par le même chemin, en orange.</p>
-  <dl><dt>Montant</dt><dd>1 résumé de 6 octets par minute</dd><dt>Descendant</dt><dd>5 octets, au rythme des réglages</dd><dt>Local</dt><dd>L'ECG complet, par USB (à venir)</dd></dl>
+  <dl><dt>Montant</dt><dd>1 résumé de 6 octets par minute</dd><dt>Descendant</dt><dd>5 octets, au rythme des réglages</dd><dt>Local</dt><dd>ECG complet par USB, vers la Pi</dd></dl>
 </template>
 
 <script type="importmap">
@@ -689,8 +689,8 @@ Batterie, portée radio ou panne : à vérifier.<time>18:12</time></div>
       led.position.set(-1.1, 0.78, 0.75); g.add(led); g.userData.led = led;
       g.userData.antenne = new THREE.Vector3(1.15, 2.3, -0.75); g.userData.hauteur = 2.9;
     });
-    // Interface locale (à venir) : elle tournera sur la même Raspberry Pi que le serveur
-    const pi = equipement('pi', 'Interface locale (à venir)', [2], [-7.5, 0, -3.5], g => {
+    // Interface locale : dessinée à part, elle tourne sur la même Raspberry Pi que le serveur
+    const pi = equipement('pi', 'Interface locale (même Pi)', [2], [-7.5, 0, -3.5], g => {
       carte(g, 0x2f8f4a, 2.4, 1.6); puce(g, -0.3, 0, 0.6, 0.6); puce(g, 0.75, 0.3, 0.5, 0.4, 0x8c939a); puce(g, 0.75, -0.3, 0.5, 0.4, 0x8c939a);
     });
     // 4. Passerelle LoRa

@@ -89,6 +89,31 @@ const ORDRE = { bpm_nul: 0, critique: 1, alerte: 2, muet: 3, vigilance: 4, norma
   r = await appel(`/api/patients/${cible.id}/historique?debut=${fin}&fin=${debut}`, { cookie: cMed });
   noter('P3', 'Une période à l\'envers est refusée (400)', r.statut === 400, `HTTP ${r.statut}`);
 
+  // ---------- Interface locale (page /local, sujet 5.1) ----------
+  r = await appel('/local');
+  noter('L', 'La page locale répond', r.statut === 200 && /c-direct/.test(r.texte), `HTTP ${r.statut}`);
+  r = await appel('/api/local/direct');
+  noter('S3', 'Sans cookie, l\'ECG est refusé (401)', r.statut === 401, `HTTP ${r.statut}`);
+  r = await appel(`/api/local/ecg?debut=${fin}&fin=${debut}`, { cookie: cMed });
+  noter('L', 'Une période d\'ECG à l\'envers est refusée (400)', r.statut === 400, `HTTP ${r.statut}`);
+  r = await appel('/api/local/etat', { cookie: cMed });
+  noter('L', 'Le lecteur ECG répond au médecin du patient, avec la liaison LoRa', r.statut === 200 && !!r.json?.patient && r.json.lora !== undefined,
+        r.statut === 200 ? `${r.json.patient.nom}, RSSI ${r.json.lora?.rssi ?? 'aucune trame'}` : `HTTP ${r.statut} ${r.json?.erreur || ''}`);
+  if (r.json?.lecteur?.recoit) {                             // holter branché en USB (ou HOLTER_USB=simulation)
+    const source = r.json.lecteur.simulation ? 'signal simulé' : 'holter réel';
+    const d1 = (await appel('/api/local/direct', { cookie: cMed })).json;
+    await new Promise(ok => setTimeout(ok, 4000));
+    const d2 = (await appel(`/api/local/direct?depuis=${d1?.position}`, { cookie: cMed })).json;
+    const debit = (d2.position - d1.position) / 4;
+    noter('L', 'L\'ECG arrive en direct (environ 250 mesures par seconde)', d2.suite && debit > 225 && debit < 275, `${debit.toFixed(0)} par seconde, ${source}`);
+    noter('L', 'La fréquence cardiaque est mesurée directement sur l\'ECG', d2.etat.bpm > 20 && d2.etat.bpm < 250, `${d2.etat.bpm} BPM`);
+    const t = Date.now();
+    const e = (await appel(`/api/local/ecg?debut=${t - 4000}&fin=${t}`, { cookie: cMed })).json;
+    noter('L', 'L\'ECG enregistré est relu sur une période', e?.mode === 'brut' && e.blocs.length >= 2 && e.blocs[0].v.length > 100, `${e?.blocs?.length} s relues`);
+    r = await appel(`/api/local/ecg?debut=${t - 24 * 3600 * 1000}&fin=${t}`, { cookie: cMed });
+    noter('L', 'ECG de 24 h servi en moins de 3 s', r.statut === 200 && r.json?.mode === 'enveloppe' && r.duree < 3000, `${r.duree.toFixed(0)} ms, ${r.json?.resume?.enregistre_s} s d'ECG`);
+  } else console.log('  (holter non branché en USB : tests du signal ECG sautés)');
+
   // ---------- Export CSV et rapport imprimable (M7) ----------
   r = await appel(`/api/patients/${cible.id}/export.csv?debut=${debut}&fin=${fin}`, { cookie: cMed });
   const lignesCsv = r.texte.replace(/^\uFEFF/, '').trim().split(/\r?\n/);
@@ -156,6 +181,8 @@ const ORDRE = { bpm_nul: 0, critique: 1, alerte: 2, muet: 3, vigilance: 4, norma
     r = await appel(`/api/patients/${autre.id}/rapport`, { cookie: cPat });
     noter('S3', 'Ni son rapport (403)', r.statut === 403, `HTTP ${r.statut}`);
   }
+  r = await appel('/api/local/direct', { cookie: cPat });
+  noter('S3', 'Un autre patient ne voit pas l\'ECG du holter local (403)', r.statut === 403, `HTTP ${r.statut}`);
   r = await appel('/api/admin/comptes', { cookie: cPat });
   noter('S3', 'Un patient n\'a pas accès à l\'administration (403)', r.statut === 403, `HTTP ${r.statut}`);
 

@@ -19,7 +19,7 @@ L'application est un **espace web servi par Node-RED** : le médecin y suit tous
 
 **Hors périmètre**
 
-- L'ECG brut : il ne passe pas par LoRa, il reste sur l'interface locale (Raspberry Pi).
+- L'ECG brut : il ne passe pas par LoRa, il reste sur l'interface locale (Raspberry Pi), réalisée à part : page `/local`, programme `local/lecteur.js`.
 - Le diagnostic médical : l'application signale des dépassements de seuil, rien de plus.
 - La mise en production réelle (hébergement certifié de données de santé, HDS) : c'est un prototype, avec des patients fictifs.
 

@@ -93,6 +93,42 @@ rm holter-pi.db holter-pi32.tar
 
 
 # ============================================================
+#  MISE A JOUR : INTERFACE LOCALE (ECG EN DIRECT PAR USB)
+# ============================================================
+
+# ----- A. SUR LE PC, dans cmd (pas sur la Pi) ---------------
+# 1. Brancher la The Things Uno sur le PC, ouvrir le sketch dans
+#    Arduino IDE et le televerser (fleche ->).
+# 2. Envoyer les nouveaux fichiers a la Pi (.env n'est pas touche) :
+
+cd %USERPROFILE%\holter-connecte
+scp -r docker-compose.yml local node-red docker pi@raspberrypi.local:holter-connecte/
+
+# Si "raspberrypi.local" est introuvable, mettre l'adresse de la Pi a la place.
+
+# ----- B. SUR LA PI -----------------------------------------
+# Toujours SANS --build :
+
+cd ~/holter-connecte
+sudo docker compose up -d
+sudo docker compose ps
+
+# A voir apres 2 minutes : holter-nodered, holter-lecteur, holter-caddy.
+
+# ----- C. BRANCHER LE HOLTER --------------------------------
+# Debrancher la The Things Uno du PC, la brancher en USB sur la Pi, puis :
+
+sudo docker compose logs --tail 5 lecteur
+
+# A voir : "holter ouvert sur /dev/ttyACM0".
+# Dans le navigateur : se connecter, puis bouton "ECG en direct".
+# A voir : "En direct" en vert et la courbe qui avance.
+
+# Essai sans la carte (faux signal) : ajouter HOLTER_USB=simulation
+# dans .env, puis sudo docker compose up -d. L'enlever ensuite.
+
+
+# ============================================================
 #  COMMANDES UTILES ENSUITE (toujours dans ~/holter-connecte)
 # ============================================================
 

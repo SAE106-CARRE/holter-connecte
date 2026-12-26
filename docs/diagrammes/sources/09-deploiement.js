@@ -54,13 +54,16 @@ function volume(x, y, l, nom, contenu, couleur, fond, texteC) {
 }
 volume(356, 500, 150, 'caddy-data', 'autorité + certificats', C.violet, C.violetFond, C.violetTexte);
 volume(530, 500, 150, 'caddy-config', 'configuration', C.violet, C.violetFond, C.violetTexte);
-volume(870, 500, 220, 'holter-data → /data', 'holter.db · flows.json', C.vert, C.vertFond, C.vertTexte);
+volume(700, 500, 160, 'holter-data', 'holter.db · flows.json', C.vert, C.vertFond, C.vertTexte);
+conteneur(884, 478, 226, 118, 'holter-lecteur', 'même image, lecteur.js', C.vert, C.vertFond, C.vertTexte, [
+  '• lit l\'ECG par USB',
+  '• volume ecg-data : 7 jours'
+]);
 d.chemin('M430,444 V498', { couleur: C.violet, fleche: false, ep: 1.6, tirets: true });
 d.chemin('M605,444 V498', { couleur: C.violet, fleche: false, ep: 1.6, tirets: true });
-d.chemin('M980,444 V498', { couleur: C.vert, fleche: false, ep: 1.6, tirets: true });
-d.texte(776, 545, 'volumes nommés :', { taille: 12, couleur: C.doux, ancre: 'middle' });
-d.texte(776, 562, 'les données survivent', { taille: 12, couleur: C.doux, ancre: 'middle' });
-d.texte(776, 579, 'à docker compose down', { taille: 12, couleur: C.doux, ancre: 'middle' });
+d.chemin('M835,444 V500', { couleur: C.vert, fleche: false, ep: 1.6, tirets: true });
+d.chemin('M1000,446 V476', { couleur: C.vert, ep: 2, debut: true });
+d.texte(356, 612, 'Volumes nommés : les données survivent à docker compose down.', { taille: 12, couleur: C.doux });
 
 // Fichier .env
 d.add(`<path d="M1000,650 h150 l18,18 v92 h-168 z" fill="${C.ambreFond}" stroke="${C.ambre}" stroke-width="1.8"/>`);
@@ -98,14 +101,14 @@ d.chemin('M1144,250 H1200 V218 H1246', { couleur: C.bleu, ep: 2.2, debut: true }
 d.etiquette(1200, 196, 'sortant', { taille: 11.5, couleur: C.bleuTexte });
 d.chemin('M1144,330 H1200 V360 H1246', { couleur: C.ambre, ep: 2.2 });
 
-// Futur : interface locale
-acteur(1246, 470, 230, 110, 'Interface locale', ['sur la même Raspberry Pi', 'holter en USB : /dev/ttyACM0', '(à faire)'], C.gris, C.grisFond, C.gris);
-d.add(`<rect x="1246" y="470" width="230" height="110" rx="12" fill="none" stroke="${C.gris}" stroke-width="1.8" stroke-dasharray="6 5"/>`);
-d.chemin('M1170,525 H1246', { couleur: C.gris, ep: 1.6, tirets: true, fleche: false });
+// Holter branché en USB : l'interface locale
+acteur(1246, 485, 230, 96, 'Holter branché en USB', ['The Things Uno, /dev/ttyACM0', 'ECG : 250 mesures par seconde'], C.rouge, C.rougeFond, C.rougeTexte);
+d.chemin('M1246,533 H1112', { couleur: C.rouge, ep: 2.4 });
+d.etiquette(1200, 520, 'USB', { taille: 12, couleur: C.rougeTexte });
 
 // Légende
 d.texte(24, 820, 'Pourquoi :', { taille: 13, gras: 700 });
 d.texte(100, 820, 'un seul fichier décrit tout le serveur, sur le PC comme sur la Raspberry Pi (image compilée sur le PC pour armv7) ; les mots de passe et le cookie ne circulent jamais en clair sur le réseau.', { taille: 13, couleur: C.ligne });
-d.texte(24, 846, 'Node-RED n\'est joignable depuis le réseau que par Caddy : son port 1880 n\'est publié que sur 127.0.0.1.', { taille: 13, couleur: C.ligne });
+d.texte(24, 846, 'Node-RED n\'est joignable depuis le réseau que par Caddy : son port 1880 n\'est publié que sur 127.0.0.1. Le lecteur ECG n\'a aucun port publié.', { taille: 13, couleur: C.ligne });
 
 module.exports = d.svg();

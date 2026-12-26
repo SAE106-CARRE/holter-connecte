@@ -36,3 +36,6 @@ rapport/*.toc
 # Image Docker exportée pour la Raspberry Pi
 *.tar
 .env.avant
+
+# Environnement Python local
+.venv/

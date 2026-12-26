@@ -2,7 +2,7 @@
 'use strict';
 const { C, Dessin } = require('./lib');
 
-const d = new Dessin(1500, 950);
+const d = new Dessin(1500, 1000);
 d.texte(28, 42, 'Avancement du projet', { taille: 22, gras: 700 });
 d.texte(298, 42, 'état au 26 décembre 2026', { taille: 15, couleur: C.doux });
 
@@ -22,14 +22,15 @@ const colonnes = [
     ['Déc.', 'Export CSV et rapport PDF d\'un patient'],
     ['Déc.', 'Page administrateur : comptes, affectations'],
     ['Déc.', 'Journal d\'audit, changement de mot de passe'],
-    ['Déc.', 'Recette automatique : 64 tests sur 64'],
-    ['Déc.', 'Serveur sur la Raspberry Pi 2 (image 32 bits)']
+    ['Déc.', 'Recette automatique : 73 tests sur 73'],
+    ['Déc.', 'Serveur sur la Raspberry Pi 2 (image 32 bits)'],
+    ['Déc.', 'Interface locale : ECG en direct et enregistré']
   ] },
   { x: 516, l: 470, titre: 'En cours', c: C.bleu, f: C.bleuFond, t: C.bleuTexte, items: [
-    ['Matériel', 'Holter réel : join OTAA (réception radio)']
+    ['Matériel', 'Holter réel : join OTAA (réception radio)'],
+    ['Matériel', 'Interface locale : essai avec la carte branchée']
   ] },
   { x: 1004, l: 470, titre: 'À faire', c: C.ambre, f: C.ambreFond, t: C.ambreTexte, items: [
-    ['Sujet', 'Interface locale : ECG en direct sur la Pi'],
     ['Déploiement', 'Recette complète sur la Raspberry Pi'],
     ['Mesures', 'Précision du BPM et délai des seuils sur le banc'],
     ['Idée', 'Acquittement des alertes depuis Telegram'],
@@ -63,7 +64,7 @@ function barre(y, nom, fait, total) {
   d.texte(fait ? x0 + l * fait / total / 2 : x0 + 14, y + 18, `${fait} / ${total}`, { taille: 13, gras: 700, couleur: fait ? '#fff' : C.ambreTexte, ancre: fait ? 'middle' : 'start' });
 }
 barre(by - 30, 'Interface distante', 4, 4);
-barre(by + 8, 'Interface locale', 0, 5);
+barre(by + 8, 'Interface locale', 5, 5);
 d.texte(516, by + 64, 'Le reste (plusieurs patients, trois rôles, exports, alertes Telegram, sécurité, Docker, HTTPS) va au-delà du sujet.', { taille: 12.5, couleur: C.doux });
 
 module.exports = d.svg();
