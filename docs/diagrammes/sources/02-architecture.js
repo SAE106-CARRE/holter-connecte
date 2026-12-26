@@ -51,7 +51,7 @@ d.lignes(1245, 382, ['SQLite', 'holter.db'], { taille: 13, premierGras: true, co
 bloc(1340, 336, 130, 88, ['Caddy', 'proxy HTTPS'], C.violet, C.violetFond, C.violetTexte);
 d.chemin('M1245,287 V333', { debut: true, ep: 2 });
 d.chemin('M1405,334 V287', { couleur: C.violet, debut: true, ep: 2 });
-bloc(1180, 466, 290, 78, ['Lecteur ECG : interface locale', 'ECG complet, gardé 7 jours (ecg.db)', 'page /local, servie par Node-RED'], ...vert);
+bloc(1180, 466, 290, 78, ['Lecteur ECG : interface locale', 'ECG complet, gardé 7 jours (ecg.db)', 'affiché dans la fiche du patient'], ...vert);
 d.chemin('M1325,287 V464', { debut: true, ep: 2 });
 d.chemin('M420,305 V505 H1178', { couleur: C.rouge, ep: 2.4 });
 d.etiquette(760, 492, 'USB : ECG complet, 250 mesures par seconde', { couleur: C.rougeTexte });

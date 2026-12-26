@@ -22,20 +22,21 @@ const colonnes = [
     ['Déc.', 'Export CSV et rapport PDF d\'un patient'],
     ['Déc.', 'Page administrateur : comptes, affectations'],
     ['Déc.', 'Journal d\'audit, changement de mot de passe'],
-    ['Déc.', 'Recette automatique : 91 tests sur 91'],
+    ['Déc.', 'Recette automatique : 94 tests sur 94'],
     ['Déc.', 'Serveur sur la Raspberry Pi 2 (image 32 bits)'],
-    ['Déc.', 'Interface locale : ECG en direct et enregistré'],
+    ['Déc.', 'ECG dans la fiche : direct et enregistré'],
     ['Déc.', 'Sécurité : CSP, essais par adresse, sauvegarde'],
     ['Déc.', 'Telegram : prise en charge, rappels, /statut']
   ] },
   { x: 516, l: 470, titre: 'En cours', c: C.bleu, f: C.bleuFond, t: C.bleuTexte, items: [
     ['Matériel', 'Holter réel : join OTAA (réception radio)'],
-    ['Matériel', 'Interface locale : essai avec la carte branchée']
+    ['Matériel', 'ECG par USB : essai avec la carte branchée']
   ] },
   { x: 1004, l: 470, titre: 'À faire', c: C.ambre, f: C.ambreFond, t: C.ambreTexte, items: [
     ['Déploiement', 'Recette complète sur la Raspberry Pi'],
-    ['Mesures', 'Précision du BPM et délai des seuils sur le banc'],
+    ['Mesures', 'Délai des seuils et liaison radio avec la carte'],
     ['Déploiement', 'Bot : essai avec le vrai Telegram'],
+    ['Mesures', 'Détecteur : ondes T comptées en trop (IVR)'],
     ['Idée', 'Second facteur (médecin, administrateur)'],
     ['Idée', 'Recette à chaque push (intégration continue)'],
     ['Idée', 'Autonomie sur batterie, vrai capteur AD8232']

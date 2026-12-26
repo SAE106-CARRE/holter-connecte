@@ -6,8 +6,8 @@ net à tout zoom, accepté par Word et par LaTeX avec le paquet svg)
 
 01-cas-utilisation      Diagramme de cas d'utilisation. Toutes les fonctions sont réalisées, interface locale comprise.
 02-architecture         Architecture du système : du capteur au médecin. Serveur sur la Raspberry Pi 2 (Docker : Caddy, Node-RED 5, SQLite),
-                        ECG complet par USB vers l'interface locale, avec le chemin retour des seuils (pointillés bleus).
-03-sequence-mesure-alerte  Diagramme de séquence : traitement d'une mesure, de l'Arduino à l'alerte Telegram.
+                        ECG complet par USB vers le lecteur, affiché dans la fiche du patient, avec le chemin retour des seuils (pointillés bleus).
+03-sequence-mesure-alerte  Diagramme de séquence : traitement d'une mesure, de l'Arduino à l'alerte Telegram et à sa prise en charge.
 04-sequence-seuils      Diagramme de séquence : réglage des seuils à distance et accusé d'application (cfg_ver).
 05-etats-alarme         Diagramme d'états des niveaux d'alarme calculés par l'Arduino, avec l'hystérésis au retour.
 06-activite-detection   Diagramme d'activité : boucle de mesure et de détection des battements (250 Hz).
@@ -27,7 +27,8 @@ Les diagrammes ont un source : docs/diagrammes/sources/NN-nom.js (un module par 
 Pour les régénérer (SVG et PNG dans docs/diagrammes, PDF vectoriel dans rapport/images) :
     node docs/diagrammes/sources/generer.js          (tous ; Google Chrome doit être installé)
     node docs/diagrammes/sources/generer.js 07 09    (seulement ceux qui commencent par 07 ou 09)
-Les diagrammes 03 à 06 n'ont pas encore de source : ils sont à modifier directement en SVG.
+Les diagrammes 01 et 03 ont leur SVG pour source : modifier le SVG, puis lancer generer.js 01 ou 03.
+Les diagrammes 04 à 06 n'ont pas de source : ils sont à modifier directement en SVG.
 
 Schéma 3D (dossier docs/schema-3d/captures)
 
@@ -48,9 +49,9 @@ Refaire les 9 captures : node docs/schema-3d/capturer.js, puis copier 3d-etape-0
 Captures des pages (dossier docs/captures, données de patients virtuels)
 
 page-connexion-telephone   Page de connexion sur téléphone.
-page-medecin               Espace médecin : patients triés par gravité, fiche, règle des seuils.
+page-medecin               Espace médecin : patients triés par gravité, fiche, ECG en direct (simulé), règle des seuils.
 page-medecin-complete      Espace médecin, page entière (graphiques, épisodes, accès du patient).
-page-locale                Interface locale : ECG en direct et enregistré, BPM, RSSI et SNR (signal simulé, valeurs radio d'essai).
-page-patient               Espace patient : ses seules données, seuils en lecture seule.
+page-ecg-enregistre        ECG enregistré dans la fiche du patient : une heure, détail de 10 s et BPM (patient virtuel, ECG simulé).
+page-patient               Espace patient : ses seules données, ECG en direct, seuils en lecture seule.
 page-patient-complete      Espace patient, page entière.
 page-patient-telephone     Espace patient sur téléphone (exigence N4).

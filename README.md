@@ -19,12 +19,12 @@ Un holter mesure le rythme cardiaque, détecte les anomalies sur place et envoie
 | Serveur (Node-RED) | Ingestion et rattachement au patient, base SQLite, alertes Telegram sans le nom du patient (anti-spam, holter muet, retour à la normale), **bouton « Je prends en charge »**, rappels, commande `/statut`, sauvegarde chiffrée chaque nuit, API avec contrôle d'accès sur chaque route |
 | Page médecin `/medecin` | Cartes des patients triées par gravité avec cœur animé, fiche détaillée, graphiques avec zones de seuils, épisodes d'alerte, messages envoyés, réglage des seuils (« envoyé » puis « appliqué »), prise en charge des alertes, création de l'accès du patient, **export CSV** et **rapport PDF** de la période affichée |
 | Page patient `/patient` | Son cœur animé, ses dernières valeurs, son historique, ses alertes et la qualité de sa liaison radio, en lecture seule ; export de ses propres données (CSV, rapport) |
-| Interface locale `/local` | ECG complet du holter branché en USB sur la Raspberry Pi : tracé en direct, ECG enregistré sur une période choisie (7 jours conservés), BPM battement par battement, RSSI et SNR |
+| ECG du patient (interface locale) | Sur la fiche, sous le cœur animé : ECG complet du holter branché en USB sur la Raspberry Pi, en direct ou enregistré sur une période choisie (7 jours conservés) ; ECG simulé pour les patients virtuels |
 | Administration `/admin` | Comptes médecins, patients et leur holter, affectation du médecin référent, réinitialisation, déblocage et désactivation des comptes, journal d'audit (qui a fait quoi, exports compris) |
 | Rapport `/rapport` | Rapport imprimable d'une période (synthèse, courbe, temps par niveau, épisodes d'alerte, résumé par jour), à enregistrer en PDF pour le dossier médical |
 | Démonstration | Générateur de patients virtuels (désactivé par défaut) : faux uplinks au format TTN, qui suivent exactement le chemin des vrais |
 | Comptes | Chacun change son mot de passe (bouton « Mot de passe ») ; les mots de passe provisoires sont générés par le serveur, affichés une seule fois et à changer à la première connexion |
-| Recette | Script automatique `tests/recette.js` (91 tests avec `ADMIN_MDP`, 74 sans ; un de moins avec `--rapide`, quatre de moins si aucun holter n'est branché en USB), test du bot `tests/telegram.js` (17 tests, avec un faux serveur Telegram) et checklist [RECETTE.md](RECETTE.md) |
+| Recette | Script automatique `tests/recette.js` (94 tests avec `ADMIN_MDP`, 77 sans ; un de moins avec `--rapide`, cinq de moins si aucun holter n'est branché en USB), test du bot `tests/telegram.js` (17 tests, avec un faux serveur Telegram) et checklist [RECETTE.md](RECETTE.md) |
 
 ## Contenu du dépôt
 
@@ -41,6 +41,7 @@ recuperer-sauvegarde.cmd Copie sur le PC les sauvegardes chiffrées de la Raspbe
 outils/                  restaurer-sauvegarde.js : déchiffre et contrôle une sauvegarde
 tests/recette.js         Recette automatique de l'API et des droits d'accès
 tests/telegram.js        Test du bot Telegram avec un faux serveur Telegram
+tests/banc-bpm.js        Précision du BPM : détecteur du holter rejoué sur les enregistrements du simulateur
 docs/cahier-des-charges.md   Cahier des charges de l'application (exigences C, M, P, A, D, T, S, N)
 docs/guide-de-realisation.md Guide de réalisation du projet et pistes d'amélioration
 docs/diagrammes/         Diagrammes UML et d'architecture (PNG et SVG)
@@ -192,9 +193,9 @@ Après une modification des flows, copier `node-red/flows.json` sur la Pi puis `
 
 1. Téléverser le sketch à jour sur la The Things Uno (il envoie l'ECG quand la Pi le demande).
 2. Brancher la carte en USB sur la Raspberry Pi. Le conteneur `holter-lecteur` la trouve tout seul, même branchée après le démarrage ; le PicoECG-Sim est ignoré s'il est branché aussi.
-3. Se connecter, puis « ECG en direct » (ou `https://raspberrypi.local/local`). Seuls le médecin du patient, ce patient et l'administrateur y ont accès.
+3. Se connecter et ouvrir la fiche du patient de ce holter : l'ECG est sous le cœur animé, « En direct » ou « Enregistré ». Seuls le médecin du patient, ce patient et l'administrateur y ont accès.
 
-- Sans matériel : `HOLTER_USB=simulation` dans `.env`, puis `docker compose up -d`. La page affiche alors « Signal simulé ».
+- Sans matériel : `HOLTER_USB=simulation` dans `.env`, puis `docker compose up -d`. La fiche affiche alors « ECG simulé ». Les patients virtuels, eux, ont toujours un ECG simulé, sans aucun réglage.
 - Docker Desktop sous Windows ne donne pas accès aux ports USB : sur le PC, seule la simulation fonctionne.
 - L'ECG est gardé `HOLTER_ECG_JOURS` jours (7 par défaut, environ 56 Mo par jour) dans le volume `ecg-data`, séparé de la base principale.
 - En cas de problème : `docker compose logs lecteur`.
@@ -271,7 +272,8 @@ Le script vérifie la connexion, les sessions, les droits d'accès (un patient n
 
 - Le certificat HTTPS vient d'une autorité locale (Caddy) : chaque appareil doit lui faire confiance une fois. Avec un nom de domaine public, Caddy obtiendrait un certificat Let's Encrypt reconnu partout.
 - Le signal vient d'un simulateur ; il reste à valider la détection avec un vrai capteur AD8232.
-- L'interface locale a été testée avec un signal simulé et un faux port série ; l'essai avec la carte branchée sur la Raspberry Pi reste à faire.
+- Le détecteur compte parfois une onde T haute comme un battement (rythme idioventriculaire : 54 BPM au lieu de 36, voir `tests/banc-bpm.js`).
+- L'ECG par USB a été testé avec un signal simulé et un faux port série ; l'essai avec la carte branchée sur la Raspberry Pi reste à faire.
 - Sécurité, à améliorer : pas de second facteur, base et `.env` non chiffrés sur la carte SD, pas de durée de conservation des mesures ; le rythme cardiaque passe toujours par Telegram, avec un simple numéro de patient ; la politique de contenu autorise encore les styles écrits dans la page.
 - Le bot a été testé avec un faux serveur Telegram ; toute personne de la discussion Telegram peut prendre une alerte en charge, sous son nom Telegram.
 - Pistes : estimation de l'autonomie sur batterie, recette lancée à chaque modification (intégration continue).

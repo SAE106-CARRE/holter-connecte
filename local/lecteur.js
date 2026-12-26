@@ -3,7 +3,7 @@
 //   holter (USB) ──► lecteur.js ──► ecg.db (SQLite)
 //                        └──► petite API HTTP, joignable seulement par Node-RED
 //
-// Node-RED sert la page /local, vérifie la session et le droit sur le patient, puis interroge
+// Node-RED affiche l'ECG dans la fiche du patient, vérifie la session et le droit sur le patient, puis interroge
 // ce programme. Rien n'est publié sur le réseau : pas de contrôle d'accès à refaire ici.
 //
 // Aucune dépendance à installer : Node 22 contient SQLite (node:sqlite).

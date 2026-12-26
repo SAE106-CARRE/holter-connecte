@@ -121,7 +121,8 @@ sudo docker compose ps
 sudo docker compose logs --tail 5 lecteur
 
 # A voir : "holter ouvert sur /dev/ttyACM0".
-# Dans le navigateur : se connecter, puis bouton "ECG en direct".
+# Dans le navigateur : se connecter et ouvrir la fiche du patient :
+# son ECG est sous le coeur.
 # A voir : "En direct" en vert et la courbe qui avance.
 
 # Essai sans la carte (faux signal) : ajouter HOLTER_USB=simulation

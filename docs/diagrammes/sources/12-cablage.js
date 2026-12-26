@@ -87,7 +87,7 @@ d.etiquette(1380, 524, 'montant 6 o, descendant 5 o', { couleur: C.rougeTexte, t
 
 // ---------- Raspberry Pi : le serveur, relié par Internet ----------
 carte(1240, 590, 280, 140, C.sarcelle, C.sarcelleFond);
-d.lignes(1380, 626, ['Raspberry Pi 2 : le serveur', 'Docker : Caddy, Node-RED, SQLite', 'résumés par TTN (alertes, pages)', 'ECG complet par USB (page /local)'], { taille: 13, premierGras: true, couleur: C.sarcelleTexte });
+d.lignes(1380, 626, ['Raspberry Pi 2 : le serveur', 'Docker : Caddy, Node-RED, SQLite', 'résumés par TTN (alertes, pages)', 'ECG complet par USB (fiche du patient)'], { taille: 13, premierGras: true, couleur: C.sarcelleTexte });
 borne(1240, 700, '', C.bleu, 'd');
 d.chemin('M1470,310 H1550 V660 H1524', { couleur: C.sarcelle, ep: 2.4, tirets: true });
 d.etiquette(1540, 440, 'Internet, TTN', { couleur: C.sarcelleTexte, taille: 12 });

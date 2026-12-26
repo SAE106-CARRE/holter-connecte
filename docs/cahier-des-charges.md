@@ -19,7 +19,7 @@ L'application est un **espace web servi par Node-RED** : le médecin y suit tous
 
 **Hors périmètre**
 
-- L'ECG brut : il ne passe pas par LoRa, il reste sur l'interface locale (Raspberry Pi), réalisée à part : page `/local`, programme `local/lecteur.js`.
+- L'ECG brut : il ne passe pas par LoRa, il reste sur l'interface locale (Raspberry Pi), lu en USB par `local/lecteur.js` et affiché dans la fiche du patient (M8, P7).
 - Le diagnostic médical : l'application signale des dépassements de seuil, rien de plus.
 - La mise en production réelle (hébergement certifié de données de santé, HDS) : c'est un prototype, avec des patients fictifs.
 
@@ -69,6 +69,7 @@ Chaque exigence a un identifiant, repris dans la recette (section 9) et dans le 
 | M5 | Sur la fiche : réglage des seuils bas/haut (niveaux 1 et 3), avec l'état « envoyé » puis « appliqué » | 1 |
 | M6 | Bandeau d'alerte en haut de page dès qu'un de ses patients passe en niveau 2 ou 3 | 2 |
 | M7 | Export de la période affichée (31 jours au plus) : **CSV** des mesures pour un tableur, et **rapport imprimable** (synthèse, courbe, temps par niveau, épisodes d'alerte, résumé par jour) à enregistrer en PDF pour le dossier médical | 2 |
+| M8 | **ECG du patient** sur sa fiche, sous le cœur et au-dessus des seuils : en direct, et enregistré sur une période choisie. Holter réel : signal complet reçu par USB ; patient virtuel : signal simulé, au rythme de sa mesure et marqué « ECG simulé » ; sinon, un message explique pourquoi il n'y a pas de tracé | 1 |
 
 **Page patient (P)**
 
@@ -80,6 +81,7 @@ Chaque exigence a un identifiant, repris dans la recette (section 9) et dans le 
 | P4 | Liste des alertes de la période choisie : date, niveau, BPM | 1 |
 | P5 | Qualité de la liaison : RSSI, SNR et SF du dernier message, et leur évolution sur la période | 1 |
 | P6 | Le patient télécharge ses propres données (CSV, rapport) : droit d'accès et de portabilité du RGPD | 2 |
+| P7 | Son propre ECG, au même endroit que sur la page du médecin, en direct et enregistré ; 403 pour celui d'un autre patient | 1 |
 
 **Administration (G)**
 
@@ -320,6 +322,7 @@ Données et pages :
 - [ ] RSSI, SNR et SF visibles sur les deux pages (P5)
 - [ ] « Export CSV » télécharge les mesures de la période, lisibles dans Excel ; « Rapport PDF » s'imprime sur une page A4 (M7)
 - [ ] Le patient exporte ses propres données, pas celles d'un autre (P6, S3)
+- [ ] L'ECG s'affiche sous le cœur, en direct puis enregistré, pour un patient virtuel et pour le holter branché en USB (M8, P7)
 - [ ] Un seuil modifié par le médecin passe de « envoyé » à « appliqué », et l'alarme de la carte change (M5)
 - [ ] Avec 2 patients virtuels actifs, le médecin voit 3 cartes triées par gravité (D3, M2)
 - [ ] Les pages s'affichent correctement sur téléphone (N4)

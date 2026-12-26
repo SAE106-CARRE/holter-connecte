@@ -59,13 +59,14 @@ Avant : sketch à jour téléversé, holter branché en USB sur la Raspberry Pi,
 
 | ✔ | Test | Comment | Preuve |
 |---|---|---|---|
-| ☐ | `/local` affiche « En direct » et la courbe défile | auto (250 mesures par seconde) + navigateur | vidéo |
-| ☐ | Le BPM de `/local` correspond au fichier rejoué par le simulateur | auto (présence) + navigateur | capture |
+| ☐ | La fiche du patient affiche son ECG sous le cœur, « En direct », et la courbe défile | auto (250 mesures par seconde) + navigateur | vidéo |
+| ☐ | Le BPM affiché sous l'ECG correspond au fichier rejoué par le simulateur | auto (présence) + navigateur | capture |
 | ☐ | Une période choisie affiche l'ECG enregistré ; un clic montre le détail | auto + navigateur | capture |
-| ☐ | RSSI et SNR visibles sur `/local` | auto + navigateur | capture |
+| ☐ | RSSI et SNR visibles sur la même fiche | auto + navigateur | capture |
+| ☐ | Un patient virtuel a un ECG simulé, au rythme de son cœur animé | auto (nombre de battements comparé au BPM) + navigateur | capture |
 | ☐ | Pendant un envoi LoRa (une fois par minute), la courbe n'a pas de trou et « Mesures perdues » reste proche de 0 % | manuel | vidéo |
 | ☐ | Câble USB débranché : « Holter débranché » ; rebranché : la courbe revient seule | manuel | vidéo |
-| ☐ | Un autre patient reçoit 403 sur `/api/local/…` | auto | sortie du script |
+| ☐ | Un autre patient reçoit 403 sur `/api/patients/<id>/ecg` | auto | sortie du script |
 
 ## Exigences complémentaires vérifiées par le script
 
@@ -74,13 +75,15 @@ Avant : sketch à jour téléversé, holter branché en USB sur la Raspberry Pi,
 | S2 | Cookie HttpOnly et SameSite=Strict ; jeton inventé refusé ; réponse du mot de passe provisoire non mise en cache |
 | S3 | Le patient ne reçoit que sa fiche ; 403 sur l'historique d'un autre, sur les messages Telegram, sur les seuils, sur la prise en charge d'une alerte et sur la création de compte |
 | C4 | Compte inexistant : même réponse qu'un vrai ; 20 essais ratés bloquent l'adresse ; 12 essais simultanés n'en font examiner que 5 ; en HTTPS, inventer une adresse ne contourne rien |
-| S12 | Les six pages envoient une `Content-Security-Policy` sans `unsafe` pour les scripts, avec la bonne empreinte |
+| S12 | Les cinq pages envoient une `Content-Security-Policy` sans `unsafe` pour les scripts, avec la bonne empreinte |
 | S8 | Seuils dans le désordre ou hors de 30–220 refusés (400) |
 | N3 | Historique de 24 h servi en moins de 1 s |
 | N6 | Liste servie en moins de 1 s (à lancer avec 20 patients virtuels) |
 | D2 | Manuel : onglet 2, « Test : holter inconnu » : ligne « Holter inconnu » dans le journal, aucune erreur |
 
 ## Résultat de référence
+
+27 décembre 2026, avec l'ECG dans la fiche du patient (M8, P7), image 32 bits en émulation sur le PC, base neuve, signal simulé : **94 tests sur 94 réussis** (historique de 24 h en 117 ms, mesure disponible 0,7 s après sa réception). En HTTPS à travers Caddy : 90 sur 90 en mode `--rapide`. Sans `ADMIN_MDP` : 76 sur 76 en mode `--rapide`.
 
 26 décembre 2026, avec le bot Telegram et la désactivation de compte (T10 à T12, S14, G6), image 32 bits en émulation sur le PC, base neuve, signal simulé : **91 tests sur 91 réussis** (historique de 24 h en 104 ms, mesure disponible 0,9 s après sa réception). En HTTPS à travers Caddy : 87 sur 87 en mode `--rapide`. Bot (`tests/telegram.js`, faux serveur Telegram) : **17 sur 17**. Une base de la version précédente a été mise à jour sans perte. Reste à essayer avec le vrai Telegram, sur la Pi.
 

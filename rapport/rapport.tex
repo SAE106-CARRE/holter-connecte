@@ -50,9 +50,9 @@
 %% Informations générales
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \major{Master d'Informatique}
-\specialization{\aCompleter{parcours}}
-\course{\aCompleter{nom de l'UE}}
-\subcourse{Application IoT}
+\specialization{Parcours Syrius}
+\course{IoT et Cloud : proposer une architecture \\ permettant de collecter et d'analyser \\ les données du cloud}
+\subcourse{AMS Application IoT et Edge Computing (S-E06-3095)}
 
 \title{Holter connecté}
 \subtitle{Surveillance du rythme cardiaque sur LoRaWAN}
@@ -62,10 +62,10 @@
 }
 
 \advisor[Responsables]{
-	\aCompleter{responsable(s) de l'UCE}
+	Eric Zouania \\ Marc Silanus
 }
 
-\summary{Ce rapport présente le prototype de holter connecté réalisé dans l'UCE Application IoT. Une carte The Things Uno lit un électrocardiogramme simulé à 250~Hz, détecte les battements, calcule la fréquence cardiaque et classe la situation en quatre niveaux d'alarme. Elle envoie un résumé de 6 octets par LoRaWAN au réseau The Things Network, puis à un serveur Node-RED. Ce serveur enregistre les mesures dans une base SQLite, prévient le médecin sur Telegram, où il prend l'alerte en charge d'un bouton, et sert deux espaces web protégés : celui du médecin, qui suit plusieurs patients et règle leurs seuils d'alarme à distance, et celui du patient, qui ne voit que ses propres données. Une interface locale affiche l'ECG complet, reçu par USB, en direct et sur une période choisie. Le serveur tourne dans des conteneurs Docker, derrière un proxy HTTPS ; il a été installé sur un Raspberry Pi~2. Le rapport justifie les choix de conception (traitement embarqué, trame binaire, budget de temps d'antenne, contrôle d'accès), décrit la réalisation, présente les tests et leurs résultats, puis fait le bilan de la conformité au sujet.}
+\summary{Ce rapport présente le prototype de holter connecté réalisé dans l'UCE Application IoT. Une carte The Things Uno lit un électrocardiogramme simulé à 250~Hz, détecte les battements, calcule la fréquence cardiaque et classe la situation en quatre niveaux d'alarme. Elle envoie un résumé de 6 octets par LoRaWAN au réseau The Things Network, puis à un serveur Node-RED. Ce serveur enregistre les mesures dans une base SQLite, prévient le médecin sur Telegram, où il prend l'alerte en charge d'un bouton, et sert deux espaces web protégés : celui du médecin, qui suit plusieurs patients et règle leurs seuils d'alarme à distance, et celui du patient, qui ne voit que ses propres données. La fiche de chaque patient affiche aussi son ECG complet, reçu par USB, en direct et sur une période choisie. Le serveur tourne dans des conteneurs Docker, derrière un proxy HTTPS ; il a été installé sur un Raspberry Pi~2. Le rapport justifie les choix de conception (traitement embarqué, trame binaire, budget de temps d'antenne, contrôle d'accès), décrit la réalisation, présente les tests et leurs résultats, puis fait le bilan de la conformité au sujet.}
 
 \addbibresource{bibliographie.bib}
 
@@ -144,7 +144,7 @@ Le sujet ne parle que d'un patient. Or un médecin suit en pratique plusieurs pa
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \subsection{Cahier des charges}
 \label{sec:CahierCharges}
-Avant de développer la partie serveur, nous avons rédigé un cahier des charges : 64 exigences, réparties en neuf familles (Table~\ref{tab:exigences}). Chaque exigence a une priorité : la priorité~1 couvre le sujet, la priorité~2 améliore le prototype. La recette automatique (Section~\ref{sec:Recette}) vérifie ces exigences une à une.
+Avant de développer la partie serveur, nous avons rédigé un cahier des charges : 66 exigences, réparties en neuf familles (Table~\ref{tab:exigences}). Chaque exigence a une priorité : la priorité~1 couvre le sujet, la priorité~2 améliore le prototype. La recette automatique (Section~\ref{sec:Recette}) vérifie ces exigences une à une.
 
 \begin{table}[htb!]
 	\centering
@@ -154,8 +154,8 @@ Avant de développer la partie serveur, nous avons rédigé un cahier des charge
 		\textbf{Domaine} & \multicolumn{2}{l}{\textbf{Exigences}} & \textbf{Exemple} \\
 		\midrule
 		Connexion & 4 & \jauge{4}{14}{fgRed} & 5 essais ratés par compte et par adresse \\
-		Page médecin & 7 & \jauge{7}{14}{fgRed} & Patients triés par gravité \\
-		Page patient & 6 & \jauge{6}{14}{fgRed} & Historique entre deux dates choisies \\
+		Page médecin & 8 & \jauge{8}{14}{fgRed} & Patients triés par gravité \\
+		Page patient & 7 & \jauge{7}{14}{fgRed} & Historique entre deux dates choisies \\
 		Cœur animé & 4 & \jauge{4}{14}{fgRed} & Un battement dure $60/f$ secondes \\
 		Données et démonstration & 3 & \jauge{3}{14}{fgRed} & Un holter inconnu est ignoré sans erreur \\
 		Alertes Telegram & 12 & \jauge{12}{14}{fgRed} & Un bouton pour prendre l'alerte en charge \\
@@ -163,7 +163,7 @@ Avant de développer la partie serveur, nous avons rédigé un cahier des charge
 		Non fonctionnelles & 8 & \jauge{8}{14}{fgRed} & Affichage moins de 10~s après réception \\
 		Administration & 6 & \jauge{6}{14}{fgRed} & Affecter un patient à son médecin \\
 		\midrule
-		\textbf{Total} & \textbf{64} & & \\
+		\textbf{Total} & \textbf{66} & & \\
 		\bottomrule
 	\end{tabular}
 	\caption[Familles d'exigences]{Familles d'exigences du cahier des charges, avec un exemple pour chacune ($f$ désigne la fréquence cardiaque en BPM).}
@@ -272,7 +272,7 @@ Trois conclusions en découlent.
 \begin{itemize}
 	\item Une trame par minute dépasse la limite dès SF7 (74~s par jour). Ce rythme n'est donc utilisé que pendant les séances et la démonstration : 3~h d'utilisation consomment environ 9~s.
 	\item En usage réel, le holter envoie une trame toutes les 15~minutes (4,9~s par jour en SF7). La période est une constante du programme, et le serveur la connaît par une variable d'environnement : passer d'un mode à l'autre ne demande aucune autre modification.
-	\item Loin de la passerelle, le réseau impose un facteur d'étalement plus élevé. Dès SF10, même 15~minutes ne suffisent plus. Un holter réel devrait adapter sa période au facteur d'étalement employé. Sur notre banc, la liaison mesurée est très bonne (SF7, Section~\ref{sec:MesuresBanc}).
+	\item Loin de la passerelle, le réseau impose un facteur d'étalement plus élevé. Dès SF10, même 15~minutes ne suffisent plus. Un holter réel devrait adapter sa période au facteur d'étalement employé. Le programme du holter émet aujourd'hui toujours en SF7.
 \end{itemize}
 
 
@@ -461,7 +461,7 @@ Une fois la bonne clé en place, la console de TTN montrait \og Accept join-requ
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \subsection{Serveur Node-RED}
 \label{sec:Serveur}
-Le serveur compte 371 nœuds répartis en treize onglets, un par fonction : base, ingestion, alertes Telegram, authentification, API, page médecin, seuils à distance, page patient, patients virtuels, administration, interface locale, sauvegarde, bot Telegram. Chaque onglet contient des boutons de test, qui vérifient une étape sans matériel : simuler un uplink, une alerte, un holter inconnu, etc.
+Le serveur compte 368 nœuds répartis en treize onglets, un par fonction : base, ingestion, alertes Telegram, authentification, API, page médecin, seuils à distance, page patient, patients virtuels, administration, ECG des patients, sauvegarde, bot Telegram. Chaque onglet contient des boutons de test, qui vérifient une étape sans matériel : simuler un uplink, une alerte, un holter inconnu, etc.
 
 \paragraph{Ingestion.} Le nœud \texttt{fn\_valider} vérifie chaque message MQTT. Les messages qui ne sont pas des mesures (accusés, demandes d'activation) sont ignorés. Les valeurs sont bornées (le niveau entre 0 et 3, par exemple). Si plusieurs passerelles ont reçu la trame, la meilleure est retenue. La mesure est ensuite rattachée au patient par l'identifiant du holter. Un holter inconnu est journalisé puis ignoré, sans erreur. Un message malformé ne bloque jamais le flow.
 
@@ -501,6 +501,7 @@ Le serveur compte 371 nœuds répartis en treize onglets, un par fonction : base
 		\GET & \texttt{/api/patients} & \Med{} ses patients \quad \Pat{} sa fiche \\
 		\GET & \texttt{/api/patients/:id} & \Med{} du patient \quad \Pat{} lui-même \\
 		\GET & \texttt{/api/patients/:id/historique} & \Med{} du patient \quad \Pat{} lui-même \\
+		\GET & \texttt{/api/patients/:id/ecg}, \texttt{/ecg/direct} & \Med{} du patient \quad \Pat{} lui-même \\
 		\GET & \texttt{/api/patients/:id/notifications} & \Med{} du patient \\
 		\POST & \texttt{/api/patients/:id/seuils} & \Med{} du patient \\
 		\POST & \texttt{/api/patients/:id/acces} & \Med{} du patient \\
@@ -536,9 +537,9 @@ Les deux pages partagent le même code. Une seule constante les distingue : l'es
 	\label{fig:pages}
 \end{figure}
 
-\paragraph{Espace médecin.} La Figure~\ref{fig:pageMedecin} montre la liste des patients du médecin, sous forme de cartes triées par gravité : critique, alerte, vigilance, normal, puis \og sans données\fg{}. Un patient silencieux depuis plus de deux périodes est marqué \og holter muet\fg{} et apparaît en gris. Un bandeau signale tout patient en alerte ou en niveau critique. La fiche d'un patient présente ses dernières valeurs, ses graphiques et ses épisodes d'alerte. Le médecin y trouve aussi le formulaire des seuils, avec l'état \og envoyé\fg{} puis \og appliqué\fg{}, et peut y créer l'accès du patient.
+\paragraph{Espace médecin.} La Figure~\ref{fig:pageMedecin} montre la liste des patients du médecin, sous forme de cartes triées par gravité : critique, alerte, vigilance, normal, puis \og sans données\fg{}. Un patient silencieux depuis plus de deux périodes est marqué \og holter muet\fg{} et apparaît en gris. Un bandeau signale tout patient en alerte ou en niveau critique. La fiche d'un patient présente ses dernières valeurs, puis son ECG en direct, ses seuils, ses graphiques et ses épisodes d'alerte. Le médecin y trouve aussi le formulaire des seuils, avec l'état \og envoyé\fg{} puis \og appliqué\fg{}, et peut y créer l'accès du patient.
 
-\paragraph{Espace patient.} La Figure~\ref{fig:pagePatient} montre la page du patient sur téléphone. Il y voit son propre rythme, ses dernières valeurs, son historique, ses alertes et la qualité de sa liaison radio, en lecture seule. Ses seuils sont affichés, mais il ne peut pas les modifier.
+\paragraph{Espace patient.} La Figure~\ref{fig:pagePatient} montre la page du patient sur téléphone. Il y voit son propre rythme, ses dernières valeurs, son ECG, son historique, ses alertes et la qualité de sa liaison radio, en lecture seule. Ses seuils sont affichés, mais il ne peut pas les modifier.
 
 \paragraph{Cœur animé.} Le cœur bat au rythme du BPM moyen de la dernière période (et non de chaque battement réel, que LoRa ne transmet pas). Un battement dure $60/f$~secondes, soit 0,67~s à 90~BPM. Sa couleur suit le niveau d'alarme. Il devient gris et immobile si le holter est muet ou si le BPM vaut 0. Quand une nouvelle mesure change la vitesse, celle-ci ne s'applique qu'à la fin du battement en cours, pour éviter une saccade. L'animation s'arrête si l'utilisateur a demandé à son système de réduire les animations.
 
@@ -548,18 +549,20 @@ Les deux pages partagent le même code. Une seule constante les distingue : l'es
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \subsection{Interface locale}
 \label{sec:Local}
-LoRa ne peut pas transporter l'ECG complet. Il reste donc sur place : le holter est branché en USB sur le Raspberry Pi, et la page \texttt{/local} l'affiche (Figure~\ref{fig:pageLocale}).
+LoRa ne peut pas transporter l'ECG complet. Il reste donc sur place : le holter est branché en USB sur le Raspberry Pi. Son ECG n'a pas de page à part : il s'affiche dans la fiche du patient, juste sous le cœur animé et au-dessus des seuils, pour le médecin comme pour le patient. Le tracé en direct est visible sur la Figure~\ref{fig:pages}, l'ECG enregistré sur la Figure~\ref{fig:pageLocale}.
 
 \begin{figure}[htb!]
 	\centering
-	\adjustbox{trim={0} {.663\height} {0} {0},clip,width=\linewidth}{\includegraphics{images/page-locale.png}}
-	\caption[Interface locale]{Interface locale : ECG en direct sur 8~s, fréquence cardiaque mesurée sur l'ECG, RSSI et SNR de la liaison LoRa. Capture faite avec un signal simulé et des valeurs radio d'essai.}
+	\includegraphics[width=.86\linewidth]{images/page-ecg-enregistre.png}
+	\caption[ECG enregistré]{ECG enregistré, dans la fiche du patient : une heure de signal, le détail de 10~s et la fréquence cardiaque. L'ECG de ce patient virtuel est simulé.}
 	\label{fig:pageLocale}
 \end{figure}
 
 \paragraph{Lecteur.} Un petit programme Node.js (\texttt{local/lecteur.js}) lit le port USB dans son propre conteneur : une panne de l'USB ne touche ni les alertes ni les autres pages. Il trouve la carte tout seul, écarte le simulateur grâce à son identifiant de fabricant, et se reconnecte après un débranchement. Il range l'ECG dans une seconde base SQLite, \texttt{ecg.db}, à raison d'une ligne par seconde de signal. Une journée pèse 56~Mo ; les données sont effacées après 7~jours. Les écritures sont groupées toutes les 5~s pour ménager la carte SD.
 
-\paragraph{Page.} Le tracé avance avec 1,5~s de retard, ce qui le rend régulier. Pour l'historique, l'utilisateur choisit un début et une fin, jusqu'à 24~h. Au-delà d'une minute, le serveur n'envoie que le minimum et le maximum de chaque tranche de temps : 24~h tiennent ainsi en 1~200 points. Un clic sur cette vue affiche le détail de 10~s à cet instant. La page montre aussi le BPM battement par battement, et l'évolution du RSSI et du SNR, que seul TTN connaît.
+\paragraph{Affichage.} Le tracé avance avec 1,5~s de retard, ce qui le rend régulier. Pour l'historique, l'utilisateur choisit un début et une fin, jusqu'à 24~h. Au-delà d'une minute, le serveur n'envoie que le minimum et le maximum de chaque tranche de temps : 24~h tiennent ainsi en 1~200 points. Un clic sur cette vue affiche le détail de 10~s à cet instant. Le BPM mesuré sur l'ECG complète la vue ; le RSSI et le SNR, que seul TTN connaît, sont affichés sur la même fiche.
+
+\paragraph{Patients virtuels.} Un patient virtuel n'a pas de holter : le serveur calcule son ECG au moment de l'affichage. Chaque battement est la somme de cinq bosses, les ondes P, Q, R, S et T, au rythme de la mesure en cours. Le tracé reste donc cohérent avec le cœur animé, et l'étiquette \og ECG simulé\fg{} évite toute confusion. Un holter réel qui n'est pas branché en USB n'affiche aucun tracé, mais un message qui l'explique.
 
 \paragraph{Accès.} Le lecteur n'est pas joignable depuis le réseau. C'est Node-RED qui l'interroge, après avoir vérifié la session et le droit sur le patient : seuls le médecin de ce patient, le patient lui-même et l'administrateur voient l'ECG.
 
@@ -624,13 +627,13 @@ Chaque patient suit un scénario : rythme stable, tachycardie, bradycardie autou
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Tests et résultats}
 \label{sec:Tests}
-Les tests couvrent trois niveaux : le serveur et ses droits d'accès, par une recette automatique (Section~\ref{sec:Recette}) ; la logique d'alarme, par simulation (Section~\ref{sec:TestsAlarmes}) ; et la chaîne complète sur le banc (Section~\ref{sec:MesuresBanc}).
+Les tests couvrent trois niveaux : le serveur et ses droits d'accès, par une recette automatique (Section~\ref{sec:Recette}) ; la logique d'alarme, par simulation (Section~\ref{sec:TestsAlarmes}) ; et la détection des battements sur les enregistrements du simulateur (Section~\ref{sec:MesuresBanc}).
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \subsection{Recette automatique}
 \label{sec:Recette}
-Un script de recette (\texttt{tests/recette.js}) interroge le serveur comme le ferait un navigateur, avec un compte médecin, un compte patient et, s'il est fourni, un compte administrateur. Il exécute 91 tests (74 sans le compte administrateur), chacun rattaché à une exigence du cahier des charges (Table~\ref{tab:recette}). Il ne demande aucune bibliothèque externe et produit un rapport en Markdown.
+Un script de recette (\texttt{tests/recette.js}) interroge le serveur comme le ferait un navigateur, avec un compte médecin, un compte patient et, s'il est fourni, un compte administrateur. Il exécute 94 tests (77 sans le compte administrateur), chacun rattaché à une exigence du cahier des charges (Table~\ref{tab:recette}). Il ne demande aucune bibliothèque externe et produit un rapport en Markdown.
 
 \begin{table}[htb!]
 	\centering
@@ -645,18 +648,18 @@ Un script de recette (\texttt{tests/recette.js}) interroge le serveur comme le f
 		Données et pages & 12 & \jauge{12}{19}{dgBleu} & Historique de 24~h complet \\
 		Export CSV et rapport & 6 & \jauge{6}{19}{dgBleu} & Période de plus de 31 jours refusée \\
 		Administration & 16 & \jauge{16}{19}{dgBleu} & Compte désactivé déconnecté aussitôt \\
-		Interface locale & 7 & \jauge{7}{19}{dgBleu} & 250 mesures par seconde reçues en direct \\
-		CSP, sauvegarde, intrusion & 8 & \jauge{8}{19}{dgBleu} & Empreinte du script correcte sur les six pages \\
+		ECG des patients & 11 & \jauge{11}{19}{dgBleu} & 250 mesures par seconde reçues en direct \\
+		CSP, sauvegarde, intrusion & 7 & \jauge{7}{19}{dgBleu} & Empreinte du script correcte sur les cinq pages \\
 		Performances & 3 & \jauge{3}{19}{dgBleu} & Historique de 24~h servi en moins de 1~s \\
 		\midrule
-		\textbf{Total} & \textbf{91} & & \\
+		\textbf{Total} & \textbf{94} & & \\
 		\bottomrule
 	\end{tabular}
-	\caption[Recette automatique]{Répartition des 91 tests de la recette automatique.}
+	\caption[Recette automatique]{Répartition des 94 tests de la recette automatique.}
 	\label{tab:recette}
 \end{table}
 
-La recette a réussi tous ses tests en local, puis dans le conteneur après la migration de la base, et en HTTPS à travers Caddy. Sa version actuelle a réussi ses 87 tests en HTTPS, en mode rapide, qui saute l'attente d'une nouvelle mesure ; les essais depuis plusieurs adresses ne s'y simulent pas, puisque Caddy refuse les adresses inventées. L'image 32~bits du Raspberry Pi a réussi les 91 tests, en émulation sur le PC, interface locale comprise : l'ECG y était produit par un programme qui imite la carte. Dans cette émulation, 24~h d'ECG sont relues en 0,94~s. La restauration d'une sauvegarde a été essayée à part : la base obtenue est intacte, et une mauvaise phrase secrète, un octet modifié ou un fichier coupé sont refusés. Le bot a son propre script (\texttt{tests/telegram.js}, 17~tests réussis) : un faux serveur Telegram reçoit les messages et simule les clics, y compris ceux d'une discussion étrangère. \aCompleter{essai du bouton et de \texttt{/statut} avec le vrai Telegram} Un faux port série a aussi servi à vérifier les cas difficiles : mesures perdues, carte redémarrée, câble débranché. \aCompleter{essai de l'interface locale avec le holter branché sur le Raspberry Pi} Sur le Pi lui-même, la page de connexion répond en 0,07~s environ à travers HTTPS. La Table~\ref{tab:performances} donne les performances mesurées sur le PC.
+La recette a réussi tous ses tests en local, puis dans le conteneur après la migration de la base, et en HTTPS à travers Caddy. Sa version actuelle a réussi ses 90 tests en HTTPS, en mode rapide, qui saute l'attente d'une nouvelle mesure ; les essais depuis plusieurs adresses ne s'y simulent pas, puisque Caddy refuse les adresses inventées. L'image 32~bits du Raspberry Pi a réussi les 94 tests, en émulation sur le PC, lecture de l'ECG comprise : le signal y était produit par un programme qui imite la carte. Dans cette émulation, 24~h d'ECG sont relues en 0,94~s. La restauration d'une sauvegarde a été essayée à part : la base obtenue est intacte, et une mauvaise phrase secrète, un octet modifié ou un fichier coupé sont refusés. Le bot a son propre script (\texttt{tests/telegram.js}, 17~tests réussis) : un faux serveur Telegram reçoit les messages et simule les clics, y compris ceux d'une discussion étrangère. \aCompleter{essai du bouton et de \texttt{/statut} avec le vrai Telegram} Un faux port série a aussi servi à vérifier les cas difficiles : mesures perdues, carte redémarrée, câble débranché. \aCompleter{essai de l'interface locale avec le holter branché sur le Raspberry Pi} Sur le Pi lui-même, la page de connexion répond en 0,07~s environ à travers HTTPS. La Table~\ref{tab:performances} donne les performances mesurées sur le PC.
 
 \begin{table}[htb!]
 	\centering
@@ -726,27 +729,34 @@ L'effet de l'hystérésis a aussi été mesuré sur les patients virtuels. Sur u
 \subsection{Mesures sur le banc}
 \label{sec:MesuresBanc}
 
-\paragraph{Fréquence cardiaque.} La Table~\ref{tab:bpm} compare, pour chaque enregistrement du simulateur, le BPM attendu (calculé à partir des pics R de l'enregistrement) au BPM affiché par le holter sur son moniteur série.
+\paragraph{Fréquence cardiaque.} La Table~\ref{tab:bpm} compare trois valeurs. Le BPM \emph{attendu} vient du nombre de pics R de l'enregistrement, repérés par une autre méthode que celle du holter et contrôlés à l'œil. Le BPM \emph{calculé} vient d'une copie du détecteur du holter, exécutée sur PC avec l'enregistrement rejoué en boucle (\texttt{tests/banc-bpm.js}). Le BPM \emph{mesuré} est celui que la carte a affiché sur son moniteur série. Les trois premiers enregistrements sont les premiers de leur classe.
 
 \begin{table}[htb!]
 	\centering
 	\renewcommand{\arraystretch}{1.2}
-	\begin{tabular}{l r r r}
+	% Colonne « Mesuré » : remplacer un tiret par la moyenne des lignes « B,... » du moniteur série quand l'enregistrement aura été rejoué sur la carte.
+	\begin{tabular}{l l r r r r}
 		\toprule
-		\textbf{Enregistrement} & \textbf{BPM attendu} & \textbf{BPM mesuré} & \textbf{Écart} \\
+		 & & \textbf{Attendu} & \textbf{Calculé} & & \textbf{Mesuré} \\
+		\textbf{Enregistrement} & \textbf{Rythme} & (pics R) & (sur PC) & \textbf{Écart} & (carte) \\
 		\midrule
-		\aCompleter{NSR} & \aCompleter{} & \aCompleter{} & \aCompleter{} \\
-		\aCompleter{SVTA} & \aCompleter{} & \aCompleter{} & \aCompleter{} \\
-		\aCompleter{IVR} & \aCompleter{} & \aCompleter{} & \aCompleter{} \\
+		\texttt{NSR-100m-0} & Sinusal normal & 78 & 77,5 & \textcolor{nvNormal}{$-0{,}5$} & -- \\
+		\texttt{SVTA-207m-0} & Tachycardie supraventriculaire & 120 & 119,5 & \textcolor{nvNormal}{$-0{,}5$} & -- \\
+		\texttt{IVR-207m-0} & Idioventriculaire (lent) & 36 & 54,0 & \textcolor{nvCritique}{$+18$} & -- \\
+		\texttt{AFL-202m-1} & Flutter auriculaire & 132 & 131,5 & \textcolor{nvNormal}{$-0{,}5$} & \textbf{131,5} \\
 		\bottomrule
 	\end{tabular}
-	\caption[Précision du BPM]{Fréquence cardiaque attendue et mesurée pour les enregistrements du simulateur.}
+	\caption[Précision du BPM]{Fréquence cardiaque, en BPM, pour quatre enregistrements du simulateur. L'écart compare la valeur calculée à la valeur attendue ; un tiret signale un enregistrement qui n'a pas été rejoué sur la carte.}
 	\label{tab:bpm}
 \end{table}
 
-\paragraph{Liaison radio.} Lors de la recette du 14 décembre, le dernier message du holter réel a été reçu avec un RSSI de $-63$~dBm et un SNR de $9{,}25$~dB, en SF7. Le signal est fort et la marge confortable : le seuil de \og liaison dégradée\fg{} est fixé à $-115$~dBm.
+La mesure sur la carte date du 15~décembre. L'enregistrement rejoué ce jour-là n'avait pas été noté : nous l'avons retrouvé en comparant les 55~BPM successifs affichés par la carte à ceux que donne la copie du détecteur sur les 1~000 enregistrements du simulateur. Un seul donne presque la même suite, à 0,6~BPM près en moyenne. La carte a donc le même comportement que la copie, entre 126 et 137~BPM.
 
-\paragraph{Seuils à distance.} \aCompleter{délai mesuré entre « envoyé » et « appliqué » sur le holter réel, à comparer au maximum théorique de deux périodes (2~min en démonstration)}.
+L'écart de $-0{,}5$~BPM vient de l'arrondi : le programme garde la partie entière du BPM. L'enregistrement idioventriculaire montre en revanche une vraie faiblesse. Certaines ondes~T y sont aussi hautes que les pics~R, et arrivent plus de 250~ms après eux : le détecteur les compte comme des battements. Il affiche alors 54~BPM au lieu de 36, donc aucune alarme là où le niveau critique était attendu. C'est la limite principale du détecteur (Section~\ref{sec:Limites}).
+
+\paragraph{Liaison radio.} Aucune valeur de RSSI ou de SNR du holter réel n'est présentée ici : les mesures radio enregistrées dans la base viennent des messages de test et des patients virtuels. Le 15~décembre, la carte n'a pas pu rejoindre le réseau (encadré de la Section~\ref{sec:TTN}). Leur enregistrement et leur affichage sont vérifiés par la recette.
+
+\paragraph{Seuils à distance.} Pour la même raison, le délai entre \og envoyé\fg{} et \og appliqué\fg{} n'a pas été mesuré sur le holter réel. La théorie donne au plus deux périodes d'envoi, soit 2~min en démonstration : le downlink suit le prochain uplink, et l'accusé arrive avec l'uplink suivant.
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -793,6 +803,8 @@ La Table~\ref{tab:conformite} reprend chaque fonctionnalité obligatoire du suje
 \label{sec:Limites}
 \begin{itemize}
 	\item \textbf{Interface locale.} Elle a été testée avec un signal produit par un programme ; il reste à mesurer les pertes sur une longue durée avec la carte. L'ECG est affiché sans filtre, en volts lus par la carte et non en millivolts sur la peau.
+	\item \textbf{Détecteur.} Il peut compter une onde~T haute comme un battement et doubler une partie d'un rythme lent : une bradycardie grave peut alors passer inaperçue (Section~\ref{sec:MesuresBanc}). Une période réfractaire plus longue ou un test sur la pente du signal, comme dans l'algorithme de Pan et Tompkins~\cite{Pan1985}, réduirait ce risque.
+	\item \textbf{Liaison LoRaWAN.} L'activation du holter réel a échoué au dernier essai, faute de réponse radio reçue. La qualité de la liaison et le délai d'application des seuils restent à mesurer avec la carte.
 	\item \textbf{Signal simulé.} Le détecteur n'a été testé que sur un signal propre. Avec de vraies électrodes, le bruit du secteur (50~Hz), les mouvements et les électrodes décollées le mettront à l'épreuve. L'AD8232 signale une électrode décollée par deux broches, que le programme ne lit pas encore.
 	\item \textbf{Mode de démonstration.} Une trame par minute dépasse la limite de temps d'antenne de TTN si elle tourne toute la journée (Section~\ref{sec:BudgetAntenne}).
 	\item \textbf{Serveur.} Les conteneurs redémarrent seuls et les échanges sont chiffrés, mais le serveur tourne sur une seule machine : c'est un point de défaillance unique. La base est sauvegardée chaque nuit ; l'ECG complet, trop volumineux, ne l'est pas. Le certificat, signé par une autorité locale, doit être installé sur chaque appareil.
@@ -827,7 +839,7 @@ Le projet a avancé par étapes, chacune terminée par un critère vérifiable :
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Conclusion}
 \label{sec:Conclusion}
-Le prototype réalisé relie un signal cardiaque au téléphone du médecin par LoRaWAN. Le holter détecte les battements et classe la situation en quatre niveaux, avec une hystérésis qui évite les fausses alternances. Il ne transmet qu'un résumé de 6~octets, et reçoit à distance de nouveaux seuils dont il accuse l'application. Le serveur gère plusieurs patients et trois rôles (médecin, patient, administrateur), et exporte l'historique en CSV et en rapport PDF. Il contrôle chaque requête, prévient le médecin sur Telegram, relance une alerte critique que personne n'a prise en charge et détecte les holters muets. Il tourne dans des conteneurs Docker sur un Raspberry Pi~2, et les pages passent par HTTPS. Sur place, une interface locale montre l'ECG complet, en direct et enregistré.
+Le prototype réalisé relie un signal cardiaque au téléphone du médecin par LoRaWAN. Le holter détecte les battements et classe la situation en quatre niveaux, avec une hystérésis qui évite les fausses alternances. Il ne transmet qu'un résumé de 6~octets, et reçoit à distance de nouveaux seuils dont il accuse l'application. Le serveur gère plusieurs patients et trois rôles (médecin, patient, administrateur), et exporte l'historique en CSV et en rapport PDF. Il contrôle chaque requête, prévient le médecin sur Telegram, relance une alerte critique que personne n'a prise en charge et détecte les holters muets. Il tourne dans des conteneurs Docker sur un Raspberry Pi~2, et les pages passent par HTTPS. Quand le holter est branché sur place, la fiche du patient montre son ECG complet, en direct et enregistré.
 
 Le projet a surtout demandé de travailler avec les contraintes du réseau : un débit de quelques octets par minute, un temps d'antenne compté, et des messages descendants qui n'arrivent qu'après un envoi du holter. Le calcul du budget d'antenne a ainsi montré que le rythme d'une trame par minute ne convient qu'à la démonstration, et que la période d'envoi devrait dépendre de la qualité de la liaison.
 

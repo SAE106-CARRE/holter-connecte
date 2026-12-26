@@ -37,7 +37,7 @@ services:
       start_period: 60s
       retries: 3
 
-  # Interface locale (page /local) : lit l'ECG complet du holter branché en USB et l'enregistre.
+  # Interface locale (ECG de la fiche du patient) : lit l'ECG complet du holter branché en USB et l'enregistre.
   # Programme séparé : si l'USB pose problème, les alertes et les pages continuent.
   lecteur:
     build: *image-holter

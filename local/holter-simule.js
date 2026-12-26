@@ -1,5 +1,5 @@
 // Faux holter : fabrique les mêmes lignes que la carte (E, B, A), pour tester sans matériel.
-// Utilisé par lecteur.js avec HOLTER_USB=simulation ; la page /local affiche alors « signal simulé ».
+// Utilisé par lecteur.js avec HOLTER_USB=simulation ; la fiche du patient affiche alors « ECG simulé ».
 'use strict';
 
 // Un battement = cinq bosses (ondes P, Q, R, S, T) : [position dans le cycle, hauteur, largeur]

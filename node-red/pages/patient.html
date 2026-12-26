@@ -149,6 +149,16 @@
   .pastille-etat.attente { background: var(--vig-fond); color: var(--vig-texte); }
   .pastille-etat.apercu { background: var(--survol); color: var(--doux); }
 
+  /* ---------- ECG du patient ---------- */
+  .bloc-ecg canvas { display: block; width: 100%; border: 1px solid var(--bord); border-radius: 10px; }
+  #e-trace { height: 210px; } #e-vue { height: 130px; cursor: pointer; } #e-detail { height: 210px; } #e-bpms { height: 120px; }
+  .bloc-ecg h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+  .bloc-ecg h4 { margin: 14px 0 6px; font-size: 14px; }
+  .bloc-ecg .note { margin: 8px 0 0; font-size: 13px; color: var(--doux); }
+  .bloc-ecg .note b { color: var(--texte); font-size: 15px; font-variant-numeric: tabular-nums; }
+  .bloc-ecg .boutons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .bloc-ecg .bouton { font-size: 14px; }
+
   /* Règle des seuils : les 5 zones sur une échelle de 30 à 200 BPM */
   .regle { position: relative; height: 34px; border-radius: 10px; overflow: hidden; display: flex; }
   .regle span { height: 100%; display: grid; place-items: center; font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; }
@@ -260,7 +270,6 @@
   <div class="entete-droite">
     <span id="medecin"></span>
     <span id="maj" aria-live="polite"></span>
-    <a id="lien-local" class="bouton" href="/local" hidden>ECG en direct</a>
     <button id="b-mdp" class="bouton" type="button">Mot de passe</button>
     <button id="deconnexion" class="bouton" type="button">Se déconnecter</button>
   </div>
@@ -301,6 +310,46 @@
           <div class="tuile"><span class="libelle">Rapport signal / bruit</span><span class="grand" id="d-snr">–</span><span class="petit" id="d-sf">–</span></div>
         </div>
       </div>
+
+      <section class="carte-bloc bloc-ecg" aria-labelledby="e-titre">
+        <div class="bloc-tete">
+          <h3><span id="e-titre">ECG</span> <span id="e-etat" class="pastille-etat apercu" aria-live="polite">Connexion…</span></h3>
+          <div class="segments" role="group" aria-label="Affichage de l'ECG" id="e-modes">
+            <button type="button" data-ecg="direct">En direct</button>
+            <button type="button" data-ecg="enregistre">Enregistré</button>
+          </div>
+        </div>
+        <p id="e-message" class="resume" hidden></p>
+        <div id="e-direct">
+          <canvas id="e-trace" role="img" aria-label="Tracé de l'électrocardiogramme en direct, sur 8 secondes"></canvas>
+          <p class="note"><b id="e-bpm">–</b> sur l'ECG<span id="e-pertes"></span> · 8 secondes à l'écran, un petit carreau = 0,2 s</p>
+        </div>
+        <div id="e-enregistre" hidden>
+          <form id="e-periode" class="periode">
+            <label>Début <input id="e-debut" type="datetime-local" step="1" required></label>
+            <label>Fin <input id="e-fin" type="datetime-local" step="1" required></label>
+            <button class="bouton" type="submit">Afficher</button>
+            <button class="bouton" type="button" data-s="10">10 s</button>
+            <button class="bouton" type="button" data-s="60">1 min</button>
+            <button class="bouton" type="button" data-s="600">10 min</button>
+            <button class="bouton" type="button" data-s="3600">1 h</button>
+            <button class="bouton" type="button" data-s="86400">24 h</button>
+          </form>
+          <p id="e-resume" class="note" aria-live="polite"></p>
+          <div id="e-resultat" hidden>
+            <h4>Toute la période : un clic affiche le détail à cet instant</h4>
+            <canvas id="e-vue" role="img" aria-label="ECG de toute la période choisie"></canvas>
+            <h4>Détail : <span id="e-heure"></span></h4>
+            <canvas id="e-detail" role="img" aria-label="Détail de 10 secondes d'ECG"></canvas>
+            <div class="boutons">
+              <button id="e-avant" class="bouton" type="button">◀ 10 s avant</button>
+              <button id="e-apres" class="bouton" type="button">10 s après ▶</button>
+            </div>
+            <h4>Fréquence cardiaque sur l'ECG (BPM)</h4>
+            <canvas id="e-bpms" role="img" aria-label="Fréquence cardiaque sur la période"></canvas>
+          </div>
+        </div>
+      </section>
 
       <section class="carte-bloc">
         <div class="bloc-tete"><h3>Seuils d'alarme</h3><span id="d-seuils-etat" class="pastille-etat"></span></div>
@@ -572,6 +621,7 @@ function afficherFiche() {
   const d = p.dernier;
   $('d-nom').textContent = p.nom;
   afficherAlarme(p);
+  ecg.suivre(p);
   $('d-numero').textContent = p.id;                        // seul repère envoyé à Telegram (T9)
   $('d-statut').textContent = LIBELLES[p.statut];
   $('d-statut').setAttribute('data-statut', p.statut);
@@ -618,6 +668,224 @@ function afficherFiche() {
   if (d && etat.dernierT !== null && d.t !== etat.dernierT && etat.periode.glissante) chargerHistorique();
   etat.dernierT = d ? d.t : null;
 }
+
+// ---------- ECG du patient : en direct et enregistré ----------
+// Deux sources, même format : holter branché en USB sur la Raspberry Pi, ou patient virtuel (signal simulé par le serveur).
+const ecg = (() => {
+  const FENETRE = 2000;                                    // 8 s à l'écran, 250 mesures par seconde
+  const calme = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let suivi = null, mode = 'direct', minuterie = null;     // suivi : { id, source } du patient affiché
+  let mesures = [], position = null, lecture = 0, dernierDessin = 0, ech = null, recoit = false, sansSignal = '';
+  let vue = null, detail = null, detailT = 0;
+
+  // --- Dessin sur canvas (papier ECG) ---
+  const couleur = nom => getComputedStyle(document.documentElement).getPropertyValue(nom).trim();
+  const volts = v => (v * 5 / 1023).toFixed(2).replace('.', ',') + ' V';
+  function toile(id) {
+    const c = $(id), e = window.devicePixelRatio || 1, l = c.clientWidth, h = c.clientHeight;
+    if (c.width !== Math.round(l * e) || c.height !== Math.round(h * e)) { c.width = Math.round(l * e); c.height = Math.round(h * e); }
+    const g = c.getContext('2d');
+    g.setTransform(e, 0, 0, e, 0, 0); g.clearRect(0, 0, l, h);
+    g.font = '11px system-ui, sans-serif'; g.lineJoin = 'round';
+    return { g, l, h };
+  }
+  function vide(id, texte) { const { g, l, h } = toile(id); g.fillStyle = couleur('--doux'); g.textAlign = 'center'; g.font = '14px system-ui, sans-serif'; g.fillText(texte, l / 2, h / 2, l - 16); }
+  function bornes(valeurs, marge) {
+    let a = Infinity, b = -Infinity;
+    for (const v of valeurs) if (v !== null) { if (v < a) a = v; if (v > b) b = v; }
+    if (a > b) return null;
+    const m = Math.max((b - a) * 0.12, marge);
+    return [a - m, b + m];
+  }
+  function quadrillage(g, l, h, secondes) {                // un trait par 0,2 s, plus marqué chaque seconde
+    const pas = l / secondes / 5;
+    for (let i = 0; i <= secondes * 5; i++) { g.strokeStyle = couleur(i % 5 ? '--grille' : '--bord'); g.beginPath(); g.moveTo(i * pas, 0); g.lineTo(i * pas, h); g.stroke(); }
+    g.strokeStyle = couleur('--grille');
+    for (let y = 0; y < h; y += pas) { g.beginPath(); g.moveTo(0, y); g.lineTo(l, y); g.stroke(); }
+  }
+  function echelle(g, h, y, [min, max]) {                  // trois repères de tension à gauche
+    g.fillStyle = couleur('--doux'); g.textAlign = 'left';
+    for (const v of [max - (max - min) * 0.08, (min + max) / 2, min + (max - min) * 0.08]) g.fillText(volts(v), 6, Math.min(h - 4, Math.max(12, y(v) + 4)));
+  }
+  function heures(g, l, h, debut, fin) {
+    g.fillStyle = couleur('--doux');
+    const o = fin - debut < 7200000 ? {} : { hour: '2-digit', minute: '2-digit' }, n = l < 500 ? 2 : 4;
+    for (let i = 0; i <= n; i++) {
+      g.textAlign = i === 0 ? 'left' : i === n ? 'right' : 'center';
+      g.fillText(new Date(debut + (fin - debut) * i / n).toLocaleTimeString('fr-FR', o), l * i / n + (i === 0 ? 4 : i === n ? -4 : 0), h - 5);
+    }
+  }
+  function courbe(g, points, epaisseur) {                  // points : [x, y], y nul = trait interrompu
+    g.strokeStyle = couleur('--ligne'); g.lineWidth = epaisseur; g.beginPath();
+    let leve = true;
+    for (const [x, y] of points) { if (y === null) { leve = true; continue; } if (leve) g.moveTo(x, y); else g.lineTo(x, y); leve = false; }
+    g.stroke(); g.lineWidth = 1;
+  }
+
+  // --- En direct ---
+  // La page demande les nouvelles mesures chaque seconde et les affiche avec 1,5 s de retard :
+  // le tracé avance ainsi régulièrement au lieu de sauter.
+  async function lire() {
+    const pour = suivi;
+    clearTimeout(minuterie);
+    if (mode === 'direct') {
+      try {
+        const r = await api(`/api/patients/${pour.id}/ecg/direct` + (position === null ? '' : '?depuis=' + position));
+        if (pour !== suivi) return;                        // autre patient choisi pendant l'attente
+        if (!r.suite) { mesures = []; ech = null; lecture = r.position - Math.min(r.v.length, 375); }
+        for (const v of r.v) mesures.push(v);
+        position = r.position;
+        if (mesures.length > 7500) mesures = mesures.slice(-5000);
+        afficherEtat(r.etat);
+      } catch (e) {
+        if (pour !== suivi || e.message === 'non connecté') return;
+        afficherEtat(null, e.message);
+      }
+    }
+    minuterie = setTimeout(lire, document.hidden ? 5000 : 1000);
+  }
+  function afficherEtat(e, erreur) {
+    recoit = !!(e && e.recoit);
+    const [texte, classe] = !e ? ['Indisponible', 'apercu']
+      : e.recoit ? (e.virtuel ? ['ECG simulé (patient virtuel)', 'apercu'] : e.simulation ? ['ECG simulé', 'apercu'] : ['En direct', ''])
+      : e.virtuel ? ['Holter muet', 'attente'] : e.branche ? ['Holter branché, pas de signal', 'attente'] : ['Holter débranché', 'attente'];
+    sansSignal = erreur || (e && e.virtuel ? 'Le holter n\'envoie plus rien.'
+      : ESPACE === 'patient' ? 'L\'ECG s\'affiche quand votre holter est branché en USB.' : 'Pas de signal : branche le holter en USB sur la Raspberry Pi.');
+    if ($('e-etat').textContent !== texte) { $('e-etat').textContent = texte; $('e-etat').className = 'pastille-etat ' + classe; }
+    $('e-bpm').textContent = recoit && e.bpm !== null ? e.bpm + ' BPM' : '– BPM';
+    $('e-pertes').textContent = recoit && e.pertes_pct !== null ? ` · ${String(e.pertes_pct).replace('.', ',')} % de mesures perdues` : '';
+  }
+  function animer(t) {
+    requestAnimationFrame(animer);
+    if (t - dernierDessin < (calme.matches ? 1000 : 33) || mode !== 'direct' || !suivi || !suivi.source || !$('e-trace').clientWidth) return;
+    const dt = Math.min(calme.matches ? 1.2 : 0.2, (t - dernierDessin) / 1000); dernierDessin = t;
+    if (position === null || (!recoit && lecture >= position)) return void (sansSignal && vide('e-trace', sansSignal));
+    const retard = position - lecture;                     // 375 mesures = 1,5 s
+    lecture = retard > 1500 ? position - 375 : Math.min(position, lecture + dt * 250 * (1 + (retard - 375) / 2000));
+    const fin = Math.max(0, mesures.length - (position - Math.floor(lecture)));
+    const fenetre = mesures.slice(Math.max(0, fin - FENETRE), fin);
+    const b = bornes(fenetre, 10);
+    if (!b) return void (sansSignal && !recoit && vide('e-trace', sansSignal));
+    const { g, l, h } = toile('e-trace');
+    quadrillage(g, l, h, 8);
+    ech = ech ? [ech[0] + (b[0] - ech[0]) * 0.1, ech[1] + (b[1] - ech[1]) * 0.1] : b;    // l'échelle s'ajuste en douceur
+    const y = v => h - (v - ech[0]) / (ech[1] - ech[0]) * h, x0 = FENETRE - fenetre.length;
+    courbe(g, fenetre.map((v, i) => [(x0 + i) * l / FENETRE, v === null ? null : y(v)]), 1.8);
+    echelle(g, h, y, ech);
+  }
+
+  // --- Enregistré ---
+  const versChamp = t => new Date(t - new Date(t).getTimezoneOffset() * 60000).toISOString().slice(0, 19);
+  function erreurPeriode(texte) { $('e-resume').textContent = texte; $('e-resultat').hidden = true; vue = null; }
+  async function afficherPeriode(debut, fin) {
+    const pour = suivi;
+    if (!Number.isFinite(debut) || !Number.isFinite(fin)) return erreurPeriode('Choisis une date de début et une date de fin.');
+    debut = Math.round(debut); fin = Math.round(fin);
+    $('e-debut').value = versChamp(debut); $('e-fin').value = versChamp(fin);
+    $('e-resume').textContent = 'Chargement…';
+    try {
+      const r = await api(`/api/patients/${pour.id}/ecg?debut=${debut}&fin=${fin}`);
+      if (pour !== suivi) return;
+      const s = r.resume, min = Math.floor(s.enregistre_s / 60);
+      if (!s.enregistre_s) return erreurPeriode('Aucun ECG sur cette période.');
+      vue = r; detail = null;
+      $('e-resume').textContent = `${min ? min + ' min ' : ''}${s.enregistre_s % 60} s d'ECG · ${s.battements} battements`
+        + (s.bpm_moy ? ` · BPM moyen ${s.bpm_moy} (de ${s.bpm_min} à ${s.bpm_max})` : '') + ` · ${r.alarmes.length} changement(s) d'alarme`;
+      $('e-resultat').hidden = false;
+      dessinerVue();
+      const premier = r.mode === 'brut' ? r.blocs[0]?.t : r.tranches[0]?.[0];
+      await afficherDetail(Math.max(premier ?? debut, debut));
+    } catch (e) { if (pour === suivi) erreurPeriode(e.message); }
+  }
+  function dessinerVue() {
+    const duree = vue.fin - vue.debut;
+    if (vue.mode === 'brut') tracerBrut('e-vue', vue, false);
+    else {                                                 // au-delà d'une minute : minimum et maximum de chaque tranche
+      const { g, l, h } = toile('e-vue'), b = bornes(vue.tranches.flatMap(x => [x[1], x[2]]), 10);
+      const y = v => h - 18 - (v - b[0]) / (b[1] - b[0]) * (h - 18), large = Math.max(1, vue.tranche_ms / duree * l);
+      g.fillStyle = couleur('--ligne');
+      for (const [t, mini, maxi] of vue.tranches) g.fillRect((t - vue.debut) / duree * l, y(maxi), large, Math.max(1, y(mini) - y(maxi)));
+      heures(g, l, h, vue.debut, vue.fin);
+    }
+    const b = bornes(vue.bpm.map(p => p[1]), 3);
+    if (!b) return vide('e-bpms', 'Aucun battement sur cette période');
+    const { g, l, h } = toile('e-bpms'), y = v => h - 18 - (v - b[0]) / (b[1] - b[0]) * (h - 18), points = [];
+    vue.bpm.forEach(([t, v], i) => { if (i && t - vue.bpm[i - 1][0] > Math.max(180000, duree / 100)) points.push([0, null]); points.push([Math.max(0, (t - vue.debut) / duree * l), y(v)]); });
+    courbe(g, points, 1.8);
+    g.fillStyle = couleur('--ligne');
+    if (vue.bpm.length < 80) for (const [x, yy] of points) if (yy !== null) { g.beginPath(); g.arc(x, yy, 2.5, 0, 7); g.fill(); }
+    g.fillStyle = couleur('--doux'); g.textAlign = 'left';
+    for (const v of [b[1] - (b[1] - b[0]) * 0.1, b[0] + (b[1] - b[0]) * 0.1]) g.fillText(Math.round(v), 6, y(v) + 4);
+    heures(g, l, h, vue.debut, vue.fin);
+  }
+  function tracerBrut(id, r, grille) {
+    const b = bornes(r.blocs.flatMap(x => x.v), 10), duree = r.fin - r.debut;
+    if (!b) return vide(id, 'Aucun ECG à cet instant');
+    const { g, l, h } = toile(id), y = v => h - 18 - (v - b[0]) / (b[1] - b[0]) * (h - 18), points = [];
+    if (grille) quadrillage(g, l, h, duree / 1000);
+    let fin = null;
+    for (const bloc of r.blocs) {
+      if (fin !== null && bloc.t - fin > 40) points.push([0, null]);       // trou entre deux blocs
+      bloc.v.forEach((v, i) => points.push([(bloc.t + i * r.pas_ms - r.debut) / duree * l, v === null ? null : y(v)]));
+      fin = bloc.t + bloc.v.length * r.pas_ms;
+    }
+    courbe(g, points, grille ? 1.8 : 1);
+    if (grille) echelle(g, h, y, b);
+    heures(g, l, h, r.debut, r.fin);
+  }
+  async function afficherDetail(t) {
+    const pour = suivi;
+    detailT = Math.round(t);
+    try {
+      const r = await api(`/api/patients/${pour.id}/ecg?debut=${detailT}&fin=${detailT + 10000}`);
+      if (pour !== suivi) return;
+      detail = r;
+      $('e-heure').textContent = new Date(detailT).toLocaleString('fr-FR') + ', 10 secondes';
+      tracerBrut('e-detail', detail, true);
+    } catch (e) { if (pour === suivi) $('e-heure').textContent = e.message; }
+  }
+
+  // --- Commandes ---
+  function changerMode(nouveau) {
+    mode = nouveau;
+    $('e-direct').hidden = mode !== 'direct';
+    $('e-enregistre').hidden = mode !== 'enregistre';
+    document.querySelectorAll('[data-ecg]').forEach(b => { b.classList.toggle('actif', b.dataset.ecg === mode); b.setAttribute('aria-pressed', String(b.dataset.ecg === mode)); });
+  }
+  const dernieres = s => { const fin = maintenantServeur(); return afficherPeriode(fin - s * 1000, fin); };
+  document.querySelectorAll('[data-ecg]').forEach(b => b.addEventListener('click', () => {
+    changerMode(b.dataset.ecg);
+    if (mode === 'enregistre' && !vue) dernieres(600);
+  }));
+  document.querySelectorAll('[data-s]').forEach(b => b.addEventListener('click', () => dernieres(Number(b.dataset.s))));
+  $('e-periode').addEventListener('submit', e => { e.preventDefault(); afficherPeriode(Date.parse($('e-debut').value), Date.parse($('e-fin').value)); });
+  $('e-vue').addEventListener('click', e => {
+    const x = (e.clientX - e.target.getBoundingClientRect().left) / e.target.clientWidth;
+    afficherDetail(Math.max(vue.debut, vue.debut + x * (vue.fin - vue.debut) - 5000));
+  });
+  $('e-avant').addEventListener('click', () => afficherDetail(detailT - 10000));
+  $('e-apres').addEventListener('click', () => afficherDetail(detailT + 10000));
+  window.addEventListener('resize', () => { if (mode === 'enregistre' && vue) { dessinerVue(); if (detail) tracerBrut('e-detail', detail, true); } });
+  requestAnimationFrame(animer);
+
+  return {
+    suivre(p) {                                            // appelée à chaque affichage de la fiche : ne repart de zéro que si le patient change
+      if (suivi && suivi.id === p.id && suivi.source === p.ecg) return;
+      suivi = { id: p.id, source: p.ecg };
+      clearTimeout(minuterie);
+      mesures = []; position = null; ech = null; recoit = false; sansSignal = ''; vue = null; detail = null;
+      $('e-resultat').hidden = true; $('e-resume').textContent = '';
+      changerMode('direct');
+      const possible = !!p.ecg;
+      $('e-modes').hidden = !possible; $('e-direct').hidden = !possible; $('e-message').hidden = possible;
+      $('e-etat').textContent = possible ? 'Connexion…' : 'Non disponible'; $('e-etat').className = 'pastille-etat apercu';
+      $('e-message').textContent = possible ? '' : ESPACE === 'patient'
+        ? 'L\'ECG complet s\'affiche seulement si votre holter est branché en USB à la Raspberry Pi. À distance, il n\'envoie qu\'un résumé.'
+        : 'L\'ECG complet s\'affiche seulement si ce holter est branché en USB à la Raspberry Pi : par LoRa, il n\'envoie qu\'un résumé.';
+      if (possible) { vide('e-trace', ''); lire(); }
+    }
+  };
+})();
 
 // Règle des seuils : les cinq zones sur une échelle de 30 à 200 BPM, avec un repère pour le BPM actuel
 function dessinerRegle(s, bpm) {
@@ -1113,8 +1381,6 @@ new ResizeObserver(() => {
   try {
     const moi = await api('/api/moi');
     if (moi.changer_mdp) { location.href = '/login'; return; }   // mot de passe provisoire : à changer d'abord (S11)
-    // Interface locale : lien montré seulement si le holter branché sur la Pi est celui d'un patient autorisé
-    fetch('/api/local/etat').then(r => { $('lien-local').hidden = r.status === 401 || r.status === 403; }).catch(() => {});
     if ((moi.role === 'patient') !== (ESPACE === 'patient')) { location.href = moi.role === 'patient' ? '/patient' : '/medecin'; return; }
     $('medecin').textContent = moi.nom;
     if (moi.role === 'admin') $('b-mdp').before(creer('a', { class: 'bouton', href: '/admin' }, 'Administration'));

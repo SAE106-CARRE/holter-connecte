@@ -157,7 +157,7 @@ header p{color:var(--doux);margin:10px 0 0;max-width:62ch}
       <div class="tete"><span class="num">4</span><h3>La passerelle</h3></div>
       <div class="equip">Passerelle LoRaWAN du CERI</div>
       <p>La passerelle capte tous les paquets LoRa à portée, y ajoute la qualité de réception (RSSI, SNR) et les relaie par Internet vers TTN. Elle ne lit pas le contenu : il est chiffré en AES-128 entre le holter et TTN.</p>
-      <dl><dt>Entrée</dt><dd>Ondes radio 868 MHz</dd><dt>Sortie</dt><dd>Paquet + RSSI + SNR, par Internet</dd><dt>Exemple</dt><dd>RSSI −63 dBm, SNR 9 dB, SF7 : excellente liaison</dd></dl>
+      <dl><dt>Entrée</dt><dd>Ondes radio 868 MHz</dd><dt>Sortie</dt><dd>Paquet + RSSI + SNR, par Internet</dd><dt>Exemple</dt><dd>RSSI −63 dBm, SNR 9 dB, SF7 (valeurs d'essai) : excellente liaison</dd></dl>
       <button type="button" class="voir" data-etape="4">Voir dans la maquette</button>
     </article>
     <article data-etape="5">
@@ -341,7 +341,7 @@ dialog.det::backdrop{background:rgba(13,15,17,.45)}
   </div>
 </template>
 
-<template id="t-pi" data-titre="Interface locale" data-sous="Sur la même Raspberry Pi que le serveur : l'ECG complet, page /local" data-couleur="#2f9a52">
+<template id="t-pi" data-titre="Interface locale" data-sous="Sur la même Raspberry Pi que le serveur : l'ECG complet, dans la fiche du patient" data-couleur="#2f9a52">
   <div class="det-visuel">
     <div class="terminal" aria-label="Exemple de lignes reçues par le port série">
       <div class="defile">
@@ -358,7 +358,7 @@ dialog.det::backdrop{background:rgba(13,15,17,.45)}
     <ol>
       <li>L'Arduino envoie chaque mesure par USB : 50 lignes de 5 mesures par seconde.</li>
       <li>La Pi les lit, repère les pertes grâce au numéro, et les garde 7 jours.</li>
-      <li>Elle sert la page /local : tracé de l'ECG en direct et sur une période choisie, RSSI et SNR de la liaison.</li>
+      <li>Elle l'affiche dans la fiche du patient, sous le cœur : en direct ou sur une période choisie, avec le RSSI et le SNR.</li>
     </ol>
     <h3>Pourquoi sur place</h3>
     <p>Une minute d'ECG pèse environ 30 000 octets : 5 000 fois plus que le résumé LoRa. Le détail reste donc local, seul l'essentiel part à distance.</p>
@@ -377,7 +377,7 @@ dialog.det::backdrop{background:rgba(13,15,17,.45)}
         <div><b>SF11</b><i style="--w:50%"></i><em>660 ms · 45/jour</em></div>
         <div><b>SF12</b><i style="--w:100%"></i><em>1 319 ms · 22/jour</em></div>
       </div>
-      <figcaption>Temps d'antenne d'un résumé (18 octets sur l'air, calcul par la formule LoRa) et nombre de résumés possibles dans les 30 s par jour de TTN. En rouge : le cas du projet, SF7 avec un RSSI de −63 dBm.</figcaption>
+      <figcaption>Temps d'antenne d'un résumé (18 octets sur l'air, calcul par la formule LoRa) et nombre de résumés possibles dans les 30 s par jour de TTN. En rouge : le cas du projet, SF7.</figcaption>
     </figure>
   </div>
   <div class="det-texte">
@@ -391,7 +391,7 @@ dialog.det::backdrop{background:rgba(13,15,17,.45)}
     </ol>
     <h3>Le facteur d'étalement (SF)</h3>
     <p>Plus la liaison est mauvaise, plus le SF monte : le message porte plus loin, mais occupe la radio plus longtemps. L'ADR de LoRaWAN choisit le SF automatiquement.</p>
-    <div class="cles"><div><b>868 MHz</b><span>bande libre en Europe</span></div><div><b>−63 dBm</b><span>RSSI mesuré au CERI</span></div><div><b>9 dB</b><span>SNR mesuré</span></div></div>
+    <div class="cles"><div><b>868 MHz</b><span>bande libre en Europe</span></div><div><b>−115 dBm</b><span>RSSI : liaison dégradée en dessous</span></div><div><b>SF7</b><span>réglage du holter</span></div></div>
   </div>
 </template>
 
