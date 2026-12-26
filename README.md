@@ -106,7 +106,7 @@ Pages : `http://localhost:1880/login`, puis `/medecin`, `/patient` ou `/admin` s
 
 ## Installation avec Docker
 
-Le serveur entier (Node-RED, module SQLite, flows, base) s'installe en une commande, de la même façon sur un PC et sur une Raspberry Pi (Raspberry Pi OS **64 bits**). Il faut Docker : Docker Desktop sous Windows (qui demande WSL 2), `curl -fsSL https://get.docker.com | sh` sur la Pi.
+Le serveur entier (Node-RED, module SQLite, flows, base) s'installe en une commande, de la même façon sur un PC et sur une Raspberry Pi en 64 bits. Une Raspberry Pi 2 (32 bits), celle du projet, demande une image préparée sur le PC : voir [plus bas](#raspberry-pi-32-bits-raspberry-pi-2). Il faut Docker : Docker Desktop sous Windows (qui demande WSL 2), `curl -fsSL https://get.docker.com | sh` sur la Pi.
 
 ```
 copy .env.example .env
@@ -212,13 +212,14 @@ Le script vérifie la connexion, les sessions, les droits d'accès (un patient n
 - Contrôle d'accès sur chaque route de l'API (sous-flow commun, avec le rôle autorisé : médecin, patient, administrateur), requêtes SQL paramétrées, affichage par `textContent`.
 - Journal d'audit (comptes, affectations, mots de passe, exports), conservé 1 an ; fichiers CSV nommés par le numéro du patient, pas par son nom.
 - Seuils validés côté serveur et sur l'Arduino (30 ≤ critique bas < vigilance bas < vigilance haut < critique haut ≤ 220).
-- Aucun secret dans le dépôt : clé TTN dans les identifiants chiffrés de Node-RED, jeton Telegram et mots de passe dans des variables d'environnement, clé du holter dans `secrets.h` (ignoré par Git).
+- Aucun secret dans le dépôt : clé TTN, jeton Telegram et mots de passe dans le fichier `.env` du serveur (sans Docker : identifiants chiffrés de Node-RED et variables d'environnement), clé du holter dans `secrets.h` (ignoré par Git).
 
 ## Limites et perspectives
 
 - Le certificat HTTPS vient d'une autorité locale (Caddy) : chaque appareil doit lui faire confiance une fois. Avec un nom de domaine public, Caddy obtiendrait un certificat Let's Encrypt reconnu partout.
 - Le signal vient d'un simulateur ; il reste à valider la détection avec un vrai capteur AD8232.
-- L'interface locale sur Raspberry Pi n'est pas encore réalisée.
+- Le serveur tourne sur la Raspberry Pi 2, mais l'interface locale (ECG complet par USB) n'est pas encore réalisée.
+- Sécurité, à améliorer : nom du patient dans les alertes Telegram, blocage de connexion par compte et non par adresse, pas de second facteur, pas de `Content-Security-Policy`, base non chiffrée et sans sauvegarde automatique, pas de durée de conservation des mesures.
 - Pistes : acquittement des alertes depuis Telegram, estimation de l'autonomie sur batterie, désactivation d'un compte (départ d'un médecin) sans le supprimer.
 
 ## Diagrammes

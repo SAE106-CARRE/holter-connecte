@@ -5,7 +5,8 @@ Diagrammes (dossier docs/diagrammes : chaque figure en PNG haute définition et 
 net à tout zoom, accepté par Word et par LaTeX avec le paquet svg)
 
 01-cas-utilisation      Diagramme de cas d'utilisation. En vert : fonctions réalisées ; en pointillés : interface locale et gestion des comptes.
-02-architecture         Architecture du système : du capteur au médecin (Node-RED 5 dans Docker, HTTPS par Caddy), avec le chemin retour des seuils (pointillés bleus).
+02-architecture         Architecture du système : du capteur au médecin. Serveur sur la Raspberry Pi 2 (Docker : Caddy, Node-RED 5, SQLite),
+                        interface locale à faire (gris), avec le chemin retour des seuils (pointillés bleus).
 03-sequence-mesure-alerte  Diagramme de séquence : traitement d'une mesure, de l'Arduino à l'alerte Telegram.
 04-sequence-seuils      Diagramme de séquence : réglage des seuils à distance et accusé d'application (cfg_ver).
 05-etats-alarme         Diagramme d'états des niveaux d'alarme calculés par l'Arduino, avec l'hystérésis au retour.
@@ -21,12 +22,13 @@ net à tout zoom, accepté par Word et par LaTeX avec le paquet svg)
                         accusé version → cfg_ver, et comparaison avec la même mesure en JSON (81 octets).
 12-cablage              Câblage du banc : sortie ECG du PicoECG-Sim vers A0, masse commune, USB vers le PC (COM3 simulateur,
                         COM7 holter : alimentation et moniteur série), RN2483 sur Serial1, antenne et passerelle.
+                        Le serveur (Raspberry Pi 2) n'a aucun fil vers le holter : il reçoit les mesures de TTN.
 
 Les diagrammes ont un source : docs/diagrammes/sources/NN-nom.js (un module par figure, sans dépendance).
 Pour les régénérer (SVG et PNG dans docs/diagrammes, PDF vectoriel dans rapport/images) :
     node docs/diagrammes/sources/generer.js          (tous ; Google Chrome doit être installé)
     node docs/diagrammes/sources/generer.js 07 09    (seulement ceux qui commencent par 07 ou 09)
-Les diagrammes 01 et 03 à 06 n'ont pas encore de source : ils sont à modifier directement en SVG.
+Les diagrammes 03 à 06 n'ont pas encore de source : ils sont à modifier directement en SVG.
 
 Schéma 3D (dossier docs/schema-3d/captures)
 
@@ -36,12 +38,13 @@ Schéma 3D (dossier docs/schema-3d/captures)
 3d-etape-3   Étape 3 - Émission LoRa.
 3d-etape-4   Étape 4 - La passerelle.
 3d-etape-5   Étape 5 - The Things Network.
-3d-etape-6   Étape 6 - Node-RED et la base SQLite.
+3d-etape-6   Étape 6 - Node-RED et la base SQLite, sur la Raspberry Pi 2.
 3d-etape-7   Étape 7 - Le médecin et Telegram.
 3d-etape-8   Étape 8 - Le retour des seuils (downlink).
 
 docs/schema-3d/index.html : la page 3D complète, à publier telle quelle (GitHub Pages par exemple).
 Elle charge three.js depuis Internet : il faut une connexion pour l'afficher.
+Refaire les 9 captures : node docs/schema-3d/capturer.js, puis copier 3d-etape-0.png dans rapport/images/vue-3d.png.
 
 Captures des pages (dossier docs/captures, données de patients virtuels)
 

@@ -71,7 +71,7 @@ header p{color:var(--doux);margin:10px 0 0;max-width:62ch}
       <div class="secours" id="secours">Chargement de la maquette 3D…</div>
       <div class="legende" aria-hidden="true">
         <span style="--c:#10b981">Signal ECG analogique</span>
-        <span style="--c:#38bdf8">ECG brut par USB</span>
+        <span style="--c:#38bdf8">ECG brut par USB (à venir)</span>
         <span style="--c:#e8251a">Résumé montant (uplink)</span>
         <span style="--c:#f5a524">Seuils descendants (downlink)</span>
         <span style="--c:#a78bfa">Page médecin et Telegram</span>
@@ -142,7 +142,7 @@ header p{color:var(--doux);margin:10px 0 0;max-width:62ch}
     <article data-etape="2">
       <div class="tete"><span class="num">2</span><h3>Mesure et détection</h3></div>
       <div class="equip">The Things Uno (Arduino Leonardo + module radio RN2483)</div>
-      <p>L'Arduino lit A0 250 fois par seconde. Il suit la moyenne du signal et la hauteur des pics, place un seuil à 60 % entre les deux, et compte un battement à chaque pic R qui le franchit. Le BPM est la moyenne des 8 derniers intervalles. Il gère aussi les alarmes : vigilance après 10 s hors seuils, alerte après 1 min, critique au-delà des seuils extrêmes. Par USB, l'ECG complet peut partir vers le Raspberry Pi pour l'interface locale.</p>
+      <p>L'Arduino lit A0 250 fois par seconde. Il suit la moyenne du signal et la hauteur des pics, place un seuil à 60 % entre les deux, et compte un battement à chaque pic R qui le franchit. Le BPM est la moyenne des 8 derniers intervalles. Il gère aussi les alarmes : vigilance après 10 s hors seuils, alerte après 1 min, critique au-delà des seuils extrêmes. Plus tard, l'ECG complet ira par USB vers l'interface locale.</p>
       <dl><dt>Entrée</dt><dd>Tension sur A0</dd><dt>Sortie</dt><dd>BPM, niveau d'alarme, lignes série B, A, S</dd><dt>Principe</dt><dd>Traitement en périphérie : on calcule là où naît la donnée</dd></dl>
       <button type="button" class="voir" data-etape="2">Voir dans la maquette</button>
     </article>
@@ -156,7 +156,7 @@ header p{color:var(--doux);margin:10px 0 0;max-width:62ch}
     <article data-etape="4">
       <div class="tete"><span class="num">4</span><h3>La passerelle</h3></div>
       <div class="equip">Passerelle LoRaWAN du CERI</div>
-      <p>La passerelle capte tous les paquets LoRa à portée, y ajoute la qualité de réception (RSSI, SNR) et les relaie par Internet vers TTN. Elle ne lit pas le contenu : il est chiffré de bout en bout en AES-128 entre le holter et le serveur.</p>
+      <p>La passerelle capte tous les paquets LoRa à portée, y ajoute la qualité de réception (RSSI, SNR) et les relaie par Internet vers TTN. Elle ne lit pas le contenu : il est chiffré en AES-128 entre le holter et TTN.</p>
       <dl><dt>Entrée</dt><dd>Ondes radio 868 MHz</dd><dt>Sortie</dt><dd>Paquet + RSSI + SNR, par Internet</dd><dt>Exemple</dt><dd>RSSI −63 dBm, SNR 9 dB, SF7 : excellente liaison</dd></dl>
       <button type="button" class="voir" data-etape="4">Voir dans la maquette</button>
     </article>
@@ -169,7 +169,7 @@ header p{color:var(--doux);margin:10px 0 0;max-width:62ch}
     </article>
     <article data-etape="6">
       <div class="tete"><span class="num">6</span><h3>Node-RED et la base SQLite</h3></div>
-      <div class="equip">Serveur de l'application, sur le PC</div>
+      <div class="equip">Serveur de l'application, sur une Raspberry Pi 2 (conteneurs Docker)</div>
       <p>Node-RED reçoit chaque message, vérifie son contenu, le rattache au bon patient et l'enregistre dans SQLite. Il décide ensuite s'il faut alerter (anti-spam de 15 min, sauf aggravation), repère les holters muets après 3 min de silence, et sert une API où chaque requête passe par le contrôle d'accès : session et rôle.</p>
       <dl><dt>Entrée</dt><dd>Uplinks MQTT</dd><dt>Sortie</dt><dd>Mesures en base, alertes, API JSON</dd><dt>Sécurité</dt><dd>Mots de passe scrypt, cookie HttpOnly, requêtes SQL préparées</dd></dl>
       <button type="button" class="voir" data-etape="6">Voir dans la maquette</button>
@@ -341,7 +341,7 @@ dialog.det::backdrop{background:rgba(13,15,17,.45)}
   </div>
 </template>
 
-<template id="t-pi" data-titre="Raspberry Pi" data-sous="Interface locale : l'ECG complet, battement par battement" data-couleur="#2f9a52">
+<template id="t-pi" data-titre="Interface locale (à venir)" data-sous="Sur la Raspberry Pi : l'ECG complet, battement par battement" data-couleur="#2f9a52">
   <div class="det-visuel">
     <div class="terminal" aria-label="Exemple de lignes reçues par le port série">
       <div class="defile">
@@ -349,16 +349,16 @@ dialog.det::backdrop{background:rgba(13,15,17,.45)}
         <div>E,1201,108</div><div>E,1202,111</div><div>E,1203,130</div><div>E,1204,226</div><div class="b">B,90</div><div>E,1205,392</div><div>E,1206,458</div><div>E,1207,400</div><div>E,1208,213</div><div>E,1209,137</div><div>E,1210,119</div><div>E,1211,113</div><div>E,1212,110</div><div>E,1213,112</div><div>E,1214,118</div><div>E,1215,124</div>
       </div>
     </div>
-    <p style="margin:0;font-size:13px;color:var(--doux)">Lignes réellement envoyées par l'Arduino : <b>E</b>,compteur,valeur pour chaque mesure, <b>B</b>,bpm à chaque battement.</p>
+    <p style="margin:0;font-size:13px;color:var(--doux)">Format prévu : <b>E</b>,compteur,valeur pour chaque mesure (à ajouter au programme) ; <b>B</b>,bpm à chaque battement (déjà envoyé).</p>
   </div>
   <div class="det-texte">
     <h3>Rôle prévu</h3>
     <p>Le cahier des charges demande une interface locale : l'ECG en direct et son historique, consultables sur place. LoRa ne peut pas transporter l'ECG ; le câble USB, si.</p>
     <h3>Comment ça marche</h3>
     <ol>
-      <li>L'Arduino envoie chaque mesure par USB, 250 lignes par seconde.</li>
-      <li>Le Pi les lit, repère les pertes grâce au compteur, et les enregistre.</li>
-      <li>Il sert un site local : tracé de l'ECG en direct et sur une période choisie, RSSI et SNR de la liaison.</li>
+      <li>L'Arduino enverra chaque mesure par USB, 250 lignes par seconde.</li>
+      <li>La Pi les lira, repérera les pertes grâce au compteur, et les enregistrera.</li>
+      <li>Elle servira un site local : tracé de l'ECG en direct et sur une période choisie, RSSI et SNR de la liaison.</li>
     </ol>
     <h3>Pourquoi sur place</h3>
     <p>Une minute d'ECG pèse environ 30 000 octets : 5 000 fois plus que le résumé LoRa. Le détail reste donc local, seul l'essentiel part à distance.</p>
@@ -428,7 +428,7 @@ dialog.det::backdrop{background:rgba(13,15,17,.45)}
   </div>
 </template>
 
-<template id="t-nr" data-titre="Node-RED + SQLite" data-sous="Le serveur de l'application : enregistrer, alerter, servir les pages" data-couleur="#8f1c1c">
+<template id="t-nr" data-titre="Raspberry Pi 2 : Node-RED + SQLite" data-sous="Le serveur de l'application : enregistrer, alerter, servir les pages en HTTPS" data-couleur="#8f1c1c">
   <div class="det-visuel">
     <figure>
       <div class="chaine-titre">Chemin d'un uplink (onglets 2 et 3)</div>
@@ -436,7 +436,7 @@ dialog.det::backdrop{background:rgba(13,15,17,.45)}
       <div class="chaine-titre">Chemin d'une requête de la page médecin (onglets 4 et 5)</div>
       <div class="chaine"><span>Requête</span><b>→</b><span class="fort">Contrôle d'accès</span><b>→</b><span>Droit sur le patient</span><b>→</b><span>SQLite</span><b>→</b><span>JSON</span></div>
       <div class="chaine-titre">Base SQLite</div>
-      <div class="chaine"><span>patients</span><span>mesures</span><span>notifications</span><span>utilisateurs</span><span>sessions</span></div>
+      <div class="chaine"><span>patients</span><span>mesures</span><span>notifications</span><span>utilisateurs</span><span>sessions</span><span>journal</span></div>
     </figure>
     <div class="cles"><div><b>15 min</b><span>anti-spam par alerte</span></div><div><b>3 min</b><span>avant « holter muet »</span></div><div><b>8 h</b><span>durée d'une session</span></div></div>
   </div>
@@ -529,7 +529,7 @@ Batterie, portée radio ou panne : à vérifier.<time>18:12</time></div>
   <h2>Vue d'ensemble</h2>
   <div class="equip">Huit équipements, deux sens de circulation</div>
   <p>Le signal du cœur monte de gauche à droite : mesuré et résumé par l'Arduino, il traverse la radio LoRa, Internet et TTN jusqu'au serveur Node-RED, qui alerte le médecin. Les seuils qu'il règle redescendent par le même chemin, en orange.</p>
-  <dl><dt>Montant</dt><dd>1 résumé de 6 octets par minute</dd><dt>Descendant</dt><dd>5 octets, au rythme des réglages</dd><dt>Local</dt><dd>L'ECG complet reste sur place, par USB</dd></dl>
+  <dl><dt>Montant</dt><dd>1 résumé de 6 octets par minute</dd><dt>Descendant</dt><dd>5 octets, au rythme des réglages</dd><dt>Local</dt><dd>L'ECG complet, par USB (à venir)</dd></dl>
 </template>
 
 <script type="importmap">
@@ -689,8 +689,8 @@ Batterie, portée radio ou panne : à vérifier.<time>18:12</time></div>
       led.position.set(-1.1, 0.78, 0.75); g.add(led); g.userData.led = led;
       g.userData.antenne = new THREE.Vector3(1.15, 2.3, -0.75); g.userData.hauteur = 2.9;
     });
-    // Raspberry Pi (interface locale)
-    const pi = equipement('pi', 'Raspberry Pi (local)', [2], [-7.5, 0, -3.5], g => {
+    // Interface locale (à venir) : elle tournera sur la même Raspberry Pi que le serveur
+    const pi = equipement('pi', 'Interface locale (à venir)', [2], [-7.5, 0, -3.5], g => {
       carte(g, 0x2f8f4a, 2.4, 1.6); puce(g, -0.3, 0, 0.6, 0.6); puce(g, 0.75, 0.3, 0.5, 0.4, 0x8c939a); puce(g, 0.75, -0.3, 0.5, 0.4, 0x8c939a);
     });
     // 4. Passerelle LoRa
@@ -709,12 +709,17 @@ Batterie, portée radio ou panne : à vérifier.<time>18:12</time></div>
         .forEach(([x, y, z, r]) => { const s = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 18), m); s.position.set(x, y, z); s.castShadow = true; g.add(s); });
       g.userData.hauteur = 2.1;
     });
-    // 6. Node-RED + SQLite
-    const nr = equipement('nr', 'Node-RED + SQLite', [6, 8], [9.5, 0, 0], g => {
-      const tour = boite(1.8, 3.2, 1.8, mat(0x2a2f35, { roughness: 0.4, metalness: 0.4 })); tour.position.y = 1.6; g.add(tour);
-      for (let i = 0; i < 4; i++) { const fente = boite(1.5, 0.08, 0.02, new THREE.MeshBasicMaterial({ color: i === 0 ? 0xe8251a : 0x8f2a2a })); fente.position.set(0, 2.7 - i * 0.45, 0.91); g.add(fente); }
-      [0, 1, 2].forEach(i => { const d = cyl(0.55, 0.55, 0.32, mat(0x3b82f6, { roughness: 0.35, emissive: 0x0b2a5c })); d.position.set(1.85, 0.2 + i * 0.36, 0.3); g.add(d); });
-      g.userData.hauteur = 3.9;
+    // 6. Raspberry Pi 2 : Node-RED + SQLite
+    const nr = equipement('nr', 'Raspberry Pi 2 : serveur', [6, 8], [9.5, 0, 0], g => {
+      const socle = boite(3.1, 1.0, 2.3, mat(0x2a2f35, { roughness: 0.4, metalness: 0.4 })); socle.position.y = 0.5; g.add(socle);
+      const plaque = boite(2.9, 0.14, 2.1, mat(0x2f8f4a, { roughness: 0.5 })); plaque.position.y = 1.07; g.add(plaque);
+      const composant = (x, z, l, h, p, c) => { const m = boite(l, h, p, mat(c)); m.position.set(x, 1.14 + h / 2, z); g.add(m); };
+      composant(-0.45, 0, 0.7, 0.14, 0.7, 0x16191d);                                      // processeur
+      composant(1.1, -0.6, 0.6, 0.45, 0.5, 0xb9c0c6); composant(1.1, 0, 0.6, 0.45, 0.5, 0xb9c0c6); composant(1.1, 0.65, 0.6, 0.4, 0.5, 0x8c939a);  // USB, Ethernet
+      composant(-0.3, -0.9, 2.0, 0.18, 0.18, 0x16191d);                                   // broches GPIO
+      const led = boite(0.14, 0.1, 0.14, new THREE.MeshBasicMaterial({ color: 0xe8251a })); led.position.set(-1.25, 1.2, 0.8); g.add(led);
+      [0, 1, 2].forEach(i => { const d = cyl(0.55, 0.55, 0.32, mat(0x3b82f6, { roughness: 0.35, emissive: 0x0b2a5c })); d.position.set(2.35, 0.2 + i * 0.36, 0.6); g.add(d); });
+      g.userData.hauteur = 2.6;
     });
     // 7a. Téléphone Telegram
     const tel = equipement('tel', 'Telegram du médecin', [7], [14.5, 0, 3.6], g => {
@@ -759,10 +764,10 @@ Batterie, portée radio ou panne : à vérifier.<time>18:12</time></div>
     relier('usb', haut(uno, 0.8).add(V(0, 0, -1)), haut(pi, 0.8).add(V(0, 0, 0.8)), 0x38bdf8, 'flot', [0, 2], { arc: 0.8, vitesse: 0.35 });
     relier('lora', uno.position.clone().add(uno.userData.antenne), haut(gw, 4.4), 0xe8251a, 'rafale', [0, 3], { periode: 4, duree: 1.4, decalage: 0 });
     relier('internet', haut(gw, 4.4), haut(ttn, -0.4).add(V(-1.4, 0, 0)), 0xe8251a, 'rafale', [0, 4], { periode: 4, duree: 1.1, decalage: 1.4 });
-    relier('mqtt', haut(ttn, -0.4).add(V(1.4, 0, 0)), haut(nr, 3.2).add(V(-0.9, 0, 0)), 0xe8251a, 'rafale', [0, 5, 6], { periode: 4, duree: 1.1, decalage: 2.5 });
-    relier('telegram', haut(nr, 2.6).add(V(0.9, 0, 0.5)), haut(tel, 2.2), 0xa78bfa, 'rafale', [0, 7], { periode: 8, duree: 1.2, decalage: 3.6 });
-    relier('http', haut(pc, 2.1), haut(nr, 2.0).add(V(0.9, 0, -0.5)), 0xa78bfa, 'flot', [0, 7], { arc: 1.2, vitesse: 0.3, epaisseur: 0.025 });
-    relier('desc1', haut(nr, 3.4).add(V(-0.6, 0, 0.3)), haut(ttn, -0.6).add(V(1.2, 0, 0.4)), 0xf5a524, 'rafale', [0, 8], { periode: 12, duree: 1.2, decalage: 6, arc: 2.2 });
+    relier('mqtt', haut(ttn, -0.4).add(V(1.4, 0, 0)), haut(nr, 1.5).add(V(-1.2, 0, 0)), 0xe8251a, 'rafale', [0, 5, 6], { periode: 4, duree: 1.1, decalage: 2.5 });
+    relier('telegram', haut(nr, 1.5).add(V(1.2, 0, 0.5)), haut(tel, 2.2), 0xa78bfa, 'rafale', [0, 7], { periode: 8, duree: 1.2, decalage: 3.6 });
+    relier('http', haut(pc, 2.1), haut(nr, 1.5).add(V(1.2, 0, -0.5)), 0xa78bfa, 'flot', [0, 7], { arc: 1.2, vitesse: 0.3, epaisseur: 0.025 });
+    relier('desc1', haut(nr, 1.5).add(V(-0.8, 0, 0.4)), haut(ttn, -0.6).add(V(1.2, 0, 0.4)), 0xf5a524, 'rafale', [0, 8], { periode: 12, duree: 1.2, decalage: 6, arc: 2.2 });
     relier('desc2', haut(ttn, -0.6).add(V(-1.2, 0, 0.4)), haut(gw, 4.6), 0xf5a524, 'rafale', [0, 8], { periode: 12, duree: 1.0, decalage: 7.4, arc: 1.8 });
     relier('desc3', haut(gw, 4.6), uno.position.clone().add(uno.userData.antenne).add(V(0, 0.15, 0)), 0xf5a524, 'rafale', [0, 8], { periode: 12, duree: 1.2, decalage: 8.6, arc: 2.6 });
 

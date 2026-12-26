@@ -1,10 +1,10 @@
-// Figure 12 : câblage du banc de test (PicoECG-Sim, The Things Uno, PC, passerelle)
+// Figure 12 : câblage du banc de test (PicoECG-Sim, The Things Uno, PC, passerelle, Raspberry Pi)
 'use strict';
 const { C, Dessin } = require('./lib');
 
-const d = new Dessin(1500, 820);
+const d = new Dessin(1600, 820);
 d.texte(28, 42, 'Câblage du banc : deux fils entre les cartes, deux câbles USB, une liaison radio', { taille: 22, gras: 700 });
-d.texte(28, 66, 'Le simulateur remplace le patient et l\'AD8232 ; le PC alimente les deux cartes par USB et héberge le serveur', { taille: 13.5, couleur: C.doux });
+d.texte(28, 66, 'Le simulateur remplace le patient et l\'AD8232 ; le PC alimente les deux cartes par USB ; le serveur tourne à part (Raspberry Pi 2)', { taille: 13.5, couleur: C.doux });
 
 // Ombre + boîte
 function carte(x, y, l, h, couleur, fond) {
@@ -21,18 +21,17 @@ function borne(x, y, nom, couleur, cote) {
 // ---------- PC ----------
 carte(40, 110, 330, 560, C.ardoise, C.ardoiseFond);
 d.texte(60, 142, 'PC Windows', { taille: 18, gras: 700, couleur: C.ardoiseTexte });
-d.texte(60, 162, 'ou Raspberry Pi (interface locale, à venir)', { taille: 12.5, couleur: C.doux });
+d.texte(60, 162, 'alimente les cartes, sert à tester', { taille: 12.5, couleur: C.doux });
 [
   ['Application du simulateur', 'envoie un enregistrement (CSV)'],
-  ['Moniteur série 115 200 bauds', 'B, A, S, G, K : battements, alarmes'],
-  ['Docker : Node-RED + SQLite', 'reçoit les mesures par MQTT (TTN)']
+  ['Moniteur série 115 200 bauds', 'B, A, S, G, K : battements, alarmes']
 ].forEach(([a, b], i) => {
   const y = 190 + i * 92;
   d.rect(60, y, 290, 72, { fond: '#fff', bord: C.bord, r: 10 });
   d.texte(76, y + 30, a, { taille: 14, gras: 700, couleur: C.ardoiseTexte });
   d.texte(76, y + 52, b, { taille: 12.5, couleur: C.doux });
 });
-d.texte(60, 490, 'Ports USB', { taille: 12.5, gras: 700, couleur: C.gris });
+d.texte(60, 470, 'Ports USB', { taille: 12.5, gras: 700, couleur: C.gris });
 borne(350, 530, 'COM3', C.bleu, 'g');
 borne(350, 610, 'COM7', C.bleu, 'g');
 
@@ -87,11 +86,17 @@ d.chemin('M1260,470 C1300,450 1350,420 1370,378', { couleur: C.rouge, ep: 2.4, t
 d.etiquette(1380, 500, 'LoRa 868 MHz', { couleur: C.rougeTexte, taille: 12.5 });
 d.etiquette(1380, 524, 'montant 6 o, descendant 5 o', { couleur: C.rougeTexte, taille: 11.5 });
 
+// ---------- Raspberry Pi : le serveur, relié par Internet ----------
+carte(1240, 590, 280, 140, C.sarcelle, C.sarcelleFond);
+d.lignes(1380, 626, ['Raspberry Pi 2 : le serveur', 'Docker : Caddy, Node-RED, SQLite', 'reçoit les mesures de TTN', 'aucun fil vers le holter'], { taille: 13, premierGras: true, couleur: C.sarcelleTexte });
+d.chemin('M1470,310 H1550 V660 H1524', { couleur: C.sarcelle, ep: 2.4, tirets: true });
+d.etiquette(1540, 440, 'Internet, TTN', { couleur: C.sarcelleTexte, taille: 12 });
+
 // ---------- Légende ----------
 const ly = 800;
-[[C.vert, 'signal analogique'], [C.texte, 'masse'], [C.bleu, 'USB (données et alimentation)'], [C.rouge, 'radio LoRa']].forEach(([c, t], i) => {
+[[C.vert, 'signal analogique'], [C.texte, 'masse'], [C.bleu, 'USB (données et alimentation)'], [C.rouge, 'radio LoRa'], [C.sarcelle, 'Internet']].forEach(([c, t], i) => {
   const x = 40 + i * 300;
-  d.add(`<line x1="${x}" y1="${ly - 5}" x2="${x + 34}" y2="${ly - 5}" stroke="${c}" stroke-width="3.4"${c === C.rouge ? ' stroke-dasharray="6 5"' : ''}/>`);
+  d.add(`<line x1="${x}" y1="${ly - 5}" x2="${x + 34}" y2="${ly - 5}" stroke="${c}" stroke-width="3.4"${c === C.rouge || c === C.sarcelle ? ' stroke-dasharray="6 5"' : ''}/>`);
   d.texte(x + 44, ly, t, { taille: 13, couleur: C.gris });
 });
 

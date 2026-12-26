@@ -9,7 +9,7 @@ d.texte(28, 66, 'docker compose up -d  ·  redémarrage automatique (restart: un
 // ---------- Hôte ----------
 d.rect(300, 96, 900, 690, { fond: C.zone, bord: C.gris, r: 18, ep: 1.4, tirets: true });
 d.texte(322, 124, 'MACHINE HÔTE', { taille: 12.5, gras: 700, couleur: C.gris });
-d.texte(322, 144, 'PC Windows (Docker Desktop + WSL 2, amd64) ou Raspberry Pi 2 (Raspberry Pi OS 32 bits, armv7)', { taille: 12.5, couleur: C.doux });
+d.texte(322, 144, 'en service : Raspberry Pi 2 (Raspberry Pi OS 32 bits, armv7)  ·  développement : PC Windows (Docker Desktop, amd64)', { taille: 12.5, couleur: C.doux });
 
 // Projet compose
 d.rect(330, 162, 840, 470, { fond: '#fff', bord: C.bleu, r: 14, ep: 1.6 });
@@ -99,7 +99,7 @@ d.etiquette(1200, 196, 'sortant', { taille: 11.5, couleur: C.bleuTexte });
 d.chemin('M1144,330 H1200 V360 H1246', { couleur: C.ambre, ep: 2.2 });
 
 // Futur : interface locale
-acteur(1246, 470, 230, 110, 'Interface locale', ['second service du compose', 'holter en USB : /dev/ttyACM0', '(à faire)'], C.gris, C.grisFond, C.gris);
+acteur(1246, 470, 230, 110, 'Interface locale', ['sur la même Raspberry Pi', 'holter en USB : /dev/ttyACM0', '(à faire)'], C.gris, C.grisFond, C.gris);
 d.add(`<rect x="1246" y="470" width="230" height="110" rx="12" fill="none" stroke="${C.gris}" stroke-width="1.8" stroke-dasharray="6 5"/>`);
 d.chemin('M1170,525 H1246', { couleur: C.gris, ep: 1.6, tirets: true, fleche: false });
 

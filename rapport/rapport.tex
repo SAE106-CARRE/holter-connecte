@@ -183,21 +183,21 @@ Avant de développer la partie serveur, nous avons rédigé un cahier des charge
 \label{sec:VueEnsemble}
 La Figure~\ref{fig:architecture} présente l'architecture du système, et la Figure~\ref{fig:vue3d} en donne une vue en trois dimensions, tirée d'une page interactive du dépôt (\texttt{docs/schema-3d}). Les informations circulent dans deux sens.
 
-\paragraph{Sens montant.} Le PicoECG-Sim produit un signal analogique lu sur l'entrée \texttt{A0} de la The Things Uno. La carte calcule la fréquence cardiaque et le niveau d'alarme, puis envoie chaque minute une trame LoRa de 6~octets sur la bande des 868~MHz. La passerelle relaie la trame vers TTN, qui la décode et la publie en MQTT sur une connexion chiffrée (TLS, port 8883)~\cite{TTSMqtt}. Node-RED, qui tourne dans un conteneur Docker (Section~\ref{sec:Deploiement}), reçoit la mesure, l'enregistre dans SQLite, décide s'il faut prévenir le médecin sur Telegram, et la met à disposition des pages web.
+\paragraph{Sens montant.} Le PicoECG-Sim produit un signal analogique lu sur l'entrée \texttt{A0} de la The Things Uno. La carte calcule la fréquence cardiaque et le niveau d'alarme, puis envoie chaque minute une trame LoRa de 6~octets sur la bande des 868~MHz. La passerelle relaie la trame vers TTN, qui la décode et la publie en MQTT sur une connexion chiffrée (TLS, port 8883)~\cite{TTSMqtt}. Node-RED, qui tourne dans un conteneur Docker sur le Raspberry Pi~2 (Section~\ref{sec:Deploiement}), reçoit la mesure, l'enregistre dans SQLite, décide s'il faut prévenir le médecin sur Telegram, et la met à disposition des pages web.
 
 \paragraph{Sens descendant.} Le médecin modifie les seuils sur sa page. Node-RED les valide, puis les publie en MQTT vers TTN, qui les met en file d'attente. TTN les transmet au holter juste après son prochain envoi (classe A). Le holter les applique, les garde en mémoire non volatile et le signale dans sa trame suivante.
 
 \begin{figure}[htb!]
 	\centering
 	\includegraphics[width=\linewidth]{images/02-architecture.pdf}
-	\caption[Architecture du système]{Architecture du système, du capteur au médecin. Les pointillés bleus représentent le retour des seuils vers le holter ; le serveur tourne en conteneurs Docker (Figure~\ref{fig:deploiement}) ; l'interface locale, sur le Raspberry Pi, n'est pas encore réalisée.}
+	\caption[Architecture du système]{Architecture du système, du capteur au médecin. Les pointillés bleus représentent le retour des seuils vers le holter ; le serveur tourne sur le Raspberry Pi~2, en conteneurs Docker (Figure~\ref{fig:deploiement}). L'interface locale, en gris, est prévue sur ce même Raspberry Pi, mais n'est pas encore réalisée.}
 	\label{fig:architecture}
 \end{figure}
 
 \begin{figure}[htb!]
 	\centering
 	\adjustbox{trim={0} {.15\height} {.247\width} {0},clip,width=\linewidth}{\includegraphics{images/vue-3d.png}}
-	\caption[Vue 3D de l'architecture]{Vue en trois dimensions de la chaîne : signal ECG analogique (vert), ECG brut par USB vers l'interface locale (bleu clair, à venir), résumé montant (rouge), seuils descendants (orange), pages et Telegram (violet).}
+	\caption[Vue 3D de l'architecture]{Vue en trois dimensions de la chaîne : signal ECG analogique (vert), ECG brut par USB vers l'interface locale (bleu clair, à venir), résumé montant (rouge), seuils descendants (orange), pages et Telegram (violet). L'interface locale est dessinée à part, mais elle tournera sur le même Raspberry Pi que le serveur.}
 	\label{fig:vue3d}
 \end{figure}
 
@@ -330,14 +330,14 @@ Cette section suit le chemin d'une mesure, du banc de test jusqu'aux pages web.
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \subsection{Banc de test}
 \label{sec:Banc}
-Le PicoECG-Sim reçoit un enregistrement depuis le PC par USB, puis le rejoue en boucle de façon autonome~\cite{PicoECG2026}. Sa sortie analogique est reliée à l'entrée \texttt{A0} de la The Things Uno, avec une masse commune. Avant de relier ces deux cartes, il faut vérifier que la tension de sortie reste entre 0 et 3,3~V, pour ne pas endommager l'entrée de la carte. La Figure~\ref{fig:cablage} montre le câblage complet : deux fils entre les cartes, et deux câbles USB vers le PC, qui les alimente. Les enregistrements fournis avec le simulateur (rythme sinusal normal, tachycardie, etc.) servent de cas de test : chacun correspond à une fréquence cardiaque connue d'avance.
+Le PicoECG-Sim reçoit un enregistrement depuis le PC par USB, puis le rejoue en boucle de façon autonome~\cite{PicoECG2026}. Sa sortie analogique est reliée à l'entrée \texttt{A0} de la The Things Uno, avec une masse commune. Avant de relier ces deux cartes, il faut vérifier que la tension de sortie reste entre 0 et 3,3~V, pour ne pas endommager l'entrée de la carte. La Figure~\ref{fig:cablage} montre le câblage complet : deux fils entre les cartes, et deux câbles USB vers le PC, qui les alimente. Le Raspberry Pi, qui héberge le serveur, n'a aucun fil vers le holter : il reçoit les mesures de TTN, par Internet. Les enregistrements fournis avec le simulateur (rythme sinusal normal, tachycardie, etc.) servent de cas de test : chacun correspond à une fréquence cardiaque connue d'avance.
 
 Le simulateur rejoue 10~s en boucle : au raccord, un battement peut être coupé ou doublé, ce qui peut décaler ponctuellement le BPM d'une ou deux unités. Ce n'est pas une erreur du holter.
 
 \begin{figure}[htb!]
 	\centering
 	\includegraphics[width=\linewidth]{images/12-cablage.pdf}
-	\caption[Câblage du banc]{Câblage du banc de test. Le PC alimente les deux cartes par USB ; le moniteur série de la The Things Uno (COM7) affiche les battements et les alarmes.}
+	\caption[Câblage du banc]{Câblage du banc de test. Le PC alimente les deux cartes par USB ; le moniteur série de la The Things Uno (COM7) affiche les battements et les alarmes. Le serveur, sur le Raspberry Pi~2, n'est relié au banc que par LoRa et Internet.}
 	\label{fig:cablage}
 \end{figure}
 
@@ -567,7 +567,7 @@ La Table~\ref{tab:securite} résume les mesures de sécurité du cahier des char
 	\label{tab:securite}
 \end{table}
 
-\paragraph{Mots de passe.} scrypt est une fonction de dérivation de clé volontairement coûteuse en calcul et en mémoire, ce qui ralentit une attaque par force brute~\cite{Percival2016, OWASPPassword}. Le sel unique empêche de comparer d'un coup les hachages de plusieurs comptes. La comparaison à temps constant ne révèle pas, par sa durée, à partir de quel octet le hachage diffère. Après cinq échecs, le compte est bloqué 5~min. Le message d'erreur est le même, que l'identifiant existe ou non : il ne révèle pas quels comptes existent.
+\paragraph{Mots de passe.} scrypt est une fonction de dérivation de clé volontairement coûteuse en calcul et en mémoire, ce qui ralentit une attaque par force brute~\cite{Percival2016, OWASPPassword}. Le sel unique empêche de comparer d'un coup les hachages de plusieurs comptes. La comparaison à temps constant ne révèle pas, par sa durée, à partir de quel octet le hachage diffère. Après cinq échecs, le compte est bloqué 5~min. Avant ce blocage, le message d'erreur est le même, que l'identifiant existe ou non. Le blocage, lui, ne concerne que les comptes existants : il laisse donc deviner qu'un compte existe (Section~\ref{sec:Limites}).
 
 \paragraph{Sessions.} La session expire après 8~h d'inactivité, et la déconnexion la supprime côté serveur : un ancien cookie ne donne plus accès à rien~\cite{OWASPSession}. Le mot de passe provisoire d'un patient est affiché une seule fois au médecin. Seul son hachage est conservé, et la réponse qui le contient interdit la mise en cache.
 
@@ -761,6 +761,7 @@ La Table~\ref{tab:conformite} reprend chaque fonctionnalité obligatoire du suje
 	\item \textbf{Envoi bloquant.} Pendant chaque envoi LoRa, le programme est bloqué 2 à 3~s. Les battements de cet intervalle sont perdus et le premier intervalle RR qui suit est ignoré.
 	\item \textbf{Mode de démonstration.} Une trame par minute dépasse la limite de temps d'antenne de TTN si elle tourne toute la journée (Section~\ref{sec:BudgetAntenne}).
 	\item \textbf{Serveur.} Les conteneurs redémarrent seuls et les échanges sont chiffrés, mais la base n'a pas encore de sauvegarde automatique, et le serveur tourne sur une seule machine : c'est un point de défaillance unique. Le certificat, signé par une autorité locale, doit être installé sur chaque appareil.
+	\item \textbf{Sécurité.} Les alertes Telegram contiennent le nom du patient et sa fréquence cardiaque : ces données passent par un service tiers. Le blocage après cinq échecs révèle qu'un compte existe, et permet à un tiers de bloquer le compte d'un médecin. La connexion ne demande qu'un mot de passe. La base et le fichier \texttt{.env} ne sont pas chiffrés sur la carte SD, et les mesures n'ont pas de durée de conservation.
 	\item \textbf{Usage médical.} Ce prototype n'est ni un dispositif médical, ni hébergé chez un hébergeur certifié pour les données de santé~\cite{ANSHDS}.
 \end{itemize}
 
@@ -774,6 +775,8 @@ La Table~\ref{tab:conformite} reprend chaque fonctionnalité obligatoire du suje
 \paragraph{Fiabilité du détecteur.} Le détecteur devrait être validé sur la base MIT-BIH, dont les battements ont été annotés un à un par des cardiologues~\cite{Moody2001}. On mesurerait ainsi la sensibilité et la valeur prédictive positive, et on comparerait le seuil adaptatif à l'algorithme de Pan et Tompkins~\cite{Pan1985}.
 
 \paragraph{Déploiement.} Le serveur est installé sur le Raspberry Pi, avec Docker et HTTPS (Section~\ref{sec:Deploiement}). Il reste à y passer la recette complète, à sauvegarder automatiquement la base et à exécuter la recette à chaque modification, dans une chaîne d'intégration continue.
+
+\paragraph{Sécurité.} Les premières corrections sont simples : remplacer le nom du patient par un numéro dans les alertes, limiter les tentatives de connexion par adresse et non plus seulement par compte, imposer le changement du mot de passe provisoire et ajouter un en-tête \texttt{Content-Security-Policy}. Viendraient ensuite un second facteur pour le médecin et l'administrateur, des sauvegardes chiffrées hors du Raspberry Pi, un accès SSH par clé et une purge des mesures anciennes.
 
 \paragraph{Fonctions.} D'autres fonctions compléteraient le prototype : l'acquittement des alertes depuis Telegram, un envoi LoRa non bloquant qui pilote directement le module radio, la mesure de l'autonomie sur batterie et un boîtier imprimé en 3D.
 
