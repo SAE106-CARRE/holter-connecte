@@ -20,6 +20,7 @@ Pour chaque demande d'Enzo :
 5. Faire un `git commit` avec un message clair en français (un commit par demande).
 6. Terminer par un court résumé : ce qui a changé, ce qui a été testé, et ce qu'Enzo doit faire lui-même (relancer Node-RED, téléverser le sketch, faire une capture pour la recette).
 
+- Consignes de rendu : dossier-tuto en PDF, 10 à 30 pages hors sommaire, bibliographie et annexes (problématique et CDC, état de l'art, synoptique, configuration du matériel, explication des programmes, adresse du dépôt) ; soutenance de 10 min + 10 min de questions, diapos au même plan, en PDF.
 - Ne jamais faire `git push` sans qu'Enzo le demande : une règle de `.claude/settings.json` le fait confirmer.
 - Tes propres commandes peuvent utiliser ton shell habituel ; les commandes que tu donnes à Enzo sont pour **cmd**.
 - Node-RED : si Enzo l'a lancé dans sa propre fenêtre, lui demander de l'arrêter (Ctrl+C) avant de remplacer `flows.json`, puis de le relancer. Tu peux aussi le lancer toi-même en tâche de fond.
@@ -67,6 +68,7 @@ PicoECG-Sim (simulateur d'ECG, sur A0) → The Things Uno (Leonardo + RN2483) �
 | `docs/diagrammes/` | Diagrammes en PNG et SVG ; à mettre à jour si le comportement change (ex. hystérésis → `05-etats-alarme`). |
 | `docs/captures/`, `docs/schema-3d/` | Captures des pages, schéma 3D (`index.html`) et ses captures (`node docs/schema-3d/capturer.js` ; l'étape 0 est copiée dans `rapport/images/vue-3d.png`). |
 | `rapport/` | Rapport LaTeX (modèle CERI) et son PDF. Compiler dans `rapport/` : `lualatex rapport`, `biber rapport`, puis 2 × `lualatex rapport`. Le dossier `rapport/ceri/` (classe, polices Gilroy) vient d'Overleaf et n'est pas versionné. |
+| `soutenance/` | `diaporama.tex` (13 diapos pour 10 min, puis 9 diapos de secours ; même plan que le dossier) et `notes-oral.tex` (texte minuté, questions probables ; personnel, non versionné). Compiler : 2 × `lualatex diaporama`. Polices : copier `rapport/ceri/fonts/Gilroy-*.otf` dans `soutenance/polices/` (non versionné). |
 | `docs/sujet/` | Sujet du prof et doc du PicoECG-Sim (local uniquement, ignoré par Git). |
 
 ## Node-RED

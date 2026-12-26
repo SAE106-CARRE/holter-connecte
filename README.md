@@ -26,6 +26,19 @@ Un holter mesure le rythme cardiaque, détecte les anomalies sur place et envoie
 | Comptes | Chacun change son mot de passe (bouton « Mot de passe ») ; les mots de passe provisoires sont générés par le serveur, affichés une seule fois et à changer à la première connexion |
 | Recette | Script automatique `tests/recette.js` (94 tests avec `ADMIN_MDP`, 77 sans ; un de moins avec `--rapide`, cinq de moins si aucun holter n'est branché en USB), test du bot `tests/telegram.js` (17 tests, avec un faux serveur Telegram) et checklist [RECETTE.md](RECETTE.md) |
 
+## Mise en œuvre rapide
+
+Le détail de chaque étape, avec ce que l'on doit voir, est dans le dossier ([rapport/rapport.pdf](rapport/rapport.pdf), section 5).
+
+1. **Câbler** : sortie ECG du PicoECG-Sim sur `A0` de la The Things Uno, masses reliées, tension entre 0 et 3,3 V.
+2. **Passerelle LoRa** : vérifier dans la console TTN qu'elle est *Connected* (plan EU868).
+3. **TTN** : créer l'application et l'appareil (OTAA), coller `ttn/formatter-uplink.js`, créer une clé d'API.
+4. **Carte** : copier `secrets.example.h` en `secrets.h`, y mettre les clés, téléverser `holter_ecg.ino` (carte Arduino Leonardo).
+5. **Serveur** : `cp .env.example .env`, remplir le fichier, puis `docker compose up -d --build` (Raspberry Pi 32 bits : [image à préparer sur le PC](#raspberry-pi-32-bits-raspberry-pi-2)).
+6. **Vérifier** : ouvrir `https://<adresse>/login`, puis lancer `node tests/recette.js`.
+
+Sans matériel : `HOLTER_VIRTUELS=1` et `HOLTER_USB=simulation` dans `.env`. Sans Docker : importer `node-red/flows.json` dans Node-RED ([étape 3](#3-node-red)).
+
 ## Contenu du dépôt
 
 ```
@@ -47,6 +60,8 @@ docs/guide-de-realisation.md Guide de réalisation du projet et pistes d'amélio
 docs/diagrammes/         Diagrammes UML et d'architecture (PNG et SVG)
 docs/captures/           Captures des pages médecin, patient et connexion (bureau et téléphone)
 docs/schema-3d/          Schéma 3D interactif (index.html) et ses captures étape par étape
+rapport/                 Dossier du projet (LaTeX et PDF)
+soutenance/              Diaporama de la soutenance (LaTeX et PDF)
 docs/LEGENDES.txt        Légendes proposées pour les figures du rapport
 docs/sujet/              Sujet et documentation du PicoECG-Sim (gardés en local, non publiés)
 RECETTE.md               Checklist de la recette (cahier des charges, section 9)

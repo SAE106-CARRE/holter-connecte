@@ -43,3 +43,15 @@ rapport/*.toc
 
 # Environnement Python local
 .venv/
+
+# Soutenance : polices du modèle CERI et fichiers temporaires de LaTeX
+soutenance/polices/
+soutenance/*.aux
+soutenance/*.log
+soutenance/*.nav
+soutenance/*.out
+soutenance/*.snm
+soutenance/*.toc
+soutenance/*.vrb
+soutenance/notes-oral.*
+*.listing

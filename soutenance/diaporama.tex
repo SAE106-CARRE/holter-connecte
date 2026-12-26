@@ -1,0 +1,436 @@
+%% Soutenance : holter connecté. Compiler dans soutenance/ : 2 x lualatex diaporama
+%% Polices Gilroy du modèle CERI : à copier de rapport/ceri/fonts vers soutenance/polices (non versionnées ; sinon, police par défaut).
+%% Même plan que le dossier. 13 diapos pour 10 min, puis des diapos de secours pour les 10 min de questions.
+\documentclass[aspectratio=169,11pt]{beamer}
+\usepackage[french]{babel}
+\usepackage{fontspec}
+\IfFileExists{polices/Gilroy-Bold.otf}{%
+  \setsansfont{Gilroy}[Path=polices/,Extension=.otf,UprightFont=*-Light,BoldFont=*-Bold,ItalicFont=*-LightItalic,BoldItalicFont=*-BoldItalic]}{}
+\usepackage{booktabs,listings,pgfplots,array,colortbl,pifont}
+\pgfplotsset{compat=1.17}
+\usetikzlibrary{arrows.meta,positioning,calc}
+
+\definecolor{rouge}{RGB}{198,40,57}
+\definecolor{encre}{RGB}{23,32,42}
+\definecolor{doux}{RGB}{92,102,115}
+\definecolor{fond}{RGB}{243,244,246}
+\definecolor{vert}{RGB}{47,138,85}
+\definecolor{fvert}{RGB}{227,244,234}
+\definecolor{ambre}{RGB}{217,138,0}
+\definecolor{orange}{RGB}{224,96,20}
+\definecolor{bleu}{RGB}{37,99,235}
+\definecolor{frouge}{RGB}{253,236,238}
+\definecolor{fbleu}{RGB}{230,238,253}
+
+\setbeamertemplate{navigation symbols}{}
+\setbeamercolor{normal text}{fg=encre}
+\setbeamercolor{structure}{fg=rouge}
+\setbeamercolor{alerted text}{fg=rouge}
+\setbeamersize{text margin left=9mm,text margin right=9mm}
+\setbeamertemplate{itemize item}{\textcolor{rouge}{\rule[0.35ex]{1.1ex}{1.1ex}}}
+\setbeamertemplate{frametitle}{\vspace{2mm}{\footnotesize\color{rouge}\insertsectionhead}\\[0.5mm]{\Large\bfseries\color{encre}\insertframetitle}\par\vspace{-1mm}}
+\setbeamertemplate{footline}{\hbox to \paperwidth{\hspace{9mm}\scriptsize\color{doux}Holter connecté · Enzo Bonnin\hfill\insertframenumber\,/\,\inserttotalframenumber\hspace{9mm}}\vspace{2.5mm}}
+\lstset{basicstyle=\ttfamily\footnotesize\color{encre},keywordstyle=\color{bleu}\bfseries,commentstyle=\color{vert},language=C++,columns=fullflexible,keepspaces=true,showstringspaces=false,backgroundcolor=\color{fond},frame=l,framerule=2pt,rulecolor=\color{rouge},framesep=5pt,xleftmargin=8pt}
+\newcommand{\pastille}[2]{\tikz[baseline=(p.base)]\node[fill=#1,text=white,rounded corners=2pt,inner xsep=4pt,inner ysep=1.5pt,font=\scriptsize\bfseries](p){\strut #2};}
+\newcommand{\chiffre}[3]{\begin{minipage}[t]{#1}\centering{\LARGE\bfseries\color{rouge}#2}\\[0.5mm]{\footnotesize\color{doux}#3}\end{minipage}}
+\newcommand{\oui}{\textcolor{vert}{\ding{51}}}
+\newcommand{\source}[1]{\vfill{\scriptsize\color{doux}#1}}
+
+\newcommand{\etape}[3]{\begin{minipage}[t][21mm][t]{.31\textwidth}\begin{tikzpicture}\node[fill=fond,rounded corners=3pt,text width=.92\linewidth,minimum height=20mm,inner sep=5pt,align=left]{\textcolor{rouge}{\textbf{#1}}\ \textbf{#2}\\[.8mm]{\footnotesize #3}};\end{tikzpicture}\end{minipage}}
+
+\title{Holter connecté}
+\hypersetup{pdftitle={Holter connecté : soutenance},pdfauthor={Enzo Bonnin}}
+
+\begin{document}
+
+% ------------------------------------------------------------------ 1
+{\setbeamertemplate{footline}{}
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture,overlay]
+  \fill[rouge] (current page.north west) rectangle ([yshift=-51mm]current page.north east);
+  \draw[white,opacity=.55,line width=1.6pt] ([yshift=-41mm]current page.north west) -- ++(10.6,0) -- ++(.25,.25) -- ++(.25,-.25) -- ++(.3,0) -- ++(.15,-.3) -- ++(.2,1.15) -- ++(.2,-1.3) -- ++(.15,.45) -- ++(.5,0) -- ++(.35,.4) -- ++(.35,-.4) -- ++(8,0);
+  \node[anchor=west,text=white,font=\bfseries\fontsize{30}{34}\selectfont] at ([xshift=9mm,yshift=-17mm]current page.north west) {Holter connecté};
+  \node[anchor=west,text=white,font=\large] at ([xshift=9mm,yshift=-27mm]current page.north west) {Surveillance du rythme cardiaque sur LoRaWAN};
+  \node[anchor=north west,align=left,text width=98mm] at ([xshift=9mm,yshift=-57mm]current page.north west) {\textbf{Enzo Bonnin}\\Master d'Informatique, parcours Syrius\\[1.5mm]\footnotesize\color{doux}UCE AMS Application IoT et Edge Computing \mbox{(S-E06-3095)}\\Avignon Université, CERI};
+  \node[anchor=north east,align=right] at ([xshift=-9mm,yshift=-57mm]current page.north east) {\footnotesize\color{doux}Responsables\\Eric Zouania\\Marc Silanus};
+\end{tikzpicture}
+\end{frame}}
+
+% ------------------------------------------------------------------ 2
+\section{1 · Problématique et cahier des charges}
+\begin{frame}{Prévenir le médecin sans attendre le retour de l'appareil}
+\begin{columns}[T]
+\begin{column}{.42\textwidth}
+\textbf{Le problème}\par\smallskip
+Un holter classique enregistre l'ECG pendant un ou plusieurs jours. Le médecin ne lit les données qu'au retour de l'appareil.\par\bigskip
+\textbf{La contrainte}\par\smallskip
+LoRaWAN porte loin et consomme peu, mais TTN limite chaque appareil à \alert{\textbf{30 s d'émission par jour}}.
+\end{column}
+\begin{column}{.54\textwidth}
+\textbf{Ce que le sujet demande}\par\smallskip
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}l@{\hspace{2mm}}l@{}}
+\pastille{rouge}{À distance} & fréquence cardiaque issue de TTN\\
+ & historique entre deux dates\\
+ & réglage des seuils d'alarme\\[1mm]
+\pastille{bleu}{Sur place} & ECG en direct\\
+ & ECG enregistré, sur une période\\[1mm]
+\pastille{doux}{Les deux} & qualité de la liaison (RSSI, SNR)\\
+\end{tabular}\par\medskip
+Traduit en \textbf{66 exigences} numérotées et testables.
+\end{column}
+\end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------ 3
+\section{2 · État de l'art}
+\begin{frame}{L'existant offre rarement la durée et l'alerte en même temps}
+\centering\footnotesize\setlength{\tabcolsep}{4.5pt}
+\renewcommand{\arraystretch}{1.5}
+\begin{tabular}{llll}
+\toprule
+\textbf{Solution} & \textbf{Durée} & \textbf{Chemin des données} & \textbf{Médecin informé}\\
+\midrule
+Holter classique & un ou plusieurs jours & retour de l'appareil & après coup\\
+Patch Zio & jusqu'à 14 jours & renvoi par la poste & après coup\\
+Montre avec ECG & 30 s, à la demande & téléphone du patient & non\\
+Prototypes AD8232 & continue ou périodique & Wi-Fi ou LoRaWAN & page web\\
+\rowcolor{fvert}\textbf{Ce projet} & \textbf{continue} & \textbf{LoRaWAN et USB} & \textbf{Telegram et page web}\\
+\bottomrule
+\end{tabular}\par\medskip
+\raggedright
+\textbf{Réseau :} LoRa l'emporte sur l'autonomie et le coût, pas sur le débit. L'ECG complet ne passe pas : \alert{\textbf{la carte doit le traiter elle-même}}.
+\source{Barrett 2014 ; iRhythm ; Apple ; Mekki 2019 ; Neupane 2026 ; Fahruzi 2023. Références complètes dans le dossier.}
+\end{frame}
+
+% ------------------------------------------------------------------ 4
+\section{3 · Architecture matérielle et logicielle}
+\begin{frame}{Du cœur au médecin, et retour}
+\centering
+\begin{tikzpicture}[x=1mm,y=1mm,font=\footnotesize,
+ b/.style={rounded corners=3pt,align=center,inner sep=2pt,line width=.9pt},
+ m/.style={-{Stealth[length=2.4mm]},line width=1.3pt},e/.style={font=\scriptsize,align=center,inner sep=1pt}]
+\node[b,draw=doux,fill=fond,minimum width=27mm,minimum height=13mm](sim) at (13.5,55){\textbf{PicoECG-Sim}\\simulateur};
+\node[b,draw=rouge,fill=frouge,minimum width=30mm,minimum height=13mm](uno) at (53,55){\textbf{The Things Uno}\\BPM et alarmes};
+\node[b,draw=bleu,fill=fbleu,minimum width=22mm,minimum height=13mm](gw) at (94,55){\textbf{Passerelle}\\LoRaWAN};
+\node[b,draw=bleu,fill=fbleu,minimum width=22mm,minimum height=13mm](ttn) at (131,55){\textbf{TTN}\\décode};
+\node[b,draw=vert,fill=fvert,minimum width=106mm,minimum height=22.5mm](pi) at (89,22.7){};
+\node[anchor=north west,font=\scriptsize\bfseries,text=vert] at (57,33.5){Raspberry Pi 2 : trois conteneurs Docker};
+\node[b,draw=vert,fill=white,minimum width=30mm,minimum height=11mm](lec) at (53,21.5){\textbf{Lecteur ECG}\\\texttt{ecg.db}, 7 jours};
+\node[b,draw=vert,fill=white,minimum width=28mm,minimum height=11mm](cad) at (88,21.5){\textbf{Caddy}\\HTTPS};
+\node[b,draw=vert,fill=white,minimum width=32mm,minimum height=11mm](nr) at (124,21.5){\textbf{Node-RED}\\\texttt{holter.db} (SQLite)};
+\node[b,draw=ambre,fill=ambre!12,minimum width=46mm,minimum height=9mm](web) at (88,4){\textbf{Pages web} : médecin, patient};
+\node[b,draw=ambre,fill=ambre!12,minimum width=26mm,minimum height=9mm](tel) at (129,4){\textbf{Telegram}};
+\draw[m,encre](sim)--node[e,above]{A0}(uno);
+\draw[m,rouge]([yshift=2.2mm]uno.east)--node[e,above=1mm]{6 octets}([yshift=2.2mm]gw.west);
+\draw[m,rouge]([yshift=2.2mm]gw.east)--([yshift=2.2mm]ttn.west);
+\draw[m,bleu,dashed]([yshift=-2.8mm]gw.west)--node[e,below=1mm]{868 MHz}([yshift=-2.8mm]uno.east);
+\draw[m,bleu,dashed]([yshift=-2.8mm]ttn.west)--([yshift=-2.8mm]gw.east);
+\draw[m,rouge](133,48.5)--node[e,right=1mm,pos=.4,text=encre]{MQTT\\TLS}(133,27);
+\draw[m,bleu,dashed](127,27)--(127,48.5);
+\draw[m,vert](uno.south)--node[e,right=1.5mm,pos=.36,text=encre]{USB : ECG complet,\\250 mesures/s}(lec.north);
+\draw[m,doux,{Stealth[length=2.4mm]}-{Stealth[length=2.4mm]}](nr)--(cad);
+\draw[m,ambre,{Stealth[length=2.4mm]}-{Stealth[length=2.4mm]}](cad)--(web);
+\draw[line width=1pt,doux,{Stealth[length=2mm]}-{Stealth[length=2mm]}](53,16)--(53,13.6)-|(117,16);
+\draw[m,ambre](129,16)--(tel.north);
+\draw[m,rouge](0,33)--(9,33) node[right,e,text=encre]{mesures};
+\draw[m,bleu,dashed](0,27)--(9,27) node[right,e,text=encre]{seuils d'alarme};
+\draw[m,vert](0,21)--(9,21) node[right,e,text=encre]{ECG complet};
+\end{tikzpicture}
+\end{frame}
+
+% ------------------------------------------------------------------ 5
+\begin{frame}{Le calcul se fait sur la carte : 6 octets par minute suffisent}
+\begin{columns}[T]
+\begin{column}{.5\textwidth}
+\centering
+\begin{tikzpicture}[x=11.2mm,font=\scriptsize\bfseries]
+\foreach \i/\n/\c in {0/moyen/rouge,1/min/rouge,2/max/rouge,3/alertes/ambre,4/niveau/orange,5/version/bleu}{\fill[\c!18,draw=\c,line width=.8pt] (\i,0) rectangle ++(.94,.95);\node[text=\c!80!black] at (\i+.47,.48) {\n};}
+\end{tikzpicture}\par\smallskip
+{\footnotesize\color{doux}Trame montante : BPM moyen, min, max, nombre d'alertes, niveau, version des seuils}\par\bigskip
+\chiffre{.48\linewidth}{\large 300 octets/s}{ECG complet}\hfill\chiffre{.48\linewidth}{\large 6 octets/min}{résumé envoyé}\par\bigskip
+\raggedright\small
+L'alarme est calculée à 250 mesures par seconde. Un épisode de 10 s est donc vu, même avec un envoi par minute.
+\end{column}
+\begin{column}{.45\textwidth}
+\small\textbf{Temps d'antenne par jour, en SF7}\par\medskip
+\begin{tikzpicture}[x=.68mm,font=\footnotesize]
+\fill[rouge!75] (0,1.5) rectangle (74.1,2.05);\node[anchor=west,text=white,font=\footnotesize\bfseries] at (1,1.77) {74 s};
+\node[anchor=west] at (0,2.35) {1 trame par minute (démonstration)};
+\fill[vert] (0,0) rectangle (4.9,.55);\node[anchor=west,font=\footnotesize\bfseries,text=vert] at (6,.27) {4,9 s};
+\node[anchor=west] at (0,.85) {1 trame toutes les 15 minutes (usage réel)};
+\draw[encre,dashed,line width=.9pt] (30,-.25) -- (30,.62) (30,1.42) -- (30,2.12);\node[anchor=north,font=\footnotesize\bfseries] at (30,-.25) {limite TTN : 30 s};
+\end{tikzpicture}\par\medskip
+Un seul réglage sépare la démonstration de l'usage réel.
+\end{column}
+\end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------ 6
+\section{4 · Configuration du matériel}
+\begin{frame}{Six étapes pour remettre la solution en service}
+\small
+\etape{1}{Câbler le banc}{Simulateur sur \texttt{A0}, masse commune, moins de 3,3 V}\hfill
+\etape{2}{Passerelle LoRa}{Déclarée dans TTN, plan EU868, état \emph{Connected}}\hfill
+\etape{3}{Appareil TTN}{OTAA, décodeur des 6 octets, clé d'API}\par\medskip
+\etape{4}{The Things Uno}{\texttt{secrets.h}, puis téléverser : \texttt{K,16,32} confirme les clés}\hfill
+\etape{5}{Raspberry Pi}{Remplir \texttt{.env}, puis \texttt{docker compose up -d}}\hfill
+\etape{6}{Vérifier}{94 tests automatiques en une minute}\par\medskip
+\textbf{Imprévu :} le Raspberry Pi 2 est en 32 bits, or Node-RED 5 n'a pas d'image officielle pour lui. J'ai construit l'image sur le PC, puis je l'ai copiée sur le Pi.
+\source{Tout le code : \textbf{github.com/SAE106-CARRE/holter-connecte}}
+\end{frame}
+
+% ------------------------------------------------------------------ 7
+\section{5 · Programmes et interfaces}
+\begin{frame}[fragile]{Un seuil qui s'adapte repère chaque battement}
+\begin{columns}[T]
+\begin{column}{.52\textwidth}
+\begin{lstlisting}
+moyenne += (x - moyenne) * 0.004;
+if (x > enveloppe) enveloppe = x;
+else enveloppe -=
+       (enveloppe - moyenne) * 0.002;
+
+float seuil = moyenne
+       + 0.6 * (enveloppe - moyenne);
+
+if (!auDessus && x > seuil &&
+    maintenant - dernierBattement > 250)
+  // un battement : BPM sur 8 intervalles
+\end{lstlisting}
+{\scriptsize\color{doux}Extrait de \texttt{holter\_ecg.ino}, exécuté 250 fois par seconde}
+\end{column}
+\begin{column}{.46\textwidth}
+\begin{tikzpicture}
+\begin{axis}[width=1.08\linewidth,height=40mm,axis lines=left,xmin=0,xmax=4,ymin=0,ymax=3.6,xlabel={secondes},ylabel={volts},tick label style={font=\tiny},label style={font=\tiny},legend style={font=\tiny,draw=none,fill=none,at={(.5,1.02)},anchor=south,legend columns=2},xtick={0,1,2,3,4},ytick={0,1,2,3}]
+\addplot[encre,line width=.7pt] table[x=t,y=x]{donnees/nsr.dat};\addlegendentry{ECG}
+\addplot[rouge,line width=1pt] table[x=t,y=s]{donnees/nsr.dat};\addlegendentry{seuil}
+\end{axis}
+\end{tikzpicture}
+\footnotesize
+\begin{itemize}
+\item \textbf{60 \%} entre la ligne de base et les pics
+\item \textbf{250 ms} d'attente après un battement
+\item 58 \% de la mémoire programme utilisée
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------ 8
+\begin{frame}{Quatre niveaux d'alarme, réglables à distance}
+\begin{columns}[T]
+\begin{column}{.5\textwidth}
+\small
+\renewcommand{\arraystretch}{1.5}
+\begin{tabular}{@{}ll@{}}
+\pastille{vert}{0 Normal} & entre 50 et 100 BPM\\
+\pastille{ambre}{1 Vigilance} & hors de 50--100 depuis 10 s\\
+\pastille{orange}{2 Alerte} & hors de 50--100 depuis 60 s\\
+\pastille{rouge}{3 Critique} & hors de 40--150 depuis 10 s\\
+\end{tabular}\par\medskip
+\textbf{Hystérésis :} pour redescendre, il faut 3 BPM de marge pendant 10 s.\par\smallskip
+Sur 20 patients virtuels et 24 h, les changements de niveau passent de \textbf{1 329 à 491}.
+\end{column}
+\begin{column}{.47\textwidth}
+\small\textbf{Changer un seuil à distance}\par\smallskip
+\begin{tikzpicture}[font=\footnotesize,b/.style={rounded corners=3pt,minimum height=6.4mm,text width=60mm,align=left,inner xsep=5pt},f/.style={-{Stealth},line width=.9pt,doux}]
+\node[b,fill=fbleu](a){Le médecin valide : \textbf{« envoyé »}};
+\node[b,fill=fond,below=2.8mm of a](c){TTN garde le message en attente};
+\node[b,fill=frouge,below=2.8mm of c](d){Le holter émet, puis écoute (classe A)};
+\node[b,fill=frouge,below=2.8mm of d](e){Il vérifie, applique, écrit en EEPROM};
+\node[b,fill=fvert,below=2.8mm of e](g){Trame suivante : \textbf{« appliqué »}};
+\draw[f](a)--(c);\draw[f](c)--(d);\draw[f](d)--(e);\draw[f](e)--(g);
+\end{tikzpicture}\par\smallskip
+\footnotesize Au plus deux périodes d'envoi, en théorie.
+\end{column}
+\end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------ 9
+\begin{frame}[fragile]{Node-RED vérifie, enregistre, alerte et protège}
+\small
+\begin{tikzpicture}[font=\footnotesize\bfseries,n/.style={rounded corners=3pt,minimum height=8mm,inner xsep=5pt,align=center},f/.style={-{Stealth},line width=1pt,doux}]
+\node[n,fill=fbleu](a){MQTT\\TTN};\node[n,fill=fond,right=5mm of a](b){Valider\\l'uplink};\node[n,fill=fond,right=5mm of b](c){Trouver\\le patient};\node[n,fill=fvert,right=5mm of c](d){Enregistrer\\SQLite};\node[n,fill=frouge,right=5mm of d](e){Décider\\d'alerter};\node[n,fill=fbleu,right=5mm of e](g){Telegram};
+\foreach \x/\y in {a/b,b/c,c/d,d/e,e/g}\draw[f](\x)--(\y);
+\end{tikzpicture}\par\medskip
+\begin{columns}[T]
+\begin{column}{.52\textwidth}
+\begin{lstlisting}[language=Java,morekeywords={let,const}]
+let type = null;
+if (m.bpm_moy === 0) type = 'bpm_nul';
+else if (m.niveau === 3) type = 'critique';
+else if (m.niveau === 2) type = 'alerte';
+\end{lstlisting}
+{\scriptsize\color{doux}Extrait du nœud « Décider ». Le même message ne repart pas avant 15 min, sauf aggravation.}\par\smallskip
+\footnotesize Le médecin prend l'alerte en charge d'un bouton. Sans réponse, une alerte critique est rappelée.
+\end{column}
+\begin{column}{.45\textwidth}
+\footnotesize\textbf{Sécurité des données}
+\begin{itemize}
+\item Droits vérifiés \textbf{à chaque requête}, côté serveur
+\item HTTPS, mots de passe hachés avec scrypt
+\item Essais de connexion limités
+\item Numéro du patient dans Telegram, jamais son nom
+\item Sauvegarde chiffrée chaque nuit
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------ 10
+\begin{frame}{Le médecin suit ses patients, le patient ne voit que lui}
+\begin{columns}[c]
+\begin{column}{.68\textwidth}
+\includegraphics[width=.94\linewidth]{images/page-medecin.png}
+\end{column}
+\begin{column}{.27\textwidth}
+\includegraphics[height=.64\textheight]{images/page-patient-telephone.png}
+\end{column}
+\end{columns}
+\source{Patients virtuels : ECG simulé, au rythme de leurs mesures. Holter réel : ECG complet reçu par USB.}
+\end{frame}
+
+% ------------------------------------------------------------------ 11
+\section{6 · Tests et résultats}
+\begin{frame}{Le serveur passe ses tests, le détecteur a une limite}
+\begin{columns}[T]
+\begin{column}{.47\textwidth}
+\small
+\chiffre{.48\linewidth}{94 / 94}{tests du serveur}\hfill\chiffre{.48\linewidth}{17 / 17}{tests du bot}\par\medskip
+\footnotesize
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+\textbf{Rythme rejoué} & \textbf{Attendu} & \textbf{Calculé} & \textbf{Carte}\\
+\midrule
+Normal & 78 & 77,5 & --\\
+Tachycardie & 120 & 119,5 & --\\
+Flutter & 132 & 131,5 & \textbf{131,5}\\
+\rowcolor{frouge}Idioventriculaire & 36 & \textbf{54} & --\\
+\bottomrule
+\end{tabular}\par\smallskip
+{\scriptsize\color{doux}En BPM. Calculé : même détecteur, exécuté sur PC. Carte : mesure du 15 décembre.}
+\end{column}
+\begin{column}{.5\textwidth}
+\footnotesize\textbf{Une onde T haute compte pour un battement}\par
+\begin{tikzpicture}
+\begin{axis}[width=1.08\linewidth,height=43mm,axis lines=left,xmin=0,xmax=10,ymin=-.75,ymax=3.6,xlabel={secondes},tick label style={font=\tiny},label style={font=\tiny},ytick=\empty,legend style={font=\tiny,draw=none,fill=none,at={(.5,1.0)},anchor=south,legend columns=3}]
+\addplot[encre,line width=.6pt] table[x=t,y=x]{donnees/ivr.dat};\addlegendentry{ECG}
+\addplot[only marks,mark=triangle*,mark size=2.2pt,vert] coordinates {(0.50,-.4) (2.79,-.4) (5.17,-.4) (6.72,-.4) (7.97,-.4) (9.13,-.4)};\addlegendentry{vrai battement}
+\addplot[only marks,mark=x,mark size=3pt,line width=1.4pt,rouge] coordinates {(0.75,-.4) (3.04,-.4) (5.42,-.4)};\addlegendentry{compté en trop}
+\end{axis}
+\end{tikzpicture}\par
+Conséquence : 54 BPM affichés au lieu de 36, donc \alert{\textbf{aucune alarme}}. C'est la première chose à corriger.
+\end{column}
+\end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------ 12
+\section{7 · Bilan}
+\begin{frame}{Le sujet est couvert, trois essais restent à faire}
+\begin{columns}[T]
+\begin{column}{.46\textwidth}
+\small\textbf{Conformité au sujet}\par\smallskip
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}l@{\hspace{3mm}}l@{}}
+\oui & Interface distante : 4 fonctions sur 4\\
+\oui & Interface locale : 5 fonctions sur 5\\
+$\sim$ & AD8232 remplacé par le simulateur\\
+\textcolor{doux}{\ding{55}} & Boîtier 3D (facultatif)\\
+\end{tabular}\par\medskip
+\textbf{Au-delà du sujet}\par\smallskip
+Plusieurs patients, trois rôles, alertes Telegram, exports CSV et PDF, Docker, HTTPS.
+\end{column}
+\begin{column}{.5\textwidth}
+\small\textbf{Reste à vérifier avec la carte}
+\begin{itemize}
+\item Activation LoRaWAN : échec radio au dernier essai
+\item Délai réel d'application des seuils
+\item ECG par USB sur une longue durée
+\end{itemize}\smallskip
+\textbf{Suites}
+\begin{itemize}
+\item Détecteur : utiliser la pente du signal, puis valider sur la base MIT-BIH
+\item Capteur AD8232 et vraies électrodes
+\item Second facteur de connexion, autonomie
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------ 13
+{\setbeamertemplate{footline}{}
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture,overlay]
+  \fill[rouge] (current page.south west) rectangle (current page.north east);
+  \node[text=white,align=center,text width=135mm] at ([yshift=11mm]current page.center) {\fontsize{22}{29}\selectfont\bfseries 6 octets par minute suffisent\\à surveiller un cœur,\\si la carte sait l'écouter};
+  \node[text=white,align=center] at ([yshift=-14mm]current page.center) {\large Merci. Vos questions ?\\[3mm]\normalsize Dossier, code et flows : \textbf{github.com/SAE106-CARRE/holter-connecte}};
+\end{tikzpicture}
+\end{frame}}
+
+% ================================================================== Diapos de secours
+\appendix
+\newcounter{fin}\setcounter{fin}{\value{framenumber}}
+\setbeamertemplate{footline}{\hbox to \paperwidth{\hspace{9mm}\scriptsize\color{doux}Holter connecté · Enzo Bonnin\hfill secours\hspace{9mm}}\vspace{2.5mm}}
+\section{Diapos de secours, pour les questions}
+\begin{frame}{Secours A · Les trames, octet par octet}
+\centering\includegraphics[width=\textwidth,height=.76\textheight,keepaspectratio]{images/11-trames.pdf}
+\end{frame}
+\begin{frame}{Secours B · Le temps d'antenne selon la distance}
+\centering\small
+\renewcommand{\arraystretch}{1.4}
+\begin{tabular}{lrrrr}
+\toprule
+ & \textbf{Durée d'une trame} & \textbf{1 par minute} & \textbf{1 par 15 min} & \textbf{Période minimale}\\
+\midrule
+SF7 & 51,5 ms & \textcolor{rouge}{74,1 s} & \textcolor{vert}{4,9 s} & 2,5 min\\
+SF9 & 185,3 ms & \textcolor{rouge}{266,9 s} & \textcolor{vert}{17,8 s} & 8,9 min\\
+SF10 & 329,7 ms & \textcolor{rouge}{474,8 s} & \textcolor{rouge}{31,7 s} & 16,0 min\\
+SF12 & 1 318,9 ms & \textcolor{rouge}{1 899,2 s} & \textcolor{rouge}{126,6 s} & 65,5 min\\
+\bottomrule
+\end{tabular}\par\medskip\raggedright
+Temps d'antenne par jour pour une trame de 19 octets (6 utiles et 13 d'en-tête). Limite de TTN : 30 s. En rouge, au-dessus. Plus le facteur d'étalement (SF) monte, plus la portée augmente et plus la trame dure.
+\end{frame}
+\begin{frame}{Secours C · Les seuils à distance, message par message}
+\centering\includegraphics[width=\textwidth,height=.76\textheight,keepaspectratio]{images/04-sequence-seuils.pdf}
+\end{frame}
+\begin{frame}{Secours D · Les niveaux d'alarme et l'hystérésis}
+\centering\includegraphics[width=\textwidth,height=.76\textheight,keepaspectratio]{images/05-etats-alarme.pdf}
+\end{frame}
+\begin{frame}{Secours E · La base de données}
+\centering\includegraphics[width=\textwidth,height=.76\textheight,keepaspectratio]{images/07-donnees.pdf}
+\end{frame}
+\begin{frame}{Secours F · Le déploiement en conteneurs}
+\centering\includegraphics[width=\textwidth,height=.76\textheight,keepaspectratio]{images/09-deploiement.pdf}
+\end{frame}
+\begin{frame}{Secours G · Le câblage du banc}
+\centering\includegraphics[width=\textwidth,height=.76\textheight,keepaspectratio]{images/12-cablage.pdf}
+\end{frame}
+\begin{frame}{Secours H · Pourquoi le holter ne rejoint plus le réseau}
+\small
+\begin{columns}[T]
+\begin{column}{.48\textwidth}
+\textbf{Panne 1 : la clé (résolue)}\par\smallskip
+\texttt{keys are of invalid length}\par\smallskip
+La clé d'API de l'application avait été copiée à la place de l'AppKey (32 caractères).\par\smallskip
+Depuis, la carte affiche la \emph{longueur} des clés au démarrage : \texttt{K,16,32}.
+\end{column}
+\begin{column}{.48\textwidth}
+\textbf{Panne 2 : la radio (ouverte)}\par\smallskip
+Carte : \texttt{denied}\par
+TTN : \emph{Accept join-request}, puis \emph{Forward join-accept message}\par\smallskip
+Les clés sont donc bonnes, mais la réponse n'atteint pas la carte.\par\smallskip
+À essayer : antenne, distance à la passerelle, autre passerelle.
+\end{column}
+\end{columns}\bigskip
+\textbf{Méthode :} lire en même temps le moniteur série et la console de TTN sépare une panne de clé d'une panne radio.
+\end{frame}
+\begin{frame}{Secours I · L'ECG enregistré, sur la période choisie}
+\centering\includegraphics[width=\textwidth,height=.72\textheight,keepaspectratio]{images/page-ecg-enregistre.png}
+\source{Patient virtuel : ECG simulé.}
+\end{frame}
+
+\setcounter{framenumber}{\value{fin}}
+\end{document}
