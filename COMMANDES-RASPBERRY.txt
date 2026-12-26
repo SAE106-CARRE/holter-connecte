@@ -107,6 +107,9 @@ sudo docker compose logs --tail 50 nodered
 # La Pi change de reseau (fac, partage de connexion) :
 bash ~/holter-connecte/changer-adresse.sh
 
+# Mot de passe de l'editeur Node-RED oublie (identifiant : admin) :
+bash ~/holter-connecte/mdp-node-red.sh
+
 # Arreter / relancer (la base est conservee) :
 sudo docker compose stop
 sudo docker compose start
