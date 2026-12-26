@@ -19,6 +19,7 @@ cp .env .env.avant && chmod 600 .env.avant
 sed -i 's/\r$//; /^NODE_RED_ADMIN_HASH=/d; /^NODE_RED_ADMIN_USER=/d' .env
 # Apostrophes obligatoires : sans elles, docker compose interpréterait les « $ » de l'empreinte.
 printf "\nNODE_RED_ADMIN_USER=admin\nNODE_RED_ADMIN_HASH='%s'\n" "$empreinte" >> .env
+chmod 600 .env          # secrets : lisibles par toi seul
 sudo docker compose up -d || exit 1
 
 echo "Redémarrage de Node-RED, patiente (jusqu'à 3 minutes)..."

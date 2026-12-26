@@ -14,7 +14,10 @@ Avant la recette : Node-RED lancé, compte médecin créé, onglet 9 : « Créer
 | ☐ | Un patient qui remplace son numéro par celui d'un autre dans l'URL de l'API reçoit 403 | S3 | auto | capture de `/api/patients/1` ouvert par le patient |
 | ☐ | Aucun mot de passe en clair dans la base | S1 | manuel : onglet 4, « Afficher les comptes » : la colonne commence par `scrypt$` | capture du nœud debug |
 | ☐ | Aucune clé TTN dans le dépôt Git | S6 | manuel : `git grep -n -E "NNSXS\.[A-Z0-9]{10}"` ne renvoie rien | capture de la commande |
-| ☐ | 5 mauvais mots de passe bloquent le compte 5 min | C4 | auto | sortie du script |
+| ☐ | 5 mauvais mots de passe bloquent l'appareil 5 min pour ce compte ; un autre appareil se connecte toujours | C4 | auto + téléphone (se tromper 5 fois sur le téléphone, se connecter sur le PC) | vidéo |
+| ☐ | Avec un mot de passe provisoire, seule la page de changement s'ouvre | S11 | auto + navigateur | capture |
+| ☐ | Un message Telegram contient « Patient n° … », pas le nom ; le même numéro est sur la page médecin | T9 | manuel (onglet 3, « Simuler : critique 156 BPM ») | capture du téléphone |
+| ☐ | La sauvegarde de la nuit est copiée sur le PC par `recuperer-sauvegarde.cmd`, puis ouverte par `outils\restaurer-sauvegarde.js` | S13 | auto (sauvegarde de moins de 26 h) + manuel | capture : « Contrôle de la base : ok » |
 | ☐ | Changer son mot de passe : l'actuel est exigé, puis la connexion marche avec le nouveau | S11 | auto + navigateur (bouton « Mot de passe ») | capture de la fenêtre |
 
 ## Administration
@@ -65,12 +68,16 @@ Avant : sketch à jour téléversé, holter branché en USB sur la Raspberry Pi,
 |---|---|
 | S2 | Cookie HttpOnly et SameSite=Strict ; jeton inventé refusé ; réponse du mot de passe provisoire non mise en cache |
 | S3 | Le patient ne reçoit que sa fiche ; 403 sur l'historique d'un autre, sur les messages Telegram, sur les seuils et sur la création de compte |
+| C4 | Compte inexistant : même réponse qu'un vrai ; 20 essais ratés bloquent l'adresse ; 12 essais simultanés n'en font examiner que 5 ; en HTTPS, inventer une adresse ne contourne rien |
+| S12 | Les six pages envoient une `Content-Security-Policy` sans `unsafe` pour les scripts, avec la bonne empreinte |
 | S8 | Seuils dans le désordre ou hors de 30–220 refusés (400) |
 | N3 | Historique de 24 h servi en moins de 1 s |
 | N6 | Liste servie en moins de 1 s (à lancer avec 20 patients virtuels) |
 | D2 | Manuel : onglet 2, « Test : holter inconnu » : ligne « Holter inconnu » dans le journal, aucune erreur |
 
 ## Résultat de référence
+
+26 décembre 2026, avec les améliorations de sécurité (C4, S11, S12, S13, T9), image 32 bits en émulation sur le PC, base neuve, signal simulé : **86 tests sur 86 réussis** (historique de 24 h en 136 ms, mesure disponible 1,3 s après sa réception). En HTTPS à travers Caddy : 82 sur 82 en mode `--rapide` (les essais depuis plusieurs adresses n'y sont pas simulables). Une base de la version précédente a été mise à jour sans perte.
 
 26 décembre 2026, avec l'interface locale, image 32 bits en émulation sur le PC, base neuve, signal simulé : **73 tests sur 73 réussis** (ECG de 24 h relu en 941 ms, historique de 24 h en 145 ms, mesure disponible 0,6 s après sa réception). Reste à passer sur la Pi elle-même, avec la carte branchée.
 

@@ -16,6 +16,10 @@ docs/sujet/
 rapport/ceri/
 Modèle_de_rapport*/
 
+# Sauvegardes chiffrées de la base : données de santé, même chiffrées
+sauvegardes/*
+!sauvegardes/.gitkeep
+
 # Divers
 node_modules/
 tests/recette-resultats.md

@@ -56,7 +56,7 @@ Chaque exigence a un identifiant, repris dans la recette (section 9) et dans le 
 | C1 | Page de connexion : identifiant + mot de passe. Après connexion, le médecin arrive sur sa liste de patients, le patient sur sa propre fiche | 1 |
 | C2 | Bouton de déconnexion, qui invalide la session côté serveur | 1 |
 | C3 | Session expirée après 8 h d'inactivité ; retour automatique à la page de connexion | 2 |
-| C4 | Après 5 échecs de connexion, le compte est bloqué 5 min | 2 |
+| C4 | En 5 min, au plus 5 essais ratés par compte **et par adresse**, et 20 par adresse tous comptes confondus. L'appareil qui se trompe est bloqué, pas le compte : un inconnu ne peut pas empêcher un médecin de se connecter. Un compte inexistant répond exactement pareil | 2 |
 
 **Page médecin (M)**
 
@@ -112,7 +112,7 @@ Chaque exigence a un identifiant, repris dans la recette (section 9) et dans le 
 
 | ID | Exigence | Priorité |
 | --- | --- | --- |
-| T1 | Message dès qu'un uplink arrive avec le niveau 2 (alerte) ou 3 (critique) : patient, niveau, BPM moyen, min et max, heure | 1 |
+| T1 | Message dès qu'un uplink arrive avec le niveau 2 (alerte) ou 3 (critique) : numéro du patient, niveau, BPM moyen, min et max, heure | 1 |
 | T2 | Message « holter muet » si aucun uplink depuis 2 périodes d'envoi + 1 min (3 min en démo, 31 min en usage réel) : batterie, portée radio, panne | 1 |
 | T3 | Message spécifique si le BPM moyen vaut 0 : arrêt cardiaque ou électrodes décollées, à vérifier en priorité | 1 |
 | T4 | Message « retour à la normale » quand le niveau redescend à 0 ou que le holter réémet | 1 |
@@ -120,6 +120,7 @@ Chaque exigence a un identifiant, repris dans la recette (section 9) et dans le 
 | T6 | Message « liaison dégradée » si RSSI < −115 dBm ou SNR < −10 dB sur 3 messages de suite | 2 |
 | T7 | Jeton du bot et identifiant de la discussion en variables d'environnement, jamais dans `flows.json` | 1 |
 | T8 | Chaque notification est enregistrée dans la base et visible sur la page médecin | 2 |
+| T9 | Les messages contiennent le **numéro** du patient, jamais son nom : Telegram est un service tiers. Le médecin lit ce numéro à côté du nom sur sa page | 2 |
 
 **Un seul cœur réel à la fois.** Le banc de test n'a qu'un simulateur PicoECG-Sim et un holter : un seul patient réel émet. L'application gère pourtant N patients ; en démonstration, les patients virtuels (D3) servent à montrer le tri et les alertes de plusieurs patients.
 
@@ -148,9 +149,16 @@ CREATE TABLE utilisateurs (
   mdp_hash TEXT NOT NULL,             -- scrypt + sel, jamais le mot de passe
   role TEXT NOT NULL CHECK (role IN ('medecin', 'patient', 'admin')),
   nom TEXT NOT NULL,
-  echecs INTEGER DEFAULT 0,
-  bloque_jusqua INTEGER DEFAULT 0
+  mdp_provisoire INTEGER DEFAULT 0    -- 1 : à changer à la prochaine connexion (S11)
 );
+
+CREATE TABLE tentatives (             -- essais de connexion ratés (C4), effacés après 1 h
+  id INTEGER PRIMARY KEY,
+  identifiant TEXT NOT NULL,          -- tel que tapé : le compte peut ne pas exister
+  adresse TEXT NOT NULL,
+  t INTEGER NOT NULL
+);
+CREATE INDEX idx_tentatives ON tentatives(adresse, t);
 
 CREATE TABLE patients (
   id INTEGER PRIMARY KEY,
@@ -193,7 +201,7 @@ CREATE TABLE journal (                -- journal d'audit (S10)
   id INTEGER PRIMARY KEY,
   t INTEGER NOT NULL,
   utilisateur_id INTEGER REFERENCES utilisateurs(id),   -- auteur de l'action
-  action TEXT NOT NULL,               -- creer_medecin, creer_patient, affecter, reinit_mdp, changer_mdp, export_csv, rapport
+  action TEXT NOT NULL,               -- creer_medecin, creer_patient, affecter, reinit_mdp, changer_mdp, export_csv, rapport, sauvegarde, sauvegarde_echec
   cible TEXT,                         -- ex. « patient 5 (M. Bernard) »
   detail TEXT
 );
@@ -226,7 +234,9 @@ Le BPM d'une personne identifiée est une **donnée de santé** au sens du RGPD.
 | S8 | Seuils reçus validés côté serveur : entiers, 30 ≤ bas < haut ≤ 220 | Un appel forgé ne peut pas envoyer de valeur absurde au holter |
 | S9 | **HTTPS** devant Node-RED (reverse proxy Caddy, service du `docker-compose.yml`), cookie `Secure` en HTTPS, Node-RED en clair seulement sur `127.0.0.1` | Mot de passe et cookie chiffrés sur le réseau |
 | S10 | **Journal d'audit** (table `journal`) : création de comptes et de patients, affectations, réinitialisations et changements de mot de passe, exports et rapports, avec l'auteur et l'heure ; conservé 1 an | Traçabilité des accès aux données de santé |
-| S11 | Chacun change son mot de passe (l'actuel est exigé, 10 caractères minimum) ; ses autres sessions sont alors fermées | Un mot de passe provisoire ne reste pas en service |
+| S11 | Chacun change son mot de passe (l'actuel est exigé, 10 caractères minimum) ; ses autres sessions sont alors fermées. Avec un mot de passe **provisoire**, le serveur refuse tout le reste (403) tant qu'il n'est pas changé | Un mot de passe provisoire ne reste pas en service |
+| S12 | En-tête **`Content-Security-Policy`** sur chaque page : seuls les scripts dont l'empreinte SHA-256 est annoncée s'exécutent, et la page ne parle qu'à ce serveur | Un script injecté dans la page ne s'exécute pas |
+| S13 | **Sauvegarde** de la base chaque nuit (et au démarrage si rien n'a été fait le jour même), chiffrée en AES-256-GCM, 14 jours conservés, à copier hors de la Raspberry Pi ; un échec est écrit au journal et envoyé sur Telegram | Une carte SD en panne ne fait pas perdre l'historique ; le fichier copié est illisible sans la phrase secrète |
 
 S9 est réalisée dans la version Docker : le certificat vient de l'autorité locale de Caddy (`tls internal`), chaque appareil doit lui faire confiance une fois. Sans Docker (Node-RED lancé à la main), l'application reste en HTTP.
 
@@ -253,7 +263,7 @@ Huit étapes, **le médecin d'abord** : la page patient arrive en dernier. Chaqu
 | --- | --- | --- | --- |
 | 1 | Base SQLite : module `node-red-node-sqlite`, création des tables, enregistrement du holter réel | — | Un nœud debug affiche le patient lu dans la base |
 | 2 | Ingestion TTN : uplink MQTT → rattachement au patient → table `mesures` | D1, D2, N8 | Chaque uplink de `holter-01-enzo` crée une ligne ; un holter inconnu est journalisé |
-| 3 | Alertes Telegram : bot, détection des dysfonctionnements, anti-spam | T1 à T8 | Fichier SVTA ou IVR : le message arrive sur le téléphone ; simulateur arrêté : « holter muet » |
+| 3 | Alertes Telegram : bot, détection des dysfonctionnements, anti-spam | T1 à T9 | Fichier SVTA ou IVR : le message arrive sur le téléphone ; simulateur arrêté : « holter muet » |
 | 4 | Authentification du médecin : connexion, sessions, contrôle d'accès | C1 à C4, S1 à S4 | Une requête sans cookie reçoit 401 |
 | 5 | API médecin : liste des patients, dernier état, historique, notifications | M1, M4 | Les routes répondent en JSON, testées dans le navigateur |
 | 6 | Page médecin avec cœurs animés, fiche détaillée, historique | M1 à M6, A1 à A4 | Le cœur bat à 90 BPM avec le fichier NSR ; l'historique d'une période s'affiche |
@@ -273,7 +283,10 @@ Connexion et sécurité :
 - [ ] Après déconnexion, le bouton « retour » du navigateur ne redonne pas accès aux données (C2)
 - [ ] Un patient qui remplace son numéro par celui d'un autre dans l'URL de l'API reçoit 403 (S3)
 - [ ] Aucun mot de passe en clair dans la base ; aucune clé TTN dans le dépôt Git (S1, S6)
-- [ ] 5 mauvais mots de passe bloquent le compte 5 min (C4)
+- [ ] 5 mauvais mots de passe bloquent l'appareil 5 min pour ce compte ; un autre appareil peut toujours se connecter (C4)
+- [ ] Un mot de passe provisoire doit être changé à la première connexion (S11)
+- [ ] Un message Telegram contient le numéro du patient, pas son nom (T9)
+- [ ] Une sauvegarde est récupérée sur le PC, puis restaurée (S13)
 - [ ] Un médecin ou un patient qui appelle `/api/admin/…` reçoit 403 (S3)
 - [ ] Le changement de mot de passe exige l'actuel, puis la connexion marche avec le nouveau (S11)
 

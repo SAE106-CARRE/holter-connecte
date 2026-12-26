@@ -348,6 +348,7 @@ window.addEventListener('resize', () => { if (vuePeriode && !$('resultat').hidde
 (async () => {
   try {
     const moi = await api('/api/moi');
+    if (moi.changer_mdp) return void (location.href = '/login');   // mot de passe provisoire : à changer d'abord (S11)
     $('retour').href = '/' + (moi.role || moi.utilisateur?.role || 'login');
   } catch { return; }
   await lireEtat();

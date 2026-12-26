@@ -127,7 +127,7 @@
     <div class="tuile"><span class="chiffre" id="t-medecins">–</span><span class="libelle">médecins</span></div>
     <div class="tuile"><span class="chiffre" id="t-patients">–</span><span class="libelle">patients suivis</span></div>
     <div class="tuile" id="t-sans-bloc"><span class="chiffre" id="t-sans">–</span><span class="libelle">patients sans médecin référent</span></div>
-    <div class="tuile" id="t-bloques-bloc"><span class="chiffre" id="t-bloques">–</span><span class="libelle">comptes bloqués (trop d'essais)</span></div>
+    <div class="tuile" id="t-bloques-bloc"><span class="chiffre" id="t-bloques">–</span><span class="libelle">comptes visés par trop d'essais ratés</span></div>
   </div>
 
   <section class="bloc">
@@ -214,7 +214,8 @@ const ROLES = { admin: 'Administrateur', medecin: 'Médecin', patient: 'Patient'
 const ACTIONS = {
   creer_medecin: 'Création d\'un médecin', creer_patient: 'Création d\'un patient', affecter: 'Affectation du médecin',
   reinit_mdp: 'Réinitialisation du mot de passe', changer_mdp: 'Changement de son mot de passe',
-  export_csv: 'Export CSV', rapport: 'Rapport consulté'
+  export_csv: 'Export CSV', rapport: 'Rapport consulté',
+  sauvegarde: 'Sauvegarde de la base', sauvegarde_echec: 'Sauvegarde RATÉE'
 };
 const etat = { moi: null, comptes: [], patients: [] };
 
@@ -317,7 +318,7 @@ function afficherComptes() {
                 : c.role === 'patient' ? (c.patient ? `fiche : ${c.patient}` : 'aucune fiche') : '—';
     tr.append(creer('td', {}, suivi));
     const etatCompte = creer('td');
-    etatCompte.append(creer('span', { class: 'pastille ' + (c.bloque ? 'etat-bloque' : 'etat-ok') }, c.bloque ? 'bloqué' : 'actif'));
+    etatCompte.append(creer('span', { class: 'pastille ' + (c.bloque ? 'etat-bloque' : 'etat-ok') }, c.bloque ? 'trop d\'essais' : c.provisoire ? 'mot de passe provisoire' : 'actif'));
     tr.append(etatCompte);
     const action = creer('td');
     if (c.moi) action.append(creer('span', { class: 'info' }, 'c\'est vous'));
@@ -349,7 +350,7 @@ function afficherJournal(lignes) {
   for (const l of lignes) {
     const li = creer('li');
     li.append(creer('span', { class: 'quand' }, dateHeure(l.t)));
-    li.append(creer('span', { class: 'qui' }, l.auteur || '(compte supprimé)'));
+    li.append(creer('span', { class: 'qui' }, l.auteur || (l.action.startsWith('sauvegarde') ? 'serveur' : '(compte supprimé)')));
     const quoi = creer('span', { class: 'quoi' }, `${ACTIONS[l.action] || l.action}${l.cible ? ' · ' + l.cible : ''}`);
     if (l.detail) quoi.append(creer('span', { class: 'sous' }, ' — ' + l.detail));
     li.append(quoi);
@@ -442,6 +443,7 @@ $('f-mdp').addEventListener('submit', async (e) => {
 (async function demarrer() {
   try {
     etat.moi = await api('/api/moi');
+    if (etat.moi.changer_mdp) { location.href = '/login'; return; }   // mot de passe provisoire : à changer d'abord (S11)
     if (etat.moi.role !== 'admin') { location.href = etat.moi.role === 'patient' ? '/patient' : '/medecin'; return; }
     $('moi').textContent = etat.moi.nom;
     await recharger();

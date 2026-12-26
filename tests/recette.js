@@ -12,6 +12,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 
 const URL_BASE = (process.env.HOLTER_URL || 'http://localhost:1880').replace(/\/$/, '');
 const MEDECIN = process.env.MEDECIN_IDENTIFIANT || 'medecin';
@@ -26,11 +27,11 @@ function noter(exigences, intitule, ok, detail = '') {
   resultats.push({ exigences, intitule, ok, detail });
   console.log(`${ok ? '✔' : '✘'} [${exigences}] ${intitule}${detail ? ' : ' + detail : ''}`);
 }
-async function appel(chemin, { methode = 'GET', cookie, corps } = {}) {
+async function appel(chemin, { methode = 'GET', cookie, corps, adresse } = {}) {   // adresse : fausse adresse d'appareil
   const debut = performance.now();
   const r = await fetch(URL_BASE + chemin, {
     method: methode, redirect: 'manual',
-    headers: { ...(cookie ? { cookie } : {}), ...(corps ? { 'content-type': 'application/json' } : {}) },
+    headers: { ...(cookie ? { cookie } : {}), ...(adresse ? { 'x-forwarded-for': adresse } : {}), ...(corps ? { 'content-type': 'application/json' } : {}) },
     body: corps ? JSON.stringify(corps) : undefined
   });
   const duree = performance.now() - debut;
@@ -60,6 +61,16 @@ const ORDRE = { bpm_nul: 0, critique: 1, alerte: 2, muet: 3, vigilance: 4, norma
   if (!cMed) { console.error('\nConnexion médecin impossible : vérifie MEDECIN_IDENTIFIANT et MEDECIN_MDP.'); return terminer(); }
   const sc = (r.entetes.getSetCookie ? r.entetes.getSetCookie() : [r.entetes.get('set-cookie') || '']).join(';');
   noter('S2', 'Cookie de session HttpOnly et SameSite=Strict', /HttpOnly/i.test(sc) && /SameSite=Strict/i.test(sc));
+
+  // ---------- Content-Security-Policy (S12) ----------
+  for (const page of ['/login', '/medecin', '/patient', '/admin', '/rapport', '/local']) {
+    r = await appel(page);
+    const csp = r.entetes.get('content-security-policy') || '';
+    const regleScript = csp.split(';').find(x => x.trim().startsWith('script-src')) || '';
+    const scripts = [...r.texte.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => crypto.createHash('sha256').update(m[1]).digest('base64'));
+    noter('S12', `Page ${page} : seuls ses propres scripts sont autorisés (CSP)`,
+          /default-src 'none'/.test(csp) && !/unsafe/.test(regleScript) && scripts.length > 0 && scripts.every(e => regleScript.includes(e)), `${scripts.length} empreinte(s)`);
+  }
 
   // ---------- Page médecin ----------
   r = await appel('/api/patients', { cookie: cMed });
@@ -160,6 +171,22 @@ const ORDRE = { bpm_nul: 0, critique: 1, alerte: 2, muet: 3, vigilance: 4, norma
   r = await appel('/api/login', { methode: 'POST', corps: { identifiant: ident, mot_de_passe: mdpPatient } });
   const cPat = r.cookie;
   noter('C1', 'Le patient se connecte et est envoyé vers /patient', r.statut === 200 && r.json?.redirection === '/patient' && !!cPat, `redirection ${r.json?.redirection}`);
+
+  // ---------- Mot de passe provisoire, puis changement (S11) ----------
+  noter('S11', 'Le serveur annonce que le mot de passe est provisoire', r.json?.changer_mdp === true);
+  r = await appel(`/api/patients/${cible.id}`, { cookie: cPat });
+  noter('S11', 'Tant qu\'il n\'est pas changé, même sa propre fiche est refusée (403)', r.statut === 403 && r.json?.changer_mdp === true, `HTTP ${r.statut}`);
+  r = await appel('/api/moi/mdp', { methode: 'POST', cookie: cPat, corps: { ancien: 'pas-le-bon-mot-de-passe', nouveau: 'nouveau-mot-de-passe-1' } });
+  noter('S11', 'Changer son mot de passe exige l\'actuel (403 sinon)', r.statut === 403, `HTTP ${r.statut}`);
+  r = await appel('/api/moi/mdp', { methode: 'POST', cookie: cPat, corps: { ancien: mdpPatient, nouveau: 'court' } });
+  noter('S11', 'Un nouveau mot de passe trop court est refusé (400)', r.statut === 400, `HTTP ${r.statut}`);
+  const mdpPatient2 = 'recette-' + Math.random().toString(36).slice(2, 12);
+  r = await appel('/api/moi/mdp', { methode: 'POST', cookie: cPat, corps: { ancien: mdpPatient, nouveau: mdpPatient2 } });
+  const change = r.statut === 200;
+  const r2 = await appel('/api/login', { methode: 'POST', corps: { identifiant: ident, mot_de_passe: mdpPatient2 } });
+  noter('S11', 'Le patient change son mot de passe et se reconnecte avec le nouveau', change && r2.statut === 200 && r2.json?.changer_mdp === false, `HTTP ${r.statut} puis ${r2.statut}`);
+  if (r2.cookie) await appel('/api/logout', { methode: 'POST', cookie: r2.cookie });
+
   r = await appel('/api/patients', { cookie: cPat });
   const siens = r.json?.patients || [];
   noter('S3', 'Le patient ne reçoit que sa propre fiche', r.statut === 200 && siens.length === 1 && siens[0].id === cible.id, `${siens.length} fiche(s)`);
@@ -186,17 +213,7 @@ const ORDRE = { bpm_nul: 0, critique: 1, alerte: 2, muet: 3, vigilance: 4, norma
   r = await appel('/api/admin/comptes', { cookie: cPat });
   noter('S3', 'Un patient n\'a pas accès à l\'administration (403)', r.statut === 403, `HTTP ${r.statut}`);
 
-  // ---------- Changer son mot de passe (S11) ----------
-  r = await appel('/api/moi/mdp', { methode: 'POST', cookie: cPat, corps: { ancien: 'pas-le-bon-mot-de-passe', nouveau: 'nouveau-mot-de-passe-1' } });
-  noter('S11', 'Changer son mot de passe exige l\'actuel (403 sinon)', r.statut === 403, `HTTP ${r.statut}`);
-  r = await appel('/api/moi/mdp', { methode: 'POST', cookie: cPat, corps: { ancien: mdpPatient, nouveau: 'court' } });
-  noter('S11', 'Un nouveau mot de passe trop court est refusé (400)', r.statut === 400, `HTTP ${r.statut}`);
-  const mdpPatient2 = 'recette-' + Math.random().toString(36).slice(2, 12);
-  r = await appel('/api/moi/mdp', { methode: 'POST', cookie: cPat, corps: { ancien: mdpPatient, nouveau: mdpPatient2 } });
-  const change = r.statut === 200;
-  const r2 = await appel('/api/login', { methode: 'POST', corps: { identifiant: ident, mot_de_passe: mdpPatient2 } });
-  noter('S11', 'Le patient change son mot de passe et se reconnecte avec le nouveau', change && r2.statut === 200, `HTTP ${r.statut} puis ${r2.statut}`);
-  if (r2.cookie) await appel('/api/logout', { methode: 'POST', cookie: r2.cookie });
+  // ---------- Droits du patient, suite ----------
   r = await appel(`/api/patients/${cible.id}/notifications`, { cookie: cPat });
   noter('S3', 'Les messages Telegram du médecin sont refusés au patient (403)', r.statut === 403, `HTTP ${r.statut}`);
   r = await appel(`/api/patients/${cible.id}/seuils`, { methode: 'POST', cookie: cPat, corps: { bas3: 40, bas1: 50, haut1: 100, haut3: 150 } });
@@ -218,13 +235,37 @@ const ORDRE = { bpm_nul: 0, critique: 1, alerte: 2, muet: 3, vigilance: 4, norma
   r = await appel('/api/patients', { cookie: cPat });
   noter('C2', 'Après déconnexion, l\'ancien cookie ne donne plus accès (401)', r.statut === 401, `HTTP ${r.statut}`);
 
-  // ---------- Blocage après 5 échecs (C4) ----------
-  let statuts = [];
-  for (let i = 0; i < 5; i++) statuts.push((await appel('/api/login', { methode: 'POST', corps: { identifiant: ident, mot_de_passe: 'mauvais-mot-de-passe' } })).statut);
-  r = await appel('/api/login', { methode: 'POST', corps: { identifiant: ident, mot_de_passe: mdpPatient } });
-  noter('C4', '5 mauvais mots de passe bloquent le compte, même avec le bon ensuite', statuts[4] === 429 && r.statut === 429, `${statuts.join(', ')} puis ${r.statut}`);
+  // ---------- Limite des essais de connexion, par compte et par adresse (C4) ----------
+  const essayer = (identifiant, mdp, adresse) => appel('/api/login', { methode: 'POST', adresse, corps: { identifiant, mot_de_passe: mdp } });
+  const statuts = [];
+  for (let i = 0; i < 5; i++) statuts.push((await essayer(ident, 'mauvais-mot-de-passe')).statut);
+  r = await essayer(ident, mdpPatient2);
+  noter('C4', '5 mauvais mots de passe bloquent l\'appareil pour ce compte, même avec le bon ensuite', statuts.every(s => s === 401) && r.statut === 429, `${statuts.join(', ')} puis ${r.statut}`);
+  // Fausse adresse dans X-Forwarded-For. En HTTPS, Caddy doit l'écraser (toujours bloqué). En http direct sur le
+  // conteneur (127.0.0.1 seulement), elle est crue : cela permet de jouer le rôle d'un autre appareil.
+  r = await essayer(ident, mdpPatient2, '192.0.2.10');
+  if (URL_BASE.startsWith('https')) {
+    noter('C4', 'Inventer une autre adresse ne contourne pas le blocage (Caddy l\'écrase)', r.statut === 429, `HTTP ${r.statut}`);
+  } else if (r.statut === 429) {
+    console.log('  (HOLTER_PROXY absent, Node-RED sans Docker : tests avec plusieurs adresses sautés)');
+  } else {
+    noter('C4', 'Depuis un autre appareil, le vrai propriétaire du compte se connecte quand même', r.statut === 200, `HTTP ${r.statut}`);
+    if (r.cookie) await appel('/api/logout', { methode: 'POST', cookie: r.cookie });
+    const serie = '192.0.2.' + (20 + Math.floor(Math.random() * 200)), inconnus = [];
+    for (let i = 0; i < 6; i++) inconnus.push((await essayer('compte-inexistant', 'mauvais-mot-de-passe', serie)).statut);
+    noter('C4', 'Un compte inexistant répond exactement pareil : rien ne révèle qui a un compte', inconnus.join() === [...statuts, 429].join(), inconnus.join(', '));
+    for (let i = 0; i < 15; i++) await essayer('compte-' + i, 'mauvais-mot-de-passe', serie);
+    r = await essayer('encore-un-autre', 'mauvais-mot-de-passe', serie);
+    noter('C4', '20 essais ratés sur des comptes différents bloquent l\'adresse', r.statut === 429, `HTTP ${r.statut}`);
+    const autre2 = '198.51.100.' + (1 + Math.floor(Math.random() * 250));
+    const rafale = await Promise.all(Array.from({ length: 12 }, () => essayer('compte-rafale', 'mauvais-mot-de-passe', autre2)));
+    noter('C4', '12 essais envoyés en même temps : 5 seulement sont examinés', rafale.filter(x => x.statut === 401).length === 5, rafale.map(x => x.statut).join(', '));
+  }
   r = await appel(`/api/patients/${cible.id}/acces`, { methode: 'POST', cookie: cMed });   // le médecin débloque (nouveau mot de passe)
-  noter('C4', 'Le médecin débloque le compte en réinitialisant le mot de passe', r.statut === 200, 'nouveau mot de passe généré');
+  const mdpPatient3 = r.json?.mdp;
+  const r4 = await essayer(ident, mdpPatient3 || 'x');
+  noter('C4', 'Le médecin débloque tout de suite en réinitialisant le mot de passe', r.statut === 200 && r4.statut === 200, `HTTP ${r.statut} puis connexion ${r4.statut}`);
+  if (r4.cookie) await appel('/api/logout', { methode: 'POST', cookie: r4.cookie });
 
   // ---------- Administration (G1 à G5, S10) ----------
   if (!ADMIN_MDP) {
@@ -263,6 +304,9 @@ const ORDRE = { bpm_nul: 0, critique: 1, alerte: 2, muet: 3, vigilance: 4, norma
       r = await appel('/api/admin/journal', { cookie: cAdm });
       const actions = new Set((r.json?.journal || []).map(l => l.action));
       noter('S10', 'Le journal d\'audit trace les exports, les mots de passe et l\'affectation', r.statut === 200 && ['export_csv', 'rapport', 'changer_mdp', 'affecter', 'reinit_mdp'].every(a => actions.has(a)), [...actions].join(', '));
+      const derniere = (r.json?.journal || []).find(l => l.action.startsWith('sauvegarde'));   // la plus récente en premier
+      noter('S13', 'Une sauvegarde chiffrée de la base a réussi depuis moins de 26 h', derniere?.action === 'sauvegarde' && Date.now() - derniere.t < 26 * 3600 * 1000,
+            derniere ? `${derniere.cible || derniere.action} : ${derniere.detail}` : 'aucune : SAUVEGARDE_MDP est-il dans le .env ?');
       await appel('/api/logout', { methode: 'POST', cookie: cAdm });
     }
   }

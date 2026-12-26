@@ -14,6 +14,11 @@ services:
     env_file: .env
     environment:
       TZ: Europe/Paris
+      # Node-RED est derrière Caddy : la vraie adresse du navigateur est dans X-Forwarded-For
+      # (limite des essais de connexion par adresse).
+      HOLTER_PROXY: "1"
+      # Dossier des sauvegardes chiffrées, vu depuis le conteneur (onglet 12).
+      HOLTER_SAUVEGARDES: /sauvegardes
     ports:
       # En clair, seulement depuis la machine elle-même (recette, éditeur, dépannage).
       # Depuis le réseau (téléphone, autre PC) : https:// par le service caddy ci-dessous.
@@ -23,6 +28,8 @@ services:
       - holter-data:/data
       # Flows du dossier : une mise à jour se fait en copiant ce fichier, sans refaire l'image.
       - ./node-red/flows.json:/usr/src/node-red/flows-image.json:ro
+      # Sauvegardes chiffrées de la base, à récupérer depuis le PC (recuperer-sauvegarde.cmd).
+      - ./sauvegardes:/sauvegardes
     healthcheck:
       test: ["CMD", "node", "-e", "require('http').get('http://localhost:1880/login', r => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"]
       interval: 30s
@@ -80,8 +87,10 @@ services:
       HOLTER_SNI: ${HOLTER_IP:-localhost}
     ports:
       # Le port 80 ne sert qu'à rediriger vers https.
-      - "${HTTP_PORT:-80}:80"
-      - "${HTTPS_PORT:-443}:443"
+      # IPv4 seulement : en IPv6, Docker masque l'adresse du navigateur, et la limite des
+      # essais de connexion mettrait tous les appareils dans le même sac.
+      - "0.0.0.0:${HTTP_PORT:-80}:80"
+      - "0.0.0.0:${HTTPS_PORT:-443}:443"
     volumes:
       - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
       # Autorité de certification locale et certificats : conservés (sinon il faudrait

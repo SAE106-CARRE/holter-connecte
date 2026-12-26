@@ -3,21 +3,21 @@
 'use strict';
 const { C, Dessin } = require('./lib');
 
-const L = 1500, H = 1010;
+const L = 1500, H = 1130;
 const d = new Dessin(L, H);
 const RANG = 29, TETE = 42;
 
 d.texte(28, 42, 'Modèle de données : base SQLite holter.db', { taille: 22, gras: 700 });
-d.texte(28, 66, '6 tables · journal WAL · requêtes paramétrées uniquement · données de patients fictives', { taille: 13.5, couleur: C.doux });
+d.texte(28, 66, '7 tables · journal WAL · requêtes paramétrées uniquement · données de patients fictives', { taille: 13.5, couleur: C.doux });
 
 // ---------- Zones ----------
 function zone(x, y, l, h, titre, couleur, fond) {
   d.rect(x, y, l, h, { fond, bord: couleur, r: 16, ep: 1.2, tirets: true, opacite: 0.55 });
   d.texte(x + 16, y + 24, titre, { taille: 12.5, gras: 700, couleur });
 }
-zone(16, 92, 452, 900, 'COMPTES ET SÉCURITÉ', C.ardoise, C.ardoiseFond);
-zone(532, 92, 444, 900, 'DOSSIER PATIENT', C.vert, C.vertFond);
-zone(1000, 92, 484, 900, 'DONNÉES REÇUES DU HOLTER', C.bleu, C.bleuFond);
+zone(16, 92, 452, 1020, 'COMPTES ET SÉCURITÉ', C.ardoise, C.ardoiseFond);
+zone(532, 92, 444, 1020, 'DOSSIER PATIENT', C.vert, C.vertFond);
+zone(1000, 92, 484, 1020, 'DONNÉES REÇUES DU HOLTER', C.bleu, C.bleuFond);
 
 // ---------- Tables ----------
 const BADGES = {
@@ -58,15 +58,20 @@ const u = table(40, 130, 404, 'utilisateurs', C.ardoise, '#e6ecf5', [
   { nom: 'mdp_hash', type: 'TEXT · scrypt$sel$hachage' },
   { nom: 'role', type: "CHECK medecin | patient | admin" },
   { nom: 'nom', type: 'TEXT NOT NULL' },
-  { nom: 'echecs', type: 'INTEGER · défaut 0' },
-  { nom: 'bloque_jusqua', type: 'INTEGER (ms) · défaut 0' }
+  { nom: 'mdp_provisoire', type: '1 : à changer · défaut 0' }
 ]);
-const s = table(40, 478, 404, 'sessions', C.ardoise, '#e6ecf5', [
+const s = table(40, 402, 404, 'sessions', C.ardoise, '#e6ecf5', [
   { cle: 'PK', nom: 'jeton', type: 'TEXT · 32 octets aléatoires' },
   { cle: 'FK', nom: 'utilisateur_id', type: 'INTEGER NOT NULL' },
   { nom: 'expire', type: 'INTEGER (ms) · +8 h' }
 ]);
-const j = table(40, 690, 404, 'journal', C.rouge, C.rougeFond, [
+table(40, 580, 404, 'tentatives', C.ardoise, '#e6ecf5', [
+  { cle: 'PK', nom: 'id', type: 'INTEGER' },
+  { nom: 'identifiant', type: 'TEXT · tel que tapé' },
+  { nom: 'adresse', type: 'TEXT NOT NULL' },
+  { nom: 't', type: 'INTEGER (ms) · effacé après 1 h' }
+], { index: ['idx_tentatives (adresse, t)'] });
+const j = table(40, 816, 404, 'journal', C.rouge, C.rougeFond, [
   { cle: 'PK', nom: 'id', type: 'INTEGER' },
   { nom: 't', type: 'INTEGER (ms)' },
   { cle: 'FK', nom: 'utilisateur_id', type: 'INTEGER' },
@@ -159,7 +164,7 @@ d.rect(ex, ey, el, 270, { fond: '#fff', bord: C.vert, r: 12, ep: 1.4 });
 d.texte(ex + 16, ey + 28, 'Ce que garantit le schéma', { taille: 14.5, gras: 700, couleur: C.vertTexte });
 [
   ['🔒', 'Mots de passe : seul le hachage scrypt est stocké.'],
-  ['⏱', '5 échecs → compte bloqué 5 min (echecs, bloque_jusqua).'],
+  ['⏱', 'Essais ratés comptés par compte et par adresse.'],
   ['🩺', 'Un médecin ne lit que WHERE medecin_id = son id.'],
   ['👤', 'Un patient ne lit que sa fiche (utilisateur_id UNIQUE).'],
   ['📡', 'device_id UNIQUE : un holter = un seul patient.'],

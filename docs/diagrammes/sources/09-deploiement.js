@@ -69,7 +69,7 @@ d.texte(356, 612, 'Volumes nommés : les données survivent à docker compose do
 d.add(`<path d="M1000,650 h150 l18,18 v92 h-168 z" fill="${C.ambreFond}" stroke="${C.ambre}" stroke-width="1.8"/>`);
 d.add(`<path d="M1150,650 v18 h18" fill="none" stroke="${C.ambre}" stroke-width="1.8"/>`);
 d.texte(1016, 676, '.env', { taille: 15, gras: 700, couleur: C.ambreTexte, mono: true });
-['TTN_API_KEY', 'TELEGRAM_TOKEN', 'MEDECIN_MDP …', 'ignoré par Git'].forEach((t, i) => d.texte(1016, 698 + i * 17, t, { taille: 12, couleur: C.ambreTexte, mono: i < 3 }));
+['TTN_API_KEY', 'TELEGRAM_TOKEN', 'SAUVEGARDE_MDP …', 'ignoré par Git'].forEach((t, i) => d.texte(1016, 698 + i * 17, t, { taille: 12, couleur: C.ambreTexte, mono: i < 3 }));
 d.chemin('M1124,650 V448', { couleur: C.ambre, ep: 1.8, tirets: true });
 d.etiquette(1124, 610, 'env_file', { taille: 12, couleur: C.ambreTexte });
 
@@ -105,6 +105,14 @@ d.chemin('M1144,330 H1200 V360 H1246', { couleur: C.ambre, ep: 2.2 });
 acteur(1246, 485, 230, 96, 'Holter branché en USB', ['The Things Uno, /dev/ttyACM0', 'ECG : 250 mesures par seconde'], C.rouge, C.rougeFond, C.rougeTexte);
 d.chemin('M1246,533 H1112', { couleur: C.rouge, ep: 2.4 });
 d.etiquette(1200, 520, 'USB', { taille: 12, couleur: C.rougeTexte });
+
+// Sauvegardes chiffrées, copiées sur le PC
+d.rect(790, 730, 190, 46, { fond: C.vertFond, bord: C.vert, r: 8, ep: 1.6 });
+d.texte(885, 749, 'sauvegardes/', { taille: 13, gras: 700, ancre: 'middle', couleur: C.vertTexte, mono: true });
+d.texte(885, 767, 'base chiffrée chaque nuit', { taille: 11.5, ancre: 'middle', couleur: C.vertTexte });
+acteur(1246, 660, 230, 80, 'PC de l\'administrateur', ['copies chiffrées, AES-256-GCM'], C.vert, C.vertFond, C.vertTexte);
+d.chemin('M980,770 H1361 V742', { couleur: C.vert, ep: 2 });
+d.etiquette(1222, 758, 'scp', { taille: 12, couleur: C.vertTexte });
 
 // Légende
 d.texte(24, 820, 'Pourquoi :', { taille: 13, gras: 700 });

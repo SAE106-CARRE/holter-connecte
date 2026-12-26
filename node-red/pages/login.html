@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Holter connecté · Connexion</title>
+<style>
+  :root {
+    --fond: #f4f6f8; --carte: #ffffff; --texte: #1b2430; --doux: #5b6675;
+    --bord: #d5dbe3; --accent: #c62839; --accent-texte: #ffffff; --erreur: #b3261e; --ok: #1e7a46;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fond: #11161c; --carte: #1a2129; --texte: #e8edf2; --doux: #9aa6b4;
+      --bord: #2e3946; --accent: #e5485a; --accent-texte: #ffffff; --erreur: #ff8a80; --ok: #6fd39a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 16px;
+    background: var(--fond); color: var(--texte);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main {
+    width: 100%; max-width: 380px; background: var(--carte); border: 1px solid var(--bord);
+    border-radius: 14px; padding: 28px 24px;
+  }
+  .marque { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+  .marque svg { width: 28px; height: 28px; fill: var(--accent); }
+  h1 { font-size: 20px; margin: 0; }
+  .sous-titre { color: var(--doux); margin: 0 0 24px; font-size: 14px; }
+  label { display: block; font-size: 14px; font-weight: 600; margin: 16px 0 6px; }
+  input {
+    width: 100%; padding: 10px 12px; font: inherit; color: var(--texte);
+    background: var(--fond); border: 1px solid var(--bord); border-radius: 8px;
+  }
+  input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  button {
+    width: 100%; margin-top: 22px; padding: 11px; font: inherit; font-weight: 600; cursor: pointer;
+    color: var(--accent-texte); background: var(--accent); border: 0; border-radius: 8px;
+  }
+  button.secondaire { background: transparent; color: var(--texte); border: 1px solid var(--bord); }
+  button:disabled { opacity: .6; cursor: wait; }
+  .message { min-height: 1.5em; margin: 14px 0 0; font-size: 14px; color: var(--erreur); }
+  button.secondaire { margin-top: 10px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div class="marque">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.5 3 4.5 6.8 4.5c2.1 0 3.6 1.1 4.2 2.5.6-1.4 2.1-2.5 4.2-2.5 3.8 0 5.9 4 4.4 7.3C19.5 16.4 12 21 12 21z"/></svg>
+    <h1>Holter connecté</h1>
+  </div>
+  <p class="sous-titre">Espace de suivi cardiaque</p>
+
+  <form id="formulaire" hidden>
+    <label for="identifiant">Identifiant</label>
+    <input id="identifiant" name="identifiant" autocomplete="username" required maxlength="64">
+    <label for="mdp">Mot de passe</label>
+    <input id="mdp" name="mot_de_passe" type="password" autocomplete="current-password" required maxlength="200">
+    <button id="valider" type="submit">Se connecter</button>
+    <p id="message" class="message" role="alert"></p>
+  </form>
+
+  <form id="f-changer" novalidate hidden>
+    <p>Ton mot de passe est <b>provisoire</b>. Choisis le tien pour continuer.</p>
+    <label for="c-ancien">Mot de passe provisoire</label>
+    <input id="c-ancien" type="password" autocomplete="current-password" maxlength="200">
+    <label for="c-nouveau">Nouveau mot de passe (10 caractères minimum)</label>
+    <input id="c-nouveau" type="password" autocomplete="new-password" maxlength="200">
+    <label for="c-confirmation">Confirmation</label>
+    <input id="c-confirmation" type="password" autocomplete="new-password" maxlength="200">
+    <button id="c-valider" type="submit">Enregistrer et continuer</button>
+    <button id="deconnexion" class="secondaire" type="button">Se déconnecter</button>
+    <p id="c-message" class="message" role="alert"></p>
+  </form>
+</main>
+<script>
+  const $ = (id) => document.getElementById(id);
+
+  function montrerFormulaire(message) {
+    $('f-changer').hidden = true;
+    $('formulaire').hidden = false;
+    $('message').textContent = message || '';
+    $('identifiant').focus();
+  }
+
+  // Mot de passe provisoire (S11) : le serveur refuse tout le reste tant qu'il n'est pas remplacé
+  let suite = '/login';
+  function demanderNouveau(provisoire, redirection) {
+    suite = redirection;
+    $('formulaire').hidden = true;
+    $('f-changer').hidden = false;
+    $('c-ancien').value = provisoire;                       // déjà tapé à l'instant : pas besoin de le refaire
+    $(provisoire ? 'c-nouveau' : 'c-ancien').focus();
+  }
+  const espace = (role) => role === 'patient' ? '/patient' : role === 'admin' ? '/admin' : '/medecin';
+
+  // Déjà connecté ? On va directement à son espace. Sinon : formulaire.
+  // Le délai de 5 s évite une page vide si le serveur ne répond pas.
+  async function afficherEtat() {
+    // Renvoyé ici par une page refusée : formulaire direct, sans redirection automatique (évite toute boucle)
+    if (new URLSearchParams(location.search).has('expire')) { montrerFormulaire('Ta session a expiré ou a été refusée : reconnecte-toi.'); return; }
+    const delai = new AbortController();
+    const minuteur = setTimeout(() => delai.abort(), 5000);
+    try {
+      const r = await fetch('/api/moi', { cache: 'no-store', signal: delai.signal });
+      if (r.ok) {
+        const u = await r.json();
+        if (u.changer_mdp) demanderNouveau('', espace(u.role));
+        else location.href = espace(u.role);
+        return;
+      }
+      montrerFormulaire();
+    } catch {
+      montrerFormulaire('Le serveur ne répond pas : vérifie que Node-RED tourne, puis recharge la page.');
+    } finally {
+      clearTimeout(minuteur);
+    }
+  }
+
+  $('formulaire').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('valider').disabled = true;
+    $('message').textContent = '';
+    try {
+      const r = await fetch('/api/login', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ identifiant: $('identifiant').value, mot_de_passe: $('mdp').value })
+      });
+      const d = await r.json().catch(() => ({}));
+      const saisi = $('mdp').value;
+      $('mdp').value = '';
+      if (r.ok && d.changer_mdp) { demanderNouveau(saisi, d.redirection); return; }
+      if (r.ok) { location.href = d.redirection || '/medecin'; return; }
+      $('message').textContent = d.erreur || 'Connexion impossible.';
+    } catch {
+      $('message').textContent = 'Serveur injoignable.';
+    } finally {
+      $('valider').disabled = false;
+    }
+  });
+
+  $('f-changer').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const ancien = $('c-ancien').value, nouveau = $('c-nouveau').value, message = $('c-message');
+    message.textContent = '';
+    if (nouveau.length < 10) { message.textContent = 'Le nouveau mot de passe doit faire au moins 10 caractères.'; return; }
+    if (nouveau !== $('c-confirmation').value) { message.textContent = 'La confirmation ne correspond pas.'; return; }
+    $('c-valider').disabled = true;
+    try {
+      const r = await fetch('/api/moi/mdp', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ ancien, nouveau })
+      });
+      const d = await r.json().catch(() => ({}));
+      if (r.ok) { location.href = suite; return; }
+      if (r.status === 401) { $('f-changer').reset(); montrerFormulaire('Ta session a expiré : reconnecte-toi.'); return; }
+      message.textContent = d.erreur || 'Changement impossible.';
+    } catch {
+      message.textContent = 'Serveur injoignable.';
+    } finally {
+      $('c-valider').disabled = false;
+    }
+  });
+
+  $('deconnexion').addEventListener('click', async () => {
+    await fetch('/api/logout', { method: 'POST' });
+    $('f-changer').reset();
+    montrerFormulaire();
+  });
+
+  afficherEtat();
+</script>
+</body>
+</html>

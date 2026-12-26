@@ -2,7 +2,7 @@
 'use strict';
 const { C, Dessin } = require('./lib');
 
-const d = new Dessin(1500, 1000);
+const d = new Dessin(1500, 1050);
 d.texte(28, 42, 'Avancement du projet', { taille: 22, gras: 700 });
 d.texte(298, 42, 'état au 26 décembre 2026', { taille: 15, couleur: C.doux });
 
@@ -22,9 +22,10 @@ const colonnes = [
     ['Déc.', 'Export CSV et rapport PDF d\'un patient'],
     ['Déc.', 'Page administrateur : comptes, affectations'],
     ['Déc.', 'Journal d\'audit, changement de mot de passe'],
-    ['Déc.', 'Recette automatique : 73 tests sur 73'],
+    ['Déc.', 'Recette automatique : 86 tests sur 86'],
     ['Déc.', 'Serveur sur la Raspberry Pi 2 (image 32 bits)'],
-    ['Déc.', 'Interface locale : ECG en direct et enregistré']
+    ['Déc.', 'Interface locale : ECG en direct et enregistré'],
+    ['Déc.', 'Sécurité : CSP, essais par adresse, sauvegarde']
   ] },
   { x: 516, l: 470, titre: 'En cours', c: C.bleu, f: C.bleuFond, t: C.bleuTexte, items: [
     ['Matériel', 'Holter réel : join OTAA (réception radio)'],
@@ -34,7 +35,7 @@ const colonnes = [
     ['Déploiement', 'Recette complète sur la Raspberry Pi'],
     ['Mesures', 'Précision du BPM et délai des seuils sur le banc'],
     ['Idée', 'Acquittement des alertes depuis Telegram'],
-    ['Idée', 'Sauvegarde automatique de la base'],
+    ['Idée', 'Second facteur (médecin, administrateur)'],
     ['Idée', 'Recette à chaque push (intégration continue)'],
     ['Idée', 'Autonomie sur batterie, vrai capteur AD8232']
   ] }

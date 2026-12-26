@@ -11,6 +11,8 @@ rapport/
 docs/
 tests/
 local/
+sauvegardes/
+outils/
 .venv/
 ttn/
 Modèle_de_rapport*/

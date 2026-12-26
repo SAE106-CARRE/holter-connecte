@@ -16,27 +16,29 @@ Un holter mesure le rythme cardiaque, détecte les anomalies sur place et envoie
 |---|---|
 | Holter (Arduino) | Lecture de l'ECG à 250 Hz, détection des battements (seuil adaptatif à 60 %, période réfractaire de 250 ms), BPM sur 8 intervalles, alarmes graduées (vigilance, alerte, critique) avec hystérésis au retour, trame LoRa de 6 octets par minute, seuils reçus à distance et gardés en EEPROM |
 | Réseau | The Things Network v3 (cluster eu1), activation OTAA, décodage de la trame par un formatter, relais MQTT TLS vers le serveur |
-| Serveur (Node-RED) | Ingestion et rattachement au patient, base SQLite, alertes Telegram (anti-spam, holter muet, retour à la normale), API avec contrôle d'accès sur chaque route |
+| Serveur (Node-RED) | Ingestion et rattachement au patient, base SQLite, alertes Telegram sans le nom du patient (anti-spam, holter muet, retour à la normale), sauvegarde chiffrée chaque nuit, API avec contrôle d'accès sur chaque route |
 | Page médecin `/medecin` | Cartes des patients triées par gravité avec cœur animé, fiche détaillée, graphiques avec zones de seuils, épisodes d'alerte, messages envoyés, réglage des seuils (« envoyé » puis « appliqué »), création de l'accès du patient, **export CSV** et **rapport PDF** de la période affichée |
 | Page patient `/patient` | Son cœur animé, ses dernières valeurs, son historique, ses alertes et la qualité de sa liaison radio, en lecture seule ; export de ses propres données (CSV, rapport) |
 | Interface locale `/local` | ECG complet du holter branché en USB sur la Raspberry Pi : tracé en direct, ECG enregistré sur une période choisie (7 jours conservés), BPM battement par battement, RSSI et SNR |
 | Administration `/admin` | Comptes médecins, patients et leur holter, affectation du médecin référent, réinitialisation et déblocage des comptes, journal d'audit (qui a fait quoi, exports compris) |
 | Rapport `/rapport` | Rapport imprimable d'une période (synthèse, courbe, temps par niveau, épisodes d'alerte, résumé par jour), à enregistrer en PDF pour le dossier médical |
 | Démonstration | Générateur de patients virtuels (désactivé par défaut) : faux uplinks au format TTN, qui suivent exactement le chemin des vrais |
-| Comptes | Chacun change son mot de passe (bouton « Mot de passe ») ; les mots de passe provisoires sont générés par le serveur et affichés une seule fois |
-| Recette | Script automatique `tests/recette.js` (73 tests avec `ADMIN_MDP`, 61 sans ; un de moins avec `--rapide`, quatre de moins si aucun holter n'est branché en USB) et checklist [RECETTE.md](RECETTE.md) |
+| Comptes | Chacun change son mot de passe (bouton « Mot de passe ») ; les mots de passe provisoires sont générés par le serveur, affichés une seule fois et à changer à la première connexion |
+| Recette | Script automatique `tests/recette.js` (86 tests avec `ADMIN_MDP`, 73 sans ; un de moins avec `--rapide`, quatre de moins si aucun holter n'est branché en USB) et checklist [RECETTE.md](RECETTE.md) |
 
 ## Contenu du dépôt
 
 ```
 arduino/holter_ecg/      Sketch du holter (+ secrets.example.h à copier en secrets.h)
 ttn/                     Formatter de la trame à coller dans la console TTN
-node-red/flows.json      Tous les flows (11 onglets) : à importer dans Node-RED
+node-red/flows.json      Tous les flows (12 onglets) : à importer dans Node-RED
 node-red/pages/          Copie lisible des pages web (la référence est dans flows.json)
 local/                   Interface locale : lecteur.js (lit l'ECG par USB et l'enregistre), holter-simule.js (faux holter)
 docker-compose.yml       Serveur complet en une commande (Node-RED + SQLite dans un volume, HTTPS par Caddy)
 docker/                  Image Docker : Dockerfile, réglages de Node-RED, script de démarrage, Caddyfile
 .env.example             Modèle du fichier .env (secrets, jamais versionné)
+recuperer-sauvegarde.cmd Copie sur le PC les sauvegardes chiffrées de la Raspberry Pi
+outils/                  restaurer-sauvegarde.js : déchiffre et contrôle une sauvegarde
 tests/recette.js         Recette automatique de l'API et des droits d'accès
 docs/cahier-des-charges.md   Cahier des charges de l'application (exigences C, M, P, A, D, T, S, N)
 docs/guide-de-realisation.md Guide de réalisation du projet et pistes d'amélioration
@@ -105,6 +107,8 @@ Pages : `http://localhost:1880/login`, puis `/medecin`, `/patient` ou `/admin` s
 | `ADMIN_IDENTIFIANT`, `ADMIN_NOM`, `ADMIN_MDP` | Compte administrateur, page `/admin` (bouton de l'onglet 10 ; avec Docker, créé au démarrage si `ADMIN_MDP` est rempli, 12 caractères minimum) | admin |
 | `HOLTER_VIRTUELS` | `1` : le générateur de patients virtuels démarre avec Node-RED | désactivé |
 | `HOLTER_TELEGRAM_VIRTUELS` | `1` : les patients virtuels envoient aussi des messages Telegram | désactivé |
+| `SAUVEGARDE_MDP` | Phrase secrète des sauvegardes (16 caractères minimum), à noter ailleurs que sur le serveur | aucune : pas de sauvegarde |
+| `HOLTER_PROXY`, `HOLTER_SAUVEGARDES` | Posées par `docker-compose.yml` : serveur derrière Caddy, dossier des sauvegardes | sans Docker : absentes |
 
 ## Installation avec Docker
 
@@ -192,6 +196,20 @@ Après une modification des flows, copier `node-red/flows.json` sur la Pi puis `
 - L'ECG est gardé `HOLTER_ECG_JOURS` jours (7 par défaut, environ 56 Mo par jour) dans le volume `ecg-data`, séparé de la base principale.
 - En cas de problème : `docker compose logs lecteur`.
 
+### Sauvegardes chiffrées
+
+Chaque nuit à 3 h 30, et au démarrage si rien n'a été fait dans la journée, l'onglet 12 copie la base sans l'arrêter (`VACUUM INTO`), la compresse, la chiffre (AES-256-GCM) et la range dans `sauvegardes/` (14 jours conservés). Il faut `SAUVEGARDE_MDP` dans `.env`. Le résultat, bon ou mauvais, est dans le journal de la page `/admin` ; un échec part aussi sur Telegram.
+
+Sur le PC, dans cmd, pour copier les fichiers puis en contrôler un :
+
+```
+recuperer-sauvegarde.cmd
+set SAUVEGARDE_MDP=la-phrase-secrete
+node outils\restaurer-sauvegarde.js %USERPROFILE%\holter-sauvegardes\holter-2026-12-27.db.chiffre restauree.db
+```
+
+À voir : « Contrôle de la base : ok ». Sans la phrase secrète, les fichiers sont illisibles : la garder ailleurs que sur la Raspberry Pi. L'ECG complet (`ecg.db`, 56 Mo par jour) n'est pas sauvegardé.
+
 ## Démonstration avec des patients virtuels
 
 Onglet *9 Patients virtuels* :
@@ -215,11 +233,15 @@ set ADMIN_MDP=le-mot-de-passe-administrateur
 node tests\recette.js
 ```
 
-Le script vérifie la connexion, les sessions, les droits d'accès (un patient ne voit que sa fiche et reçoit 403 sur les autres), la validation des seuils, le blocage après 5 échecs, l'export CSV et le rapport (et leurs refus), le changement de mot de passe, les routes d'administration (refusées aux médecins et aux patients, créations invalides ou en double, affectation, réinitialisation) et le journal d'audit, les performances (historique de 24 h, liste de patients) et le délai d'arrivée d'une mesure. Il écrit `tests/recette-resultats.md`. Le détail et les tests manuels sont dans [RECETTE.md](RECETTE.md).
+Le script vérifie la connexion, les sessions, les droits d'accès (un patient ne voit que sa fiche et reçoit 403 sur les autres), la validation des seuils, la limite des essais de connexion, le mot de passe provisoire à changer, la politique de contenu des pages, la sauvegarde, l'export CSV et le rapport (et leurs refus), le changement de mot de passe, les routes d'administration (refusées aux médecins et aux patients, créations invalides ou en double, affectation, réinitialisation) et le journal d'audit, les performances (historique de 24 h, liste de patients) et le délai d'arrivée d'une mesure. Il écrit `tests/recette-resultats.md`. Le détail et les tests manuels sont dans [RECETTE.md](RECETTE.md).
 
 ## Sécurité
 
-- Mots de passe hachés en scrypt avec un sel unique ; comparaison à temps constant ; compte bloqué 5 min après 5 échecs.
+- Mots de passe hachés en scrypt avec un sel unique ; comparaison à temps constant ; mot de passe provisoire à changer à la première connexion (contrôlé par le serveur).
+- Essais de connexion limités en 5 min : 5 par compte et par adresse, 20 par adresse. L'appareil est bloqué, pas le compte ; un compte inexistant répond pareil.
+- `Content-Security-Policy` : seuls les scripts d'origine de la page s'exécutent (empreinte SHA-256).
+- Alertes Telegram avec le numéro du patient, jamais son nom.
+- Sauvegarde chiffrée de la base chaque nuit, à copier hors du serveur.
 - Session : jeton aléatoire de 32 octets, cookie HttpOnly et SameSite=Strict (et Secure en HTTPS), expiration après 8 h d'inactivité.
 - HTTPS par le proxy inverse Caddy (version Docker) ; Node-RED en clair seulement sur `127.0.0.1`.
 - Contrôle d'accès sur chaque route de l'API (sous-flow commun, avec le rôle autorisé : médecin, patient, administrateur), requêtes SQL paramétrées, affichage par `textContent`.
@@ -232,7 +254,7 @@ Le script vérifie la connexion, les sessions, les droits d'accès (un patient n
 - Le certificat HTTPS vient d'une autorité locale (Caddy) : chaque appareil doit lui faire confiance une fois. Avec un nom de domaine public, Caddy obtiendrait un certificat Let's Encrypt reconnu partout.
 - Le signal vient d'un simulateur ; il reste à valider la détection avec un vrai capteur AD8232.
 - L'interface locale a été testée avec un signal simulé et un faux port série ; l'essai avec la carte branchée sur la Raspberry Pi reste à faire.
-- Sécurité, à améliorer : nom du patient dans les alertes Telegram, blocage de connexion par compte et non par adresse, pas de second facteur, pas de `Content-Security-Policy`, base non chiffrée et sans sauvegarde automatique, pas de durée de conservation des mesures.
+- Sécurité, à améliorer : pas de second facteur, base et `.env` non chiffrés sur la carte SD, pas de durée de conservation des mesures ; le rythme cardiaque passe toujours par Telegram, avec un simple numéro de patient ; la politique de contenu autorise encore les styles écrits dans la page.
 - Pistes : acquittement des alertes depuis Telegram, estimation de l'autonomie sur batterie, désactivation d'un compte (départ d'un médecin) sans le supprimer.
 
 ## Diagrammes

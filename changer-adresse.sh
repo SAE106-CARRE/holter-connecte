@@ -14,6 +14,7 @@ cp .env .env.avant && chmod 600 .env.avant      # retour possible en cas de coup
 sed -i 's/\r$//; /^HOLTER_IP=/d; /^HOLTER_HOTES=/d' .env
 printf '\nHOLTER_HOTES=localhost %s\nHOLTER_IP=%s\n' "$nom" "$ip" >> .env
 sed -i '/^$/N;/^\n$/D' .env                      # pas de lignes vides qui s'accumulent
+chmod 600 .env                                   # secrets : lisibles par toi seul
 
 sudo docker compose up -d || exit 1
 echo

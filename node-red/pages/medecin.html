@@ -284,6 +284,7 @@
           <div class="sous">
             <span id="d-statut" class="badge"></span>
             <span id="d-virtuel" class="etiquette" hidden>virtuel</span>
+            <span>Patient n° <b id="d-numero"></b></span>
             <span>Holter <b id="d-device"></b></span>
             <span>Dernier message <b id="d-age">–</b></span>
           </div>
@@ -383,7 +384,7 @@
         <div id="a-resultat" class="acces-resultat" hidden>
           <div><span>Identifiant</span><b id="a-ident"></b></div>
           <div><span>Mot de passe provisoire</span><b id="a-mdp"></b></div>
-          <p>Note-le et transmets-le au patient maintenant : il ne sera plus jamais affiché (seul son hachage scrypt est conservé).</p>
+          <p>Note-le et transmets-le au patient maintenant : il ne sera plus jamais affiché (seul son hachage scrypt est conservé). Le patient devra le remplacer à sa première connexion.</p>
         </div>
       </section>
     </div>
@@ -493,9 +494,10 @@ function carte(patient) {
     const bpm = creer('span', { class: 'bpm' });
     const infos = creer('span', { class: 'infos' });
     const badge = creer('span', { class: 'badge' });
+    const numero = creer('span', { title: 'Numéro écrit dans les alertes Telegram' }, `n° ${patient.id}`);
     const quand = creer('span');
     const virtuel = creer('span', { class: 'etiquette' }, 'virtuel');
-    infos.append(badge, quand, virtuel);
+    infos.append(badge, numero, quand, virtuel);
     bouton.append(coeur, nom, bpm, infos);
     bouton.addEventListener('click', () => selectionner(patient.id));
     c = { bouton, coeur, nom, bpm, badge, quand, virtuel };
@@ -567,6 +569,7 @@ function afficherFiche() {
   if (!p) return;
   const d = p.dernier;
   $('d-nom').textContent = p.nom;
+  $('d-numero').textContent = p.id;                        // seul repère envoyé à Telegram (T9)
   $('d-statut').textContent = LIBELLES[p.statut];
   $('d-statut').setAttribute('data-statut', p.statut);
   $('d-virtuel').hidden = !p.virtuel;
@@ -1105,6 +1108,7 @@ new ResizeObserver(() => {
 (async function demarrer() {
   try {
     const moi = await api('/api/moi');
+    if (moi.changer_mdp) { location.href = '/login'; return; }   // mot de passe provisoire : à changer d'abord (S11)
     // Interface locale : lien montré seulement si le holter branché sur la Pi est celui d'un patient autorisé
     fetch('/api/local/etat').then(r => { $('lien-local').hidden = r.status === 401 || r.status === 403; }).catch(() => {});
     if ((moi.role === 'patient') !== (ESPACE === 'patient')) { location.href = moi.role === 'patient' ? '/patient' : '/medecin'; return; }

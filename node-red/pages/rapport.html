@@ -326,6 +326,7 @@ $('b-csv').addEventListener('click', async () => {
     ]);
     if (rm.status === 401 || rr.status === 401) { location.href = '/login?expire'; return; }
     const moi = await rm.json();
+    if (moi.changer_mdp) { location.href = '/login'; return; }   // mot de passe provisoire : à changer d'abord (S11)
     const r = await rr.json().catch(() => ({}));
     if (!rr.ok) return erreur(r.erreur || `Rapport impossible (erreur ${rr.status}).`);
     afficher(r, moi);
