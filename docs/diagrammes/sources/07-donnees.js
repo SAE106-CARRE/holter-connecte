@@ -23,17 +23,13 @@ zone(1000, 92, 484, 1020, 'DONNÉES REÇUES DU HOLTER', C.bleu, C.bleuFond);
 const BADGES = {
   PK: { fond: C.ambre }, FK: { fond: C.bleu }, UK: { fond: C.violet }, 'FK·UK': { fond: C.violet }
 };
-function table(x, y, l, nom, couleur, fondTete, champs, { nouveau = false, index = [], note } = {}) {
+function table(x, y, l, nom, couleur, fondTete, champs, { index = [], note } = {}) {
   const h = TETE + champs.length * RANG + index.length * 26 + (index.length ? 10 : 6);
   d.add(`<rect x="${x + 3}" y="${y + 5}" width="${l}" height="${h}" rx="12" fill="#0f172a" fill-opacity="0.07"/>`);   // ombre
   d.rect(x, y, l, h, { fond: '#fff', bord: couleur, r: 12, ep: 2 });
   d.add(`<path d="M${x},${y + TETE} V${y + 12} Q${x},${y} ${x + 12},${y} H${x + l - 12} Q${x + l},${y} ${x + l},${y + 12} V${y + TETE} Z" fill="${fondTete}" stroke="${couleur}" stroke-width="2"/>`);
   d.texte(x + 16, y + 28, nom, { taille: 17, gras: 700, couleur: C.texte, mono: true });
   if (note) d.texte(x + l - 14, y + 27, note, { taille: 11.5, couleur: C.doux, ancre: 'end' });
-  if (nouveau) {
-    d.add(`<rect x="${x + l - 86}" y="${y - 12}" width="78" height="22" rx="11" fill="${C.rouge}"/>`);
-    d.texte(x + l - 47, y + 3.5, '★ nouveau', { taille: 11.5, gras: 700, couleur: '#fff', ancre: 'middle' });
-  }
   const ys = {};
   champs.forEach((c, i) => {
     const yy = y + TETE + i * RANG;
@@ -79,7 +75,7 @@ const j = table(40, 816, 404, 'journal', C.rouge, C.rougeFond, [
   { nom: 'action', type: 'TEXT' },
   { nom: 'cible', type: 'TEXT' },
   { nom: 'detail', type: 'TEXT' }
-], { nouveau: true, index: ['idx_journal (t)'], note: 'traçabilité' });
+], { index: ['idx_journal (t)'], note: 'traçabilité' });
 
 const p = table(552, 130, 404, 'patients', C.vert, C.vertFond, [
   { cle: 'PK', nom: 'id', type: 'INTEGER' },
@@ -198,8 +194,5 @@ d.texte(800, ly2 + 4.5, 'zéro ou un', { taille: 12.5, couleur: C.ligne });
 d.add(`<line x1="880" y1="${ly2}" x2="925" y2="${ly2}" stroke="${C.gris}" stroke-width="2"/>`); bout(925, ly2, 'droite', 'un', C.gris);
 d.texte(934, ly2 + 4.5, 'un', { taille: 12.5, couleur: C.ligne });
 
-d.add(`<rect x="552" y="${ly2 + 26}" width="78" height="22" rx="11" fill="${C.rouge}"/>`);
-d.texte(591, ly2 + 41.5, '★ nouveau', { taille: 11.5, gras: 700, couleur: '#fff', ancre: 'middle' });
-d.texte(640, ly2 + 42, 'table ajoutée avec la page d\'administration', { taille: 12.5, couleur: C.ligne });
 
 module.exports = d.svg();

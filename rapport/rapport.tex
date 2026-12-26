@@ -77,6 +77,8 @@
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %% Début du document
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\setcounter{tocdepth}{2}   % sommaire court : sections et sous-sections
+
 \begin{document}
 
 \maketitle
@@ -148,7 +150,7 @@ La Figure~\ref{fig:casUtilisation} présente les acteurs et les cas d'utilisatio
 	\label{fig:casUtilisation}
 \end{figure}
 
-Le sujet ne parle que d'un patient. Or un médecin suit en pratique plusieurs patients, et un patient ne doit voir que ses propres données. Le prototype a donc été conçu dès le départ pour plusieurs patients et deux rôles distincts. Comme le banc ne compte qu'un seul holter, des \textit{patients virtuels} servent à démontrer le fonctionnement avec plusieurs patients (Section~\ref{sec:PatientsVirtuels}).
+Le sujet ne parle que d'un patient. Or un médecin suit en pratique plusieurs patients, et un patient ne doit voir que ses propres données. Le prototype a donc été conçu dès le départ pour plusieurs patients et des rôles distincts. Comme le banc ne compte qu'un seul holter, des \textit{patients virtuels} servent à démontrer le fonctionnement avec plusieurs patients (Section~\ref{sec:PatientsVirtuels}).
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -235,7 +237,7 @@ La méthode de référence est celle de Pan et Tompkins~\cite{Pan1985}. Elle fil
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \subsection{Synoptique}
 \label{sec:VueEnsemble}
-La Figure~\ref{fig:architecture} présente l'architecture du système, et la Figure~\ref{fig:vue3d} en donne une vue en trois dimensions, tirée d'une page interactive du dépôt (\texttt{docs/schema-3d}). La Table~\ref{tab:synoptique} liste chaque élément et son rôle. Les informations circulent dans deux sens.
+La Figure~\ref{fig:architecture} présente l'architecture du système (l'Annexe~\ref{sec:Vue3D} en donne une vue en trois dimensions). La Table~\ref{tab:synoptique} liste chaque élément et son rôle. Les informations circulent dans deux sens.
 
 \begin{table}[htb!]
 	\centering
@@ -267,22 +269,15 @@ La Figure~\ref{fig:architecture} présente l'architecture du système, et la Fig
 	\label{tab:synoptique}
 \end{table}
 
-\paragraph{Sens montant.} Le PicoECG-Sim produit un signal analogique lu sur l'entrée \texttt{A0} de la The Things Uno. La carte calcule la fréquence cardiaque et le niveau d'alarme, puis envoie chaque minute une trame LoRa de 6~octets sur la bande des 868~MHz. La passerelle relaie la trame vers TTN, qui la décode et la publie en MQTT sur une connexion chiffrée (TLS, port 8883)~\cite{TTSMqtt}. Node-RED, qui tourne dans un conteneur Docker sur le Raspberry Pi~2 (Section~\ref{sec:Deploiement}), reçoit la mesure, l'enregistre dans SQLite, décide s'il faut prévenir le médecin sur Telegram, et la met à disposition des pages web.
+\paragraph{Sens montant.} La carte lit l'ECG, calcule la fréquence cardiaque et le niveau d'alarme, puis envoie chaque minute une trame LoRa de 6~octets. La passerelle la relaie vers TTN, qui la décode et la publie en MQTT~\cite{TTSMqtt}. Node-RED l'enregistre, décide s'il faut prévenir le médecin et la met à disposition des pages web.
 
-\paragraph{Sens descendant.} Le médecin modifie les seuils sur sa page. Node-RED les valide, puis les publie en MQTT vers TTN, qui les met en file d'attente. TTN les transmet au holter juste après son prochain envoi (classe A). Le holter les applique, les garde en mémoire non volatile et le signale dans sa trame suivante.
+\paragraph{Sens descendant.} Le médecin modifie les seuils sur sa page. Node-RED les valide et les confie à TTN, qui les transmet juste après le prochain envoi du holter. Celui-ci les applique et le signale dans sa trame suivante.
 
 \begin{figure}[htb!]
 	\centering
 	\includegraphics[width=\linewidth]{images/02-architecture.pdf}
 	\caption[Architecture du système]{Architecture du système, du capteur au médecin. Les pointillés bleus représentent le retour des seuils vers le holter ; le serveur tourne sur le Raspberry Pi~2, en conteneurs Docker (Figure~\ref{fig:deploiement}). L'ECG complet y arrive par USB, pour l'interface locale.}
 	\label{fig:architecture}
-\end{figure}
-
-\begin{figure}[htb!]
-	\centering
-	\adjustbox{trim={0} {.15\height} {.247\width} {0},clip,width=\linewidth}{\includegraphics{images/vue-3d.png}}
-	\caption[Vue 3D de l'architecture]{Vue en trois dimensions de la chaîne : signal ECG analogique (vert), ECG complet par USB vers l'interface locale (bleu clair), résumé montant (rouge), seuils descendants (orange), pages et Telegram (violet). L'interface locale est dessinée à part, mais elle tourne sur le même Raspberry Pi que le serveur.}
-	\label{fig:vue3d}
 \end{figure}
 
 
@@ -295,7 +290,7 @@ Le sujet suggère de confier le calcul au Raspberry Pi. Nous avons choisi de fai
 	\item L'algorithme retenu (Section~\ref{sec:Firmware}) ne fait que quelques additions et multiplications par échantillon, et sa mémoire tient en quelques dizaines d'octets. Le programme complet occupe 44~\% de la RAM de la carte.
 	\item Les alarmes sont calculées sur le signal complet, à 250~Hz. Elles ne dépendent pas du résumé envoyé chaque minute : une alarme qui ne dure que 10~s est quand même détectée.
 \end{itemize}
-Ce choix a un coût : un détecteur aussi simple est moins robuste au bruit qu'un algorithme de référence comme celui de Pan et Tompkins~\cite{Pan1985}, qui filtre le signal et le dérive avant de le seuiller. Avec un simulateur, dont le signal est propre, ce compromis est acceptable. Il devra être réévalué avec de vraies électrodes (Section~\ref{sec:Perspectives}).
+Ce choix a un coût : un détecteur aussi simple est moins robuste qu'un algorithme de référence. La Section~\ref{sec:MesuresBanc} le mesure.
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -366,7 +361,7 @@ Trois conclusions en découlent.
 
 \paragraph{Node-RED.} Le sujet propose Node-RED comme serveur d'application~\cite{Sujet2026}. Il offre directement les nœuds MQTT, HTTP et SQLite dont nous avons besoin. Les flows, un onglet par fonction, sont exportés dans \texttt{flows.json} et versionnés avec Git.
 
-\paragraph{Pages web et API plutôt que le Dashboard.} Le Dashboard de Node-RED affiche la même page à tous les visiteurs : il ne sait pas montrer à chaque patient ses seules données. Nous avons donc écrit deux pages HTML, servies par des nœuds \texttt{http in}. Ces pages ne contiennent aucune donnée : elles appellent une API qui vérifie, à chaque requête, la session puis le droit de l'utilisateur sur le patient demandé.
+\paragraph{Pages web et API plutôt que le Dashboard.} Le Dashboard de Node-RED affiche la même page à tous les visiteurs : il ne sait pas montrer à chaque patient ses seules données. Nous avons donc écrit nos propres pages HTML, servies par des nœuds \texttt{http in}. Ces pages ne contiennent aucune donnée : elles appellent une API qui vérifie, à chaque requête, la session puis le droit de l'utilisateur sur le patient demandé.
 
 \paragraph{Interrogation toutes les 5~s plutôt qu'un WebSocket.} Les pages interrogent l'API toutes les 5~secondes. Un WebSocket aurait été plus réactif, mais il diffuse par défaut le même message à tous les clients connectés : un patient pourrait recevoir les données d'un autre. Comme les mesures arrivent au plus une fois par minute, 5~s de délai suffisent largement (affichage exigé en moins de 10~s). Chaque requête passe ainsi par le contrôle d'accès.
 
@@ -375,7 +370,7 @@ Trois conclusions en découlent.
 \begin{figure}[htb!]
 	\centering
 	\includegraphics[width=0.95\linewidth]{images/07-donnees.pdf}
-	\caption[Modèle de données]{Modèle de données de la base SQLite, en notation \og patte de corbeau\fg{}, regroupé en trois familles : comptes et sécurité, dossier patient, données reçues du holter. La table \texttt{journal}, marquée \og nouveau\fg{}, trace les actions sensibles : comptes, affectations, mots de passe et exports.}
+	\caption[Modèle de données]{Modèle de données de la base SQLite, en notation \og patte de corbeau\fg{}, regroupé en trois familles : comptes et sécurité, dossier patient, données reçues du holter. La table \texttt{journal} trace les actions sensibles : comptes, affectations, mots de passe et exports.}
 	\label{fig:donnees}
 \end{figure}
 
@@ -385,7 +380,7 @@ Trois conclusions en découlent.
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \subsection{Déploiement}
 \label{sec:Deploiement}
-Au départ, Node-RED était installé à la main sur un PC : le serveur ne fonctionnait que sur cette machine. Il est maintenant décrit par un seul fichier, \texttt{docker-compose.yml}, et démarre avec la commande \texttt{docker compose up -d} (Figure~\ref{fig:deploiement}). Le même fichier sert sur le PC de développement et sur le Raspberry Pi, où le serveur a été installé le 26~décembre.
+Le serveur est décrit par un seul fichier, \texttt{docker-compose.yml}, et démarre avec une seule commande (Figure~\ref{fig:deploiement}). Le même fichier sert sur le PC de développement et sur le Raspberry Pi, où le serveur a été installé le 26~décembre.
 
 \begin{figure}[htb!]
 	\centering
@@ -398,8 +393,8 @@ Au départ, Node-RED était installé à la main sur un PC : le serveur ne fonct
 	\item[Trois conteneurs.] \texttt{holter-nodered} part de l'image officielle de Node-RED~5, à laquelle s'ajoute le module SQLite. \texttt{holter-caddy} est un proxy inverse qui chiffre les échanges en HTTPS. \texttt{holter-lecteur} lit l'ECG du holter branché en USB (Section~\ref{sec:Local}). Tous trois redémarrent seuls après une panne ou un redémarrage de la machine.
 	\item[Raspberry Pi~2, en 32~bits.] Le processeur du Raspberry Pi~2 (modèle B, révision~1.1) est un ARMv7 32~bits, alors que l'image officielle de Node-RED~5 n'existe qu'en 64~bits. Nous avons donc écrit une seconde recette d'image, à partir de Node.js~22, avec les mêmes versions de Node-RED et du module SQLite. SQLite est compilé sur le PC pour le processeur du Pi (compilation croisée), car le Pi est trop lent pour cette étape ; l'image, de 96~Mo, lui est ensuite envoyée par le réseau.
 	\item[Données persistantes.] La base \texttt{holter.db} est dans un volume nommé : elle survit à l'arrêt et à la reconstruction des conteneurs. La base a été transférée du PC vers le Raspberry Pi avec ses patients, ses comptes et son historique (17~115 mesures).
-	\item[Sauvegarde.] Chaque nuit, la base est copiée sans arrêter le serveur, compressée puis chiffrée en AES-256-GCM. Les quatorze dernières copies sont gardées, et un script les récupère depuis le PC, car une copie restée sur la même carte SD ne protège pas d'une panne de cette carte. Si le Raspberry Pi était éteint la nuit, la sauvegarde se fait au démarrage. Un échec est inscrit au journal et signalé sur Telegram. Un outil déchiffre une copie et contrôle la base obtenue.
-	\item[Secrets.] La clé d'API TTN, le jeton Telegram et les mots de passe sont lus dans un fichier \texttt{.env} ignoré par Git. Au démarrage, un petit script écrit les identifiants TTN et adapte le chemin de la base ; l'éditeur de flows reste fermé tant qu'aucun mot de passe d'administration n'est défini.
+	\item[Sauvegarde.] Chaque nuit, ou au démarrage si le Raspberry Pi était éteint, la base est copiée sans arrêter le serveur, puis compressée et chiffrée en AES-256-GCM. Les quatorze dernières copies sont gardées. Un script les récupère depuis le PC, car une copie restée sur la même carte SD ne protège pas d'une panne de cette carte. Un outil déchiffre une copie et contrôle la base obtenue.
+	\item[Secrets.] La clé d'API TTN, le jeton Telegram et les mots de passe sont lus dans un fichier \texttt{.env} ignoré par Git. L'éditeur de flows reste fermé tant qu'aucun mot de passe d'administration n'est défini.
 	\item[HTTPS sans nom de domaine.] Le serveur tourne sur un réseau local, sans nom de domaine public : Caddy crée sa propre autorité de certification et signe le certificat du serveur. Il suffit d'installer une fois cette racine sur chaque appareil. L'adresse du Pi change d'un réseau à l'autre : un script la met à jour, et le nom \texttt{raspberrypi.local} reste le même. Node-RED n'est plus joignable en clair que depuis la machine elle-même (\texttt{127.0.0.1:1880}), pour la recette et le dépannage.
 \end{description}
 
@@ -734,7 +729,7 @@ Les deux pages partagent le même code. Une seule constante les distingue : l'es
 
 \paragraph{Espace patient.} La Figure~\ref{fig:pagePatient} montre la page du patient sur téléphone. Il y voit son propre rythme, ses dernières valeurs, son ECG, son historique, ses alertes et la qualité de sa liaison radio, en lecture seule. Ses seuils sont affichés, mais il ne peut pas les modifier.
 
-\paragraph{Cœur animé.} Le cœur bat au rythme du BPM moyen de la dernière période (et non de chaque battement réel, que LoRa ne transmet pas). Un battement dure $60/f$~secondes, soit 0,67~s à 90~BPM. Sa couleur suit le niveau d'alarme. Il devient gris et immobile si le holter est muet ou si le BPM vaut 0. Quand une nouvelle mesure change la vitesse, celle-ci ne s'applique qu'à la fin du battement en cours, pour éviter une saccade. L'animation s'arrête si l'utilisateur a demandé à son système de réduire les animations.
+\paragraph{Cœur animé.} Le cœur bat au rythme du BPM moyen de la dernière période, et non de chaque battement réel, que LoRa ne transmet pas. Un battement dure $60/f$~secondes, soit 0,67~s à 90~BPM. Sa couleur suit le niveau d'alarme ; il devient gris et immobile si le holter est muet ou si le BPM vaut 0.
 
 \paragraph{Historique et liaison radio.} L'utilisateur choisit une date de début et une date de fin. Les graphiques montrent alors le BPM moyen, minimal et maximal, avec les zones de seuils, ainsi que l'évolution du RSSI et du SNR. Le RSSI, le SNR et le facteur d'étalement du dernier message sont affichés en permanence. Les graphiques sont dessinés en SVG par le code de la page, sans bibliothèque externe. Les pages fonctionnent donc sans accès à Internet et restent lisibles dès 360~pixels de large.
 
@@ -742,7 +737,7 @@ Les deux pages partagent le même code. Une seule constante les distingue : l'es
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \subsection{Interface locale}
 \label{sec:Local}
-LoRa ne peut pas transporter l'ECG complet. Il reste donc sur place : le holter est branché en USB sur le Raspberry Pi. Son ECG n'a pas de page à part : il s'affiche dans la fiche du patient, juste sous le cœur animé et au-dessus des seuils, pour le médecin comme pour le patient. Le tracé en direct est visible sur la Figure~\ref{fig:pages}, l'ECG enregistré sur la Figure~\ref{fig:pageLocale}.
+LoRa ne peut pas transporter l'ECG complet. Il reste donc sur place : le holter est branché en USB sur le Raspberry Pi. Son ECG s'affiche dans la fiche du patient, juste sous le cœur animé et au-dessus des seuils, pour le médecin comme pour le patient. Le tracé en direct est visible sur la Figure~\ref{fig:pages}, l'ECG enregistré sur la Figure~\ref{fig:pageLocale}.
 
 \begin{figure}[htb!]
 	\centering
@@ -751,13 +746,11 @@ LoRa ne peut pas transporter l'ECG complet. Il reste donc sur place : le holter 
 	\label{fig:pageLocale}
 \end{figure}
 
-\paragraph{Lecteur.} Un petit programme Node.js (\texttt{local/lecteur.js}) lit le port USB dans son propre conteneur : une panne de l'USB ne touche ni les alertes ni les autres pages. Il trouve la carte tout seul, écarte le simulateur grâce à son identifiant de fabricant, et se reconnecte après un débranchement. Il range l'ECG dans une seconde base SQLite, \texttt{ecg.db}, à raison d'une ligne par seconde de signal. Une journée pèse 56~Mo ; les données sont effacées après 7~jours. Les écritures sont groupées toutes les 5~s pour ménager la carte SD.
+\paragraph{Lecteur.} Un petit programme Node.js (\texttt{local/lecteur.js}) lit le port USB dans son propre conteneur : une panne de l'USB ne touche ni les alertes ni les autres pages. Il trouve la carte tout seul, écarte le simulateur grâce à son identifiant de fabricant, et se reconnecte après un débranchement. Il range l'ECG dans une seconde base SQLite, \texttt{ecg.db}, à raison d'une ligne par seconde de signal. Une journée pèse 56~Mo ; les données sont effacées après 7~jours. Le lecteur n'est pas joignable depuis le réseau : Node-RED l'interroge après avoir vérifié le droit sur le patient.
 
 \paragraph{Affichage.} Le tracé avance avec 1,5~s de retard, ce qui le rend régulier. Pour l'historique, l'utilisateur choisit un début et une fin, jusqu'à 24~h. Au-delà d'une minute, le serveur n'envoie que le minimum et le maximum de chaque tranche de temps : 24~h tiennent ainsi en 1~200 points. Un clic sur cette vue affiche le détail de 10~s à cet instant. Le BPM mesuré sur l'ECG complète la vue ; le RSSI et le SNR, que seul TTN connaît, sont affichés sur la même fiche.
 
 \paragraph{Patients virtuels.} Un patient virtuel n'a pas de holter : le serveur calcule son ECG au moment de l'affichage. Chaque battement est la somme de cinq bosses, les ondes P, Q, R, S et T, au rythme de la mesure en cours. Le tracé reste donc cohérent avec le cœur animé, et l'étiquette \og ECG simulé\fg{} évite toute confusion. Un holter réel qui n'est pas branché en USB n'affiche aucun tracé, mais un message qui l'explique.
-
-\paragraph{Accès.} Le lecteur n'est pas joignable depuis le réseau. C'est Node-RED qui l'interroge, après avoir vérifié la session et le droit sur le patient : seuls le médecin de ce patient, le patient lui-même et l'administrateur voient l'ECG.
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -795,15 +788,13 @@ La Table~\ref{tab:securite} résume les mesures de sécurité du cahier des char
 
 \paragraph{Mots de passe.} scrypt est une fonction de dérivation de clé volontairement coûteuse en calcul et en mémoire, ce qui ralentit une attaque par force brute~\cite{Percival2016, OWASPPassword}. Le sel unique empêche de comparer d'un coup les hachages de plusieurs comptes. La comparaison à temps constant ne révèle pas, par sa durée, à partir de quel octet le hachage diffère.
 
-\paragraph{Essais de connexion.} Dans une première version, cinq échecs bloquaient le compte pendant 5~min. Ce choix avait deux défauts : n'importe qui pouvait empêcher un médecin de se connecter, et le blocage révélait qu'un compte existait. Les échecs sont maintenant comptés par compte \emph{et} par adresse : l'appareil qui se trompe cinq fois est bloqué 5~min, et le médecin se connecte normalement depuis le sien. Une seconde limite, de vingt échecs par adresse, arrête celui qui essaie beaucoup de comptes. Un compte inexistant est compté de la même façon, donc la réponse ne révèle rien. L'essai est inscrit en base avant la vérification du mot de passe, en une seule requête SQL : douze essais envoyés en même temps n'en font examiner que cinq. L'adresse vient de l'en-tête \texttt{X-Forwarded-For}, que Caddy réécrit : un client ne peut pas en inventer une. Un blocage est signalé au médecin sur Telegram, avec l'adresse mais sans l'identifiant tapé : un inconnu pourrait y écrire ce qu'il veut. Ces messages sont limités à quatre par quart d'heure, pour qu'une attaque ne noie pas les alertes médicales.
+\paragraph{Essais de connexion.} Dans une première version, cinq échecs bloquaient le compte pendant 5~min : n'importe qui pouvait donc empêcher un médecin de se connecter, et le blocage révélait qu'un compte existait. Les échecs sont maintenant comptés par compte \emph{et} par adresse : seul l'appareil qui se trompe est bloqué. Une seconde limite, de vingt échecs par adresse, arrête celui qui essaie beaucoup de comptes, et un compte inexistant répond de la même façon. L'essai est inscrit en base avant la vérification du mot de passe : douze essais envoyés en même temps n'en font examiner que cinq. L'adresse vient d'un en-tête que Caddy réécrit : un client ne peut pas en inventer une. Un blocage est signalé au médecin sur Telegram.
 
 \paragraph{Sessions.} La session expire après 8~h d'inactivité, et la déconnexion la supprime côté serveur : un ancien cookie ne donne plus accès à rien~\cite{OWASPSession}. Le mot de passe provisoire d'un patient est affiché une seule fois au médecin. Seul son hachage est conservé, et la réponse qui le contient interdit la mise en cache. À la première connexion, le patient doit le remplacer : le sous-flow \texttt{sf\_auth} refuse toute autre route avec une erreur 403, même si la page est contournée.
 
 \paragraph{Politique de contenu.} L'affichage par \texttt{textContent} empêche déjà d'injecter du code. L'en-tête \texttt{Content-Security-Policy} ajoute une seconde barrière dans le navigateur : seuls s'exécutent les scripts dont l'empreinte SHA-256 est annoncée, et la page ne peut contacter que ce serveur. L'empreinte est calculée à l'envoi de la page, donc rien n'est à tenir à jour. Dans Chrome, un script ajouté à la main dans les pages a bien été refusé.
 
-\paragraph{Secrets.} Aucun secret n'est versionné : clé du holter dans un fichier ignoré par Git, clé d'API TTN, jeton du bot Telegram et mots de passe dans le fichier \texttt{.env} du déploiement (Section~\ref{sec:Deploiement}). La base de données reste sur la machine, même avec des patients fictifs ; seules ses copies chiffrées en sortent.
-
-\paragraph{HTTPS.} Sans chiffrement, le mot de passe et le cookie de session circuleraient en clair sur le réseau local. Caddy termine désormais la connexion HTTPS et redirige vers \texttt{https://} toute requête arrivée en clair. Il ajoute l'en-tête \texttt{X-Forwarded-Proto}, grâce auquel Node-RED pose le cookie avec l'attribut \texttt{Secure} : le navigateur ne le renverra jamais sur une connexion non chiffrée.
+\paragraph{HTTPS.} Caddy chiffre les échanges et redirige vers \texttt{https://} toute requête arrivée en clair. Node-RED pose alors le cookie avec l'attribut \texttt{Secure} : le navigateur ne le renverra jamais sur une connexion non chiffrée.
 
 
 
@@ -852,7 +843,9 @@ Un script de recette (\texttt{tests/recette.js}) interroge le serveur comme le f
 	\label{tab:recette}
 \end{table}
 
-La recette a réussi tous ses tests en local, puis dans le conteneur après la migration de la base, et en HTTPS à travers Caddy. Sa version actuelle a réussi ses 90 tests en HTTPS, en mode rapide, qui saute l'attente d'une nouvelle mesure ; les essais depuis plusieurs adresses ne s'y simulent pas, puisque Caddy refuse les adresses inventées. L'image 32~bits du Raspberry Pi a réussi les 94 tests, en émulation sur le PC, lecture de l'ECG comprise : le signal y était produit par un programme qui imite la carte. Dans cette émulation, 24~h d'ECG sont relues en 0,94~s. La restauration d'une sauvegarde a été essayée à part : la base obtenue est intacte, et une mauvaise phrase secrète, un octet modifié ou un fichier coupé sont refusés. Le bot a son propre script (\texttt{tests/telegram.js}, 17~tests réussis) : un faux serveur Telegram reçoit les messages et simule les clics, y compris ceux d'une discussion étrangère. \aCompleter{essai du bouton et de \texttt{/statut} avec le vrai Telegram} Un faux port série a aussi servi à vérifier les cas difficiles : mesures perdues, carte redémarrée, câble débranché. \aCompleter{essai de l'interface locale avec le holter branché sur le Raspberry Pi} Sur le Pi lui-même, la page de connexion répond en 0,07~s environ à travers HTTPS. La Table~\ref{tab:performances} donne les performances mesurées sur le PC.
+Avec l'image 32~bits du Raspberry Pi, en émulation sur le PC, les 94~tests réussissent. À travers Caddy, en HTTPS, les 90~tests du mode rapide réussissent aussi ; ce mode saute l'attente d'une nouvelle mesure, et les essais depuis plusieurs adresses sont impossibles à simuler, puisque Caddy refuse les adresses inventées. Dans les deux cas, l'ECG était produit par un programme qui imite la carte.
+
+Trois essais complètent la recette. Le bot a son propre script (\texttt{tests/telegram.js}, 17~tests réussis) : un faux serveur Telegram reçoit les messages et simule les clics, y compris ceux d'une discussion étrangère. Un faux port série vérifie les cas difficiles : mesures perdues, carte redémarrée, câble débranché. Enfin, une sauvegarde a été restaurée : la base est intacte, et une mauvaise phrase secrète ou un fichier modifié sont refusés. Il reste à refaire les deux premiers essais avec le vrai service Telegram et avec le holter branché sur le Raspberry Pi. Sur le Pi lui-même, la page de connexion répond en 0,07~s environ à travers HTTPS. La Table~\ref{tab:performances} donne les performances mesurées sur le PC.
 
 \begin{table}[htb!]
 	\centering
@@ -949,7 +942,7 @@ L'écart de $-0{,}5$~BPM vient de l'arrondi : le programme garde la partie enti�
 
 \paragraph{Liaison radio.} Aucune valeur de RSSI ou de SNR du holter réel n'est présentée ici : les mesures radio enregistrées dans la base viennent des messages de test et des patients virtuels. Le 15~décembre, la carte n'a pas pu rejoindre le réseau (encadré de la Section~\ref{sec:TTN}). Leur enregistrement et leur affichage sont vérifiés par la recette.
 
-\paragraph{Seuils à distance.} Pour la même raison, le délai entre \og envoyé\fg{} et \og appliqué\fg{} n'a pas été mesuré sur le holter réel. La théorie donne au plus deux périodes d'envoi, soit 2~min en démonstration : le downlink suit le prochain uplink, et l'accusé arrive avec l'uplink suivant.
+\paragraph{Seuils à distance.} Pour la même raison, le délai entre \og envoyé\fg{} et \og appliqué\fg{} n'a pas été mesuré sur le holter réel. En théorie, il est d'au plus deux périodes d'envoi, soit 2~min en démonstration (Section~\ref{sec:TTN}).
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -1024,7 +1017,7 @@ La Table~\ref{tab:conformite} reprend chaque fonctionnalité obligatoire du suje
 \label{sec:Organisation}
 Le projet a avancé par étapes, chacune terminée par un critère vérifiable : la base, l'ingestion, les alertes, l'authentification, l'API, la page médecin, les seuils à distance, puis la page patient et la recette. Le code (programme Arduino, flows Node-RED, pages, tests et documentation) est versionné avec Git. Chaque modification est suivie d'une vérification : compilation du programme, contrôle de \texttt{flows.json} (identifiants uniques, liens valides) et recette. Les diagrammes de ce rapport sont produits par un script versionné.
 
-\paragraph{Outils d'intelligence artificielle.} Un assistant de programmation fondé sur l'IA, Claude Code~\cite{ClaudeCode}, a été utilisé pendant le projet : proposition et relecture de code, scripts de vérification et aide à la rédaction de la documentation et de ce rapport. Les choix de conception, les tests sur le banc et la validation des résultats relèvent de l'auteur. \aCompleter{vérifier que cet usage est autorisé par les règles de l'UCE et ajuster ce paragraphe}
+\paragraph{Outils d'intelligence artificielle.} Un assistant de programmation fondé sur l'IA, Claude Code~\cite{ClaudeCode}, a été utilisé pendant le projet : proposition et relecture de code, scripts de vérification et aide à la rédaction de la documentation et de ce rapport. Les choix de conception, les tests sur le banc et la validation des résultats relèvent de l'auteur.
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -1084,9 +1077,10 @@ Le dépôt \href{\depot}{\texttt{github.com/SAE106-CARRE/holter-connecte}} conti
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\clearpage
 \section{Pannes rencontrées et solutions}
 \label{sec:Pannes}
-\begin{table}[htb!]
+\begin{table}[H]
 	\centering
 	\small
 	\renewcommand{\arraystretch}{1.3}
@@ -1107,5 +1101,18 @@ Le dépôt \href{\depot}{\texttt{github.com/SAE106-CARRE/holter-connecte}} conti
 	\caption[Pannes et solutions]{Pannes rencontrées ou prévues, avec leur cause et leur solution.}
 	\label{tab:pannes}
 \end{table}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Vue en trois dimensions}
+\label{sec:Vue3D}
+Cette vue vient d'une page interactive du dépôt, \texttt{docs/schema-3d/index.html}, qui explique chaque étape.
+
+\begin{figure}[H]
+	\centering
+	\adjustbox{trim={0} {.15\height} {.247\width} {0},clip,width=.85\linewidth}{\includegraphics{images/vue-3d.png}}
+	\caption[Vue 3D de l'architecture]{Vue en trois dimensions de la chaîne : signal ECG analogique (vert), ECG complet par USB vers l'interface locale (bleu clair), résumé montant (rouge), seuils descendants (orange), pages et Telegram (violet). L'interface locale est dessinée à part, mais elle tourne sur le même Raspberry Pi que le serveur.}
+	\label{fig:vue3d}
+\end{figure}
 
 \end{document}
