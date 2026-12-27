@@ -813,7 +813,12 @@ Chaque patient suit un scénario : rythme stable, tachycardie, bradycardie autou
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Tests et résultats}
 \label{sec:Tests}
-Les tests couvrent trois niveaux : le serveur et ses droits d'accès, par une recette automatique (Section~\ref{sec:Recette}) ; la logique d'alarme, par simulation (Section~\ref{sec:TestsAlarmes}) ; et la chaîne réelle, avec la carte, le simulateur et la radio (Section~\ref{sec:MesuresBanc}).
+Les tests couvrent trois niveaux :
+\begin{itemize}
+	\item \textbf{Tests unitaires} : une règle seule, sans le reste du système. La logique d'alarme est vérifiée par simulation (Section~\ref{sec:TestsAlarmes}), le détecteur sur des ECG enregistrés (Section~\ref{sec:MesuresBanc}).
+	\item \textbf{Tests d'intégration} : le serveur, sa base et ses droits d'accès ensemble, par une recette automatique (Section~\ref{sec:Recette}).
+	\item \textbf{Tests de validation} : la chaîne réelle, avec la carte, le simulateur, la radio et Telegram (Section~\ref{sec:MesuresBanc}), puis la conformité au sujet (Section~\ref{sec:Conformite}).
+\end{itemize}
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

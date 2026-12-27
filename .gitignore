@@ -20,6 +20,9 @@ Modèle_de_rapport*/
 sauvegardes/*
 !sauvegardes/.gitkeep
 
+# Vidéos de démonstration : remises à part (trop lourdes pour Git)
+*.mp4
+
 # Divers
 node_modules/
 tests/recette-resultats.md

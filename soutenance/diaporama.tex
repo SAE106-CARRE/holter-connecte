@@ -255,7 +255,7 @@
 \section{6 · Tests et résultats}
 \begin{frame}{La chaîne fonctionne, avec une limite connue}
 \begin{page}
-\foreach \x/\y/\c/\i/\t/\s in {6/54/bleu/broadcast-tower/68 sur 70/{messages LoRa reçus en 69 min},6/38.5/vert/usb/{99 970}/{mesures d'ECG, aucune perdue},6/23/rouge/check-double/94 sur 94/{tests automatiques du serveur},6/7.5/ambre/telegram-plane/17 sur 17/{tests du bot, Telegram simulé}}{\fill[\c!9,rounded corners=4pt] (\x,\y) rectangle ++(60,14);\node[text=\c,font=\LARGE] at (\x+8,\y+7) {\faIcon{\i}};\node[anchor=west,align=left,font=\scriptsize] at (\x+15,\y+7) {{\Large\textbf{\t}}\\[.3mm]\s};}
+\foreach \x/\y/\c/\i/\t/\s in {6/54/bleu/broadcast-tower/68 sur 70/{messages LoRa reçus en 69 min},6/38.5/vert/usb/{99 970}/{mesures d'ECG, aucune perdue},6/23/rouge/check-double/94 sur 94/{tests d'intégration du serveur},6/7.5/ambre/telegram-plane/17 sur 17/{tests du bot, Telegram simulé}}{\fill[\c!9,rounded corners=4pt] (\x,\y) rectangle ++(60,14);\node[text=\c,font=\LARGE] at (\x+8,\y+7) {\faIcon{\i}};\node[anchor=west,align=left,font=\scriptsize] at (\x+15,\y+7) {{\Large\textbf{\t}}\\[.3mm]\s};}
 \node[titre] at (73,69) {Fréquence cardiaque affichée par la carte (BPM)};
 \foreach \y/\n/\a/\m/\t/\c in {58/Normal/78/77.5/{77,5}/vert,47/Tachycardie/120/119.4/{119,4}/vert,36/Flutter/132/131.5/{131,5}/vert,25/Rythme lent/36/53.9/{53,9}/rouge}{\node[anchor=west,font=\footnotesize\bfseries] at (73,\y+3.6) {\n};\fill[fond] (95,\y) rectangle ++(48,7);\fill[\c!80] (95,\y+1) rectangle ++(\m*.35,5);\draw[encre,line width=1.4pt] (95+\a*.35,\y-.6)--++(0,8.2);\node[anchor=west,font=\footnotesize\bfseries,text=\c] at (143.5,\y+3.5) {\t};}
 \draw[encre,line width=1.4pt] (74,18)--++(0,4);\node[anchor=west,font=\scriptsize] at (75,20) {valeur attendue};
