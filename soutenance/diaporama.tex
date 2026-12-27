@@ -305,13 +305,13 @@ else if (m.niveau === 2) type = 'alerte';
 \toprule
 \textbf{Rythme rejoué} & \textbf{Attendu} & \textbf{Calculé} & \textbf{Carte}\\
 \midrule
-Normal & 78 & 77,5 & --\\
-Tachycardie & 120 & 119,5 & --\\
+Normal & 78 & 77,5 & \textbf{77,5}\\
+Tachycardie & 120 & 119,5 & \textbf{119,4}\\
 Flutter & 132 & 131,5 & \textbf{131,5}\\
-\rowcolor{frouge}Idioventriculaire & 36 & \textbf{54} & --\\
+\rowcolor{frouge}Idioventriculaire & 36 & 54 & \textbf{53,9}\\
 \bottomrule
 \end{tabular}\par\smallskip
-{\scriptsize\color{doux}En BPM. Calculé : même détecteur, exécuté sur PC. Carte : mesure du 15 décembre.}
+{\scriptsize\color{doux}En BPM. Calculé : même détecteur, exécuté sur PC. Carte : mesuré le 27 décembre.\\ECG par USB : 99~970 mesures, aucune perdue. LoRa : 68 trames reçues sur 70.}
 \end{column}
 \begin{column}{.5\textwidth}
 \footnotesize\textbf{Une onde T haute compte pour un battement}\par
@@ -329,7 +329,7 @@ Conséquence : 54 BPM affichés au lieu de 36, donc \alert{\textbf{aucune alarme
 
 % ------------------------------------------------------------------ 12
 \section{7 · Bilan}
-\begin{frame}{Le sujet est couvert, trois essais restent à faire}
+\begin{frame}{Le sujet est couvert et mesuré sur le matériel}
 \begin{columns}[T]
 \begin{column}{.46\textwidth}
 \small\textbf{Conformité au sujet}\par\smallskip
@@ -344,17 +344,21 @@ $\sim$ & AD8232 remplacé par le simulateur\\
 Plusieurs patients, trois rôles, alertes Telegram, exports CSV et PDF, Docker, HTTPS.
 \end{column}
 \begin{column}{.5\textwidth}
-\small\textbf{Reste à vérifier avec la carte}
+\footnotesize\textbf{Mesuré avec la carte}
 \begin{itemize}
-\item Activation LoRaWAN : échec radio au dernier essai
+\item LoRaWAN : 68 trames reçues sur 70
+\item Alerte reçue sur Telegram
+\end{itemize}\smallskip
+\textbf{Reste à vérifier}
+\begin{itemize}
 \item Délai réel d'application des seuils
-\item ECG par USB sur une longue durée
+\item ECG par USB sur le Raspberry Pi
 \end{itemize}\smallskip
 \textbf{Suites}
 \begin{itemize}
-\item Détecteur : utiliser la pente du signal, puis valider sur la base MIT-BIH
+\item Détecteur : pente du signal
 \item Capteur AD8232 et vraies électrodes
-\item Second facteur de connexion, autonomie
+\item Second facteur, autonomie
 \end{itemize}
 \end{column}
 \end{columns}
@@ -408,7 +412,7 @@ Temps d'antenne par jour pour une trame de 19 octets (6 utiles et 13 d'en-tête)
 \begin{frame}{Secours G · Le câblage du banc}
 \centering\includegraphics[width=\textwidth,height=.76\textheight,keepaspectratio]{images/12-cablage.pdf}
 \end{frame}
-\begin{frame}{Secours H · Pourquoi le holter ne rejoint plus le réseau}
+\begin{frame}{Secours H · Deux pannes de connexion, et comment les séparer}
 \small
 \begin{columns}[T]
 \begin{column}{.48\textwidth}
@@ -418,11 +422,11 @@ La clé d'API de l'application avait été copiée à la place de l'AppKey (32 c
 Depuis, la carte affiche la \emph{longueur} des clés au démarrage : \texttt{K,16,32}.
 \end{column}
 \begin{column}{.48\textwidth}
-\textbf{Panne 2 : la radio (ouverte)}\par\smallskip
+\textbf{Panne 2 : la radio (passagère)}\par\smallskip
 Carte : \texttt{denied}\par
 TTN : \emph{Accept join-request}, puis \emph{Forward join-accept message}\par\smallskip
 Les clés sont donc bonnes, mais la réponse n'atteint pas la carte.\par\smallskip
-À essayer : antenne, distance à la passerelle, autre passerelle.
+La carte réessaie seule. Quelques minutes plus tard, elle a rejoint le réseau et émis pendant 69~min.
 \end{column}
 \end{columns}\bigskip
 \textbf{Méthode :} lire en même temps le moniteur série et la console de TTN sépare une panne de clé d'une panne radio.

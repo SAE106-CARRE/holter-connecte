@@ -1,0 +1,30 @@
+Mesures du 27/12/2026 à 16:30, holter réel et PicoECG-Sim
+
+1. NSR-100m-0
+   BPM : moyenne 77.5, de 77 à 79 (78 battements)
+   Alarmes : 11 s : A,0,N,78
+   ECG : 19990 mesures reçues, 0 perdues, 250.0 par seconde
+   Radio : no_free_ch x8
+2. SVTA-207m-0
+   BPM : moyenne 119.4, de 118 à 122 (150 battements)
+   Alarmes : 11 s : A,1,H,119 ; 61 s : A,2,H,119
+   ECG : 23745 mesures reçues, 0 perdues, 250.0 par seconde
+   Radio : demande d'activation refusée ou sans réponse x3, no_free_ch x5
+3. NSR-100m-0
+   BPM : moyenne 77.5, de 77 à 79 (58 battements)
+   Alarmes : 12 s : A,0,N,79
+   ECG : 16245 mesures reçues, 0 perdues, 250.0 par seconde
+   Radio : no_free_ch x6
+4. IVR-207m-0
+   BPM : moyenne 53.9, de 49 à 61 (54 battements)
+   Alarmes : aucun changement
+   ECG : 19995 mesures reçues, 0 perdues, 250.0 par seconde
+   Radio : demande d'activation refusée ou sans réponse x3, no_free_ch x3
+5. AFL-202m-1
+   BPM : moyenne 131.5, de 126 à 137 (132 battements)
+   Alarmes : 13 s : A,1,H,137 ; 63 s : A,2,H,137
+   ECG : 19995 mesures reçues, 0 perdues, 250.0 par seconde
+   Radio : no_free_ch x8
+
+ECG : 99 970 mesures reçues sur les cinq essais, aucune perdue.
+LoRaWAN : le holter n'a pas rejoint TTN pendant ces essais (pas de passerelle à portée connue) ; aucune ligne G (envoi).

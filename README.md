@@ -53,6 +53,8 @@ docker/                  Image Docker : Dockerfile, réglages de Node-RED, scrip
 recuperer-sauvegarde.cmd Copie sur le PC les sauvegardes chiffrées de la Raspberry Pi
 outils/                  restaurer-sauvegarde.js : déchiffre et contrôle une sauvegarde
 tests/recette.js         Recette automatique de l'API et des droits d'accès
+tests/banc-reel.py       Mesures sur la vraie carte : BPM, alarmes, ECG complet (pyserial)
+docs/mesures/            Relevés du matériel réel : LoRa du 15/12 (RSSI, SNR), banc du 27/12
 tests/telegram.js        Test du bot Telegram avec un faux serveur Telegram
 tests/banc-bpm.js        Précision du BPM : détecteur du holter rejoué sur les enregistrements du simulateur
 docs/cahier-des-charges.md   Cahier des charges de l'application (exigences C, M, P, A, D, T, S, N)
@@ -288,9 +290,9 @@ Le script vérifie la connexion, les sessions, les droits d'accès (un patient n
 - Le certificat HTTPS vient d'une autorité locale (Caddy) : chaque appareil doit lui faire confiance une fois. Avec un nom de domaine public, Caddy obtiendrait un certificat Let's Encrypt reconnu partout.
 - Le signal vient d'un simulateur ; il reste à valider la détection avec un vrai capteur AD8232.
 - Le détecteur compte parfois une onde T haute comme un battement (rythme idioventriculaire : 54 BPM au lieu de 36, voir `tests/banc-bpm.js`).
-- L'ECG par USB a été testé avec un signal simulé et un faux port série ; l'essai avec la carte branchée sur la Raspberry Pi reste à faire.
+- L'ECG par USB a été mesuré avec la vraie carte branchée sur le PC (99 970 mesures, aucune perdue, voir `docs/mesures/`) ; l'essai sur la Raspberry Pi et sur une longue durée reste à faire.
 - Sécurité, à améliorer : pas de second facteur, base et `.env` non chiffrés sur la carte SD, pas de durée de conservation des mesures ; le rythme cardiaque passe toujours par Telegram, avec un simple numéro de patient ; la politique de contenu autorise encore les styles écrits dans la page.
-- Le bot a été testé avec un faux serveur Telegram ; toute personne de la discussion Telegram peut prendre une alerte en charge, sous son nom Telegram.
+- Toute personne de la discussion Telegram peut prendre une alerte en charge, sous son nom Telegram.
 - Pistes : estimation de l'autonomie sur batterie, recette lancée à chaque modification (intégration continue).
 
 ## Diagrammes

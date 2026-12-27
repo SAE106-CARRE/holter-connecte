@@ -3,6 +3,7 @@
 // du détecteur du holter, et compare au nombre de pics R trouvés par une autre méthode. Aucun matériel nécessaire :
 // ce n'est PAS une mesure du holter réel, c'est la valeur à laquelle comparer son moniteur série.
 //   node tests\banc-bpm.js <dossier ecg-signals> [NSR/sig-NSR-100m-0 ...]
+//   node tests\banc-bpm.js <dossier ecg-signals> --tous     tous les enregistrements, par rythme (référence automatique, non contrôlée à l'œil)
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -46,9 +47,29 @@ function holter(s, duree) {
   return sortie;
 }
 
+const lire = nom => fs.readFileSync(path.join(DOSSIER, nom + '.csv'), 'utf8').trim().split(/\s+/).map(Number);
+
+if (noms[0] === '--tous') {
+  const total = { n: 0, juste: 0 };
+  for (const classe of fs.readdirSync(DOSSIER).filter(c => fs.statSync(path.join(DOSSIER, c)).isDirectory())) {
+    let n = 0, juste = 0;
+    for (const f of fs.readdirSync(path.join(DOSSIER, classe)).filter(f => f.endsWith('.csv'))) {
+      const s = lire(`${classe}/${f.slice(0, -4)}`);
+      const b = holter(s, 60000).filter(x => x.t > 30000).map(x => x.bpm);
+      const moy = b.length ? b.reduce((u, v) => u + v, 0) / b.length : 0;
+      n++;
+      if (Math.abs(moy - picsR(s).length * 60 * FE / s.length) <= 3) juste++;
+    }
+    console.log(`${classe.padEnd(10)} ${String(juste).padStart(4)} / ${n} à 3 BPM près`);
+    total.n += n; total.juste += juste;
+  }
+  console.log(`Total      ${total.juste} / ${total.n}`);
+  process.exit(0);
+}
+
 console.log('Enregistrement              attendu   détecteur (moyenne, min-max)   écart');
 for (const nom of noms) {
-  const s = fs.readFileSync(path.join(DOSSIER, nom + '.csv'), 'utf8').trim().split(/\s+/).map(Number);
+  const s = lire(nom);
   const attendu = picsR(s).length * 60 * FE / s.length;
   const b = holter(s, 100000).filter(x => x.t > 40000).map(x => x.bpm);         // 60 s, une fois le détecteur stabilisé
   const moy = b.reduce((u, v) => u + v, 0) / b.length;

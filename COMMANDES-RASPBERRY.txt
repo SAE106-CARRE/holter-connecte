@@ -151,6 +151,7 @@ sudo docker compose exec nodered node -e "new (require('node:sqlite').DatabaseSy
 # A faire UNE SEULE FOIS (une nouvelle phrase n'ouvre pas les anciennes copies).
 
 mkdir -p sauvegardes
+sudo chown 1000:1000 sauvegardes
 printf '\nSAUVEGARDE_MDP=%s\n' "$(openssl rand -hex 16)" >> .env
 grep SAUVEGARDE_MDP .env
 
@@ -174,6 +175,10 @@ ls -l sauvegardes
 
 # A voir : un fichier holter-AAAA-MM-JJ.db.chiffre.
 # Rien ? La raison est dans le journal de la page /admin.
+# "EACCES: permission denied" (aussi envoye sur Telegram) : le dossier
+# appartient a root. Corriger puis relancer :
+#   sudo chown 1000:1000 sauvegardes
+#   sudo docker compose restart nodered
 
 # ----- E. SUR LE PC, dans cmd : recuperer la sauvegarde -----
 

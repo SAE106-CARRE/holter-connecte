@@ -80,6 +80,7 @@
 \AtBeginDocument{\renewcommand*{\bibfont}{\small}\setlength{\bibitemsep}{2pt}}   % références sur une seule page
 \setcounter{tocdepth}{2}   % sommaire court : sections et sous-sections
 
+\providecommand{\ieme}{\textsuperscript{e}}
 \begin{document}
 
 \maketitle
@@ -423,7 +424,7 @@ Le simulateur rejoue 10~s en boucle : au raccord, un battement peut être coupé
 \begin{figure}[htb!]
 	\centering
 	\includegraphics[width=\linewidth]{images/12-cablage.pdf}
-	\caption[Câblage du banc]{Câblage du banc de test. Le holter est branché en USB sur le Raspberry Pi~2 pour l'interface locale ; il se branche sur le PC pour être programmé.}
+	\caption[Câblage du banc]{Câblage du banc de test. Le holter est branché en USB sur le Raspberry Pi~2 pour l'interface locale ; il se branche sur le PC pour être programmé. L'Annexe~\ref{sec:Banc3} montre le montage réel.}
 	\label{fig:cablage}
 \end{figure}
 
@@ -585,7 +586,7 @@ Un battement est compté au moment où le signal franchit le seuil vers le haut.
 
 \paragraph{Calcul du BPM.} La fréquence cardiaque est calculée sur les huit derniers intervalles RR au plus (Ligne~\ref{lne:rr} de l'Algorithme~\ref{alg:detection}). Par exemple, huit intervalles de 667~ms donnent $f = 60\,000 \times 8 / 5\,336 \approx 90$~BPM. Moyenner sur huit intervalles stabilise la valeur sans trop retarder la réaction : à 90~BPM, ces huit intervalles couvrent environ 5~s. 
 
-\paragraph{Mesurer pendant l'envoi.} Pendant un envoi LoRa, la bibliothèque attend 2 à 3~s, le temps des fenêtres de réception ; pendant l'activation OTAA, elle peut attendre bien plus. Dans la première version, l'ECG n'était plus lu pendant ce temps. Or la bibliothèque attend en lisant sans arrêt le port du module radio. Nous lui donnons donc un port à nous, une petite classe dérivée de \texttt{Stream}, qui prend une mesure de l'ECG à chaque lecture quand c'est l'heure. La détection et les alarmes continuent ainsi pendant l'envoi, et même avant que le holter ait rejoint le réseau.
+\paragraph{Mesurer pendant l'envoi.} Pendant un envoi LoRa, la bibliothèque attend 2 à 3~s, le temps des fenêtres de réception ; pendant l'activation OTAA, elle peut attendre bien plus. Dans la première version, l'ECG n'était plus lu pendant ce temps. Or la bibliothèque attend en lisant sans arrêt le port du module radio. Nous lui donnons donc un port à nous, une petite classe dérivée de \texttt{Stream}, qui prend une mesure de l'ECG à chaque lecture quand c'est l'heure. La détection et les alarmes continuent ainsi pendant l'envoi, et même avant que le holter ait rejoint le réseau. Un verrou empêche cette mesure de se relancer elle-même : une écriture USB que personne ne lit rappelle la même fonction, et aurait pu saturer la mémoire.
 
 \paragraph{ECG complet par USB.} Le Raspberry Pi envoie la lettre \texttt{E} pour demander l'ECG. La carte envoie alors 50~lignes par seconde, de la forme \texttt{E,1200,410,412,415,409,411} : le numéro de la première mesure, puis cinq mesures. Un saut dans la numérotation révèle une perte. Si le tampon USB est plein, la ligne est abandonnée : la détection ne doit jamais attendre le Raspberry Pi.
 
@@ -619,7 +620,7 @@ Un battement est compté au moment où le signal franchit le seuil vers le haut.
 
 \paragraph{Seuils à distance.} À la réception d'un downlink sur le port~10, le holter vérifie les seuils avec la même règle que le serveur : $30 \leq b_3 < b_1 < h_1 < h_3 \leq 220$. Un message invalide est refusé. Un jeu valide est appliqué aussitôt, puis écrit en EEPROM avec sa version. L'écriture n'a lieu que si la valeur change, pour ménager cette mémoire, dont le nombre d'écritures est limité. Un octet marqueur indique si l'EEPROM contient un réglage : au démarrage, la carte reprend ses derniers seuils, ou ceux d'usine si elle n'a jamais été réglée.
 
-\paragraph{Ressources.} Le programme compilé occupe 16~860~octets de mémoire programme (58~\%) et 1~140~octets de RAM (44~\%). Il reste donc de la marge pour des évolutions.
+\paragraph{Ressources.} Le programme compilé occupe 16~854~octets de mémoire programme (58~\%) et 1~141~octets de RAM (44~\%). Il reste donc de la marge pour des évolutions.
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -643,7 +644,7 @@ Le délai d'application découle de la classe A. Le downlink part juste après l
 \begin{retex}{Retour d'expérience : un holter qui ne rejoint plus le réseau}
 Après une reprogrammation, le holter lisait bien l'ECG et déclenchait ses alarmes, mais aucun message n'arrivait sur TTN. Le moniteur série indiquait \texttt{One or more keys are of invalid length}. La clé copiée dans le programme n'était pas l'\textit{AppKey} du holter (32 caractères hexadécimaux), mais la clé d'API de l'application (\texttt{NNSXS.\ldots}, 98 caractères) : la bibliothèque refuse alors de lancer l'activation. Le programme affiche désormais au démarrage la \emph{longueur} des clés (ligne \texttt{K,16,32}), jamais leur valeur : l'erreur se voit tout de suite.
 
-Une fois la bonne clé en place, la console de TTN montrait \og Accept join-request\fg{} puis \og Forward join-accept message\fg{} : les clés étaient bonnes, mais la réponse du réseau n'atteignait pas la carte, qui indiquait \texttt{denied}. Le problème est donc radio, et non de configuration ; il est en cours d'analyse. Lire à la fois le moniteur série et la console du réseau a permis de séparer les deux causes.
+Une fois la bonne clé en place, la console de TTN montrait \og Accept join-request\fg{} puis \og Forward join-accept message\fg{} : les clés étaient bonnes, mais la réponse du réseau n'atteignait pas la carte, qui indiquait \texttt{denied}. Le problème était donc radio, et non de configuration. La carte réessaie seule : quelques minutes plus tard, l'activation a réussi, et le holter a émis pendant plus d'une heure (Section~\ref{sec:MesuresBanc}). Lire à la fois le moniteur série et la console du réseau a permis de séparer les deux causes.
 \end{retex}
 
 
@@ -812,7 +813,7 @@ Chaque patient suit un scénario : rythme stable, tachycardie, bradycardie autou
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Tests et résultats}
 \label{sec:Tests}
-Les tests couvrent trois niveaux : le serveur et ses droits d'accès, par une recette automatique (Section~\ref{sec:Recette}) ; la logique d'alarme, par simulation (Section~\ref{sec:TestsAlarmes}) ; et la détection des battements sur les enregistrements du simulateur (Section~\ref{sec:MesuresBanc}).
+Les tests couvrent trois niveaux : le serveur et ses droits d'accès, par une recette automatique (Section~\ref{sec:Recette}) ; la logique d'alarme, par simulation (Section~\ref{sec:TestsAlarmes}) ; et la chaîne réelle, avec la carte, le simulateur et la radio (Section~\ref{sec:MesuresBanc}).
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -846,7 +847,7 @@ Un script de recette (\texttt{tests/recette.js}) interroge le serveur comme le f
 
 Avec l'image 32~bits du Raspberry Pi, en émulation sur le PC, les 94~tests réussissent. À travers Caddy, en HTTPS, les 90~tests du mode rapide réussissent aussi ; ce mode saute l'attente d'une nouvelle mesure, et les essais depuis plusieurs adresses sont impossibles à simuler, puisque Caddy refuse les adresses inventées. Dans les deux cas, l'ECG était produit par un programme qui imite la carte.
 
-Trois essais complètent la recette. Le bot a son propre script (\texttt{tests/telegram.js}, 17~tests réussis) : un faux serveur Telegram reçoit les messages et simule les clics, y compris ceux d'une discussion étrangère. Un faux port série vérifie les cas difficiles : mesures perdues, carte redémarrée, câble débranché. Enfin, une sauvegarde a été restaurée : la base est intacte, et une mauvaise phrase secrète ou un fichier modifié sont refusés. Il reste à refaire les deux premiers essais avec le vrai service Telegram et avec le holter branché sur le Raspberry Pi. Sur le Pi lui-même, la page de connexion répond en 0,07~s environ à travers HTTPS. La Table~\ref{tab:performances} donne les performances mesurées sur le PC.
+Trois essais complètent la recette. Le bot a son propre script (\texttt{tests/telegram.js}, 17~tests réussis) : un faux serveur Telegram reçoit les messages et simule les clics, y compris ceux d'une discussion étrangère. Un faux port série vérifie les cas difficiles : mesures perdues, carte redémarrée, câble débranché. Enfin, une sauvegarde a été restaurée : la base est intacte, et une mauvaise phrase secrète ou un fichier modifié sont refusés. Avec le vrai service Telegram, la prise en charge d'une alerte et la commande \texttt{/statut} fonctionnent aussi (Annexe~\ref{sec:Captures}). Sur le Pi lui-même, la page de connexion répond en 0,07~s environ à travers HTTPS. La Table~\ref{tab:performances} donne les performances mesurées sur le PC.
 
 \begin{table}[htb!]
 	\centering
@@ -879,7 +880,7 @@ Trois essais complètent la recette. Le bot a son propre script (\texttt{tests/t
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \subsection{Validation des alarmes}
 \label{sec:TestsAlarmes}
-La logique d'alarme du holter a été testée par simulation, sur le texte même de la fonction du programme Arduino, exécuté avec des BPM choisis. Les dix scénarios de la Table~\ref{tab:scenarios} donnent tous le résultat attendu.
+La logique d'alarme du holter a été testée par simulation, sur le texte même de la fonction du programme Arduino, exécuté avec des BPM choisis. Les dix scénarios de la Table~\ref{tab:scenarios} donnent tous le résultat attendu. La carte réelle confirme les cas principaux : avec la tachycardie \texttt{SVTA-207m-0}, elle passe en vigilance 11~s après le lancement et en alerte à 61~s ; avec le rythme normal \texttt{NSR-100m-0}, elle revient à la normale en 12~s.
 
 \begin{table}[htb!]
 	\centering
@@ -913,37 +914,39 @@ L'effet de l'hystérésis a aussi été mesuré sur les patients virtuels. Sur u
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\subsection{Mesures sur le banc}
+\subsection{Mesures sur le matériel réel}
 \label{sec:MesuresBanc}
+Un script (\texttt{tests/banc-reel.py}) charge chaque enregistrement dans le simulateur, puis lit ce que répond la carte. Les relevés sont dans \texttt{docs/mesures}.
 
-\paragraph{Fréquence cardiaque.} La Table~\ref{tab:bpm} compare trois valeurs. Le BPM \emph{attendu} vient du nombre de pics R de l'enregistrement, repérés par une autre méthode que celle du holter et contrôlés à l'œil. Le BPM \emph{calculé} vient d'une copie du détecteur du holter, exécutée sur PC avec l'enregistrement rejoué en boucle (\texttt{tests/banc-bpm.js}). Le BPM \emph{mesuré} est celui que la carte a affiché sur son moniteur série. Les trois premiers enregistrements sont les premiers de leur classe.
+\paragraph{Fréquence cardiaque.} La Table~\ref{tab:bpm} compare trois valeurs. Le BPM \emph{attendu} vient du nombre de pics R de l'enregistrement, repérés par une autre méthode que celle du holter et contrôlés à l'œil. Le BPM \emph{calculé} vient d'une copie du détecteur, exécutée sur PC (\texttt{tests/banc-bpm.js}). Le BPM \emph{mesuré} est la moyenne affichée par la carte pendant une minute environ, le 27~décembre.
 
 \begin{table}[htb!]
 	\centering
 	\renewcommand{\arraystretch}{1.2}
-	% Colonne « Mesuré » : remplacer un tiret par la moyenne des lignes « B,... » du moniteur série quand l'enregistrement aura été rejoué sur la carte.
 	\begin{tabular}{l l r r r r}
 		\toprule
-		 & & \textbf{Attendu} & \textbf{Calculé} & & \textbf{Mesuré} \\
-		\textbf{Enregistrement} & \textbf{Rythme} & (pics R) & (sur PC) & \textbf{Écart} & (carte) \\
+		 & & \textbf{Attendu} & \textbf{Calculé} & \textbf{Mesuré} & \\
+		\textbf{Enregistrement} & \textbf{Rythme} & (pics R) & (sur PC) & (carte) & \textbf{Écart} \\
 		\midrule
-		\texttt{NSR-100m-0} & Sinusal normal & 78 & 77,5 & \textcolor{nvNormal}{$-0{,}5$} & -- \\
-		\texttt{SVTA-207m-0} & Tachycardie supraventriculaire & 120 & 119,5 & \textcolor{nvNormal}{$-0{,}5$} & -- \\
-		\texttt{IVR-207m-0} & Idioventriculaire (lent) & 36 & 54,0 & \textcolor{nvCritique}{$+18$} & -- \\
-		\texttt{AFL-202m-1} & Flutter auriculaire & 132 & 131,5 & \textcolor{nvNormal}{$-0{,}5$} & \textbf{131,5} \\
+		\texttt{NSR-100m-0} & Sinusal normal & 78 & 77,5 & \textbf{77,5} & \textcolor{nvNormal}{$-0{,}5$} \\
+		\texttt{SVTA-207m-0} & Tachycardie supraventriculaire & 120 & 119,5 & \textbf{119,4} & \textcolor{nvNormal}{$-0{,}6$} \\
+		\texttt{AFL-202m-1} & Flutter auriculaire & 132 & 131,5 & \textbf{131,5} & \textcolor{nvNormal}{$-0{,}5$} \\
+		\texttt{IVR-207m-0} & Idioventriculaire (lent) & 36 & 54,0 & \textbf{53,9} & \textcolor{nvCritique}{$+17{,}9$} \\
 		\bottomrule
 	\end{tabular}
-	\caption[Précision du BPM]{Fréquence cardiaque, en BPM, pour quatre enregistrements du simulateur. L'écart compare la valeur calculée à la valeur attendue ; un tiret signale un enregistrement qui n'a pas été rejoué sur la carte.}
+	\caption[Précision du BPM]{Fréquence cardiaque, en BPM, pour quatre enregistrements du simulateur. L'écart compare la valeur mesurée sur la carte à la valeur attendue.}
 	\label{tab:bpm}
 \end{table}
 
-La mesure sur la carte date du 15~décembre. L'enregistrement rejoué ce jour-là n'avait pas été noté : nous l'avons retrouvé en comparant les 55~BPM successifs affichés par la carte à ceux que donne la copie du détecteur sur les 1~000 enregistrements du simulateur. Un seul donne presque la même suite, à 0,6~BPM près en moyenne. La carte a donc le même comportement que la copie, entre 126 et 137~BPM.
+La carte et sa copie sur PC donnent la même valeur, à 0,1~BPM près. L'écart d'environ $-0{,}5$~BPM vient de l'arrondi : le programme garde la partie entière du BPM. L'enregistrement idioventriculaire montre en revanche une vraie faiblesse. Certaines ondes~T y sont aussi hautes que les pics~R, et arrivent plus de 250~ms après eux : le détecteur les compte comme des battements. Il affiche 54~BPM au lieu de 36, donc aucune alarme là où le niveau critique était attendu.
 
-L'écart de $-0{,}5$~BPM vient de l'arrondi : le programme garde la partie entière du BPM. L'enregistrement idioventriculaire montre en revanche une vraie faiblesse. Certaines ondes~T y sont aussi hautes que les pics~R, et arrivent plus de 250~ms après eux : le détecteur les compte comme des battements. Il affiche alors 54~BPM au lieu de 36, donc aucune alarme là où le niveau critique était attendu. C'est la limite principale du détecteur (Section~\ref{sec:Limites}).
+Cette concordance permet d'utiliser la copie à plus grande échelle. Sur les 1~000~enregistrements du simulateur, elle donne la bonne fréquence, à 3~BPM près, dans 751~cas (Annexe~\ref{sec:Releves}). C'est la limite principale du prototype (Section~\ref{sec:Limites}).
 
-\paragraph{Liaison radio.} Aucune valeur de RSSI ou de SNR du holter réel n'est présentée ici : les mesures radio enregistrées dans la base viennent des messages de test et des patients virtuels. Le 15~décembre, la carte n'a pas pu rejoindre le réseau (encadré de la Section~\ref{sec:TTN}). Leur enregistrement et leur affichage sont vérifiés par la recette.
+\paragraph{ECG complet par USB.} Pendant ces essais, la carte a transmis 99~970~mesures, à 250,0~mesures par seconde, sans en perdre une seule. La radio essayait pourtant de rejoindre le réseau : la mesure pendant l'envoi (Section~\ref{sec:Firmware}) fonctionne.
 
-\paragraph{Seuils à distance.} Pour la même raison, le délai entre \og envoyé\fg{} et \og appliqué\fg{} n'a pas été mesuré sur le holter réel. En théorie, il est d'au plus deux périodes d'envoi, soit 2~min en démonstration (Section~\ref{sec:TTN}).
+\paragraph{Liaison radio.} Le 15~décembre, le holter a émis une trame par minute de 17~h~47 à 18~h~56. Le serveur a reçu 68~trames sur 70, soit 97~\%, en SF7. Le RSSI va de $-85$ à $-54$~dBm ($-64{,}5$ en moyenne) et le SNR de 6,75 à 12,5~dB (9,1 en moyenne) : la liaison était très bonne. Le holter rejouait un flutter à 131~BPM ; l'alerte est arrivée sur Telegram dans la minute où il est passé au niveau~2. Toute la chaîne, de la carte au téléphone, a donc fonctionné. Les relevés et les messages sont dans les Annexes~\ref{sec:Releves} et~\ref{sec:Captures}.
+
+\paragraph{Seuils à distance.} Le délai entre \og envoyé\fg{} et \og appliqué\fg{} n'a pas été mesuré sur le holter réel. En théorie, il est d'au plus deux périodes d'envoi, soit 2~min en démonstration (Section~\ref{sec:TTN}).
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -965,12 +968,12 @@ La Table~\ref{tab:conformite} reprend chaque fonctionnalité obligatoire du suje
 		\toprule
 		\textbf{Interface} & \textbf{Fonctionnalité demandée} & & \textbf{État} \\
 		\midrule
-		\rowcolor{fondVert} & Fréquence cardiaque issue de TTN & \oui & Réalisé \\
+		\rowcolor{fondVert} & Fréquence cardiaque issue de TTN & \oui & Réalisé, mesuré \\
 		\rowcolor{fondVert} & Historique entre un début et une fin horodatés & \oui & Réalisé \\
-		\rowcolor{fondVert} & RSSI et SNR de la liaison LoRa & \oui & Réalisé \\
+		\rowcolor{fondVert} & RSSI et SNR de la liaison LoRa & \oui & Réalisé, mesuré \\
 		\rowcolor{fondVert}\multirow{-4}{*}{\textbf{Distante}} & Réglage des seuils à distance & \oui & Réalisé, avec accusé \\
 		\midrule
-		\rowcolor{fondVert} & Mesures issues directement de l'ECG & \oui & Réalisé \\
+		\rowcolor{fondVert} & Mesures issues directement de l'ECG & \oui & Réalisé, mesuré \\
 		\rowcolor{fondVert} & Tracé de l'ECG en direct & \oui & Réalisé \\
 		\rowcolor{fondVert} & Historique sur une période réglable & \oui & Réalisé \\
 		\rowcolor{fondVert} & Tracé de l'ECG enregistré & \oui & Réalisé \\
@@ -989,9 +992,9 @@ La Table~\ref{tab:conformite} reprend chaque fonctionnalité obligatoire du suje
 \subsection{Limites}
 \label{sec:Limites}
 \begin{itemize}
-	\item \textbf{Interface locale.} Elle a été testée avec un signal produit par un programme ; il reste à mesurer les pertes sur une longue durée avec la carte. L'ECG est affiché sans filtre, en volts lus par la carte et non en millivolts sur la peau.
-	\item \textbf{Détecteur.} Il peut compter une onde~T haute comme un battement et doubler une partie d'un rythme lent : une bradycardie grave peut alors passer inaperçue (Section~\ref{sec:MesuresBanc}). Allonger la période réfractaire ne suffit pas : à 400~ms, le même calcul donne encore 48~BPM au lieu de 36. La piste retenue est de tester la pente du signal, comme dans l'algorithme de Pan et Tompkins~\cite{Pan1985}.
-	\item \textbf{Liaison LoRaWAN.} L'activation du holter réel a échoué au dernier essai, faute de réponse radio reçue. La qualité de la liaison et le délai d'application des seuils restent à mesurer avec la carte.
+	\item \textbf{Interface locale.} La lecture de l'ECG de la carte est vérifiée sur PC, pendant environ 7~min. Il reste à l'essayer sur le Raspberry Pi et sur une longue durée. L'ECG est affiché sans filtre, en volts lus par la carte et non en millivolts sur la peau.
+	\item \textbf{Détecteur.} Il peut compter une onde~T haute comme un battement et doubler une partie d'un rythme lent : une bradycardie grave peut alors passer inaperçue (Section~\ref{sec:MesuresBanc}). Allonger la période réfractaire ne suffit pas : à 400~ms, le même calcul donne encore 48~BPM au lieu de 36. Comparer la pente d'un pic à celle des précédents aide peu : 787~enregistrements justes sur 1~000 au lieu de 751, et toujours 48~BPM sur ce cas. La piste retenue est de détecter sur la pente elle-même, et non sur la hauteur, comme Pan et Tompkins~\cite{Pan1985}.
+	\item \textbf{Liaison LoRaWAN.} Elle a été mesurée pendant 69~min, avec un signal fort et en SF7 seulement. La portée, les autres facteurs d'étalement et le délai d'application des seuils restent à mesurer.
 	\item \textbf{Signal simulé.} Le détecteur n'a été testé que sur un signal propre. Avec de vraies électrodes, le bruit du secteur (50~Hz), les mouvements et les électrodes décollées le mettront à l'épreuve. L'AD8232 signale une électrode décollée par deux broches, que le programme ne lit pas encore.
 	\item \textbf{Mode de démonstration.} Une trame par minute dépasse la limite de temps d'antenne de TTN si elle tourne toute la journée (Section~\ref{sec:BudgetAntenne}).
 	\item \textbf{Serveur.} Les conteneurs redémarrent seuls et les échanges sont chiffrés, mais le serveur tourne sur une seule machine : c'est un point de défaillance unique. La base est sauvegardée chaque nuit ; l'ECG complet, trop volumineux, ne l'est pas. Le certificat, signé par une autorité locale, doit être installé sur chaque appareil.
@@ -1030,7 +1033,7 @@ Le prototype réalisé relie un signal cardiaque au téléphone du médecin par 
 
 Le projet a surtout demandé de travailler avec les contraintes du réseau : un débit de quelques octets par minute, un temps d'antenne compté, et des messages descendants qui n'arrivent qu'après un envoi du holter. Le calcul du budget d'antenne a ainsi montré que le rythme d'une trame par minute ne convient qu'à la démonstration, et que la période d'envoi devrait dépendre de la qualité de la liaison.
 
-La principale suite du projet est la validation du détecteur sur de vrais signaux annotés, puis avec le capteur AD8232 et de vraies électrodes.
+Cette chaîne a fonctionné de bout en bout avec le matériel réel : 68~trames reçues en 69~minutes, jusqu'à l'alerte sur le téléphone. La principale suite du projet est la validation du détecteur sur de vrais signaux annotés, puis avec le capteur AD8232 et de vraies électrodes.
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -1066,7 +1069,9 @@ Le dépôt \href{\depot}{\texttt{github.com/SAE106-CARRE/holter-connecte}} conti
 		\texttt{docker-compose.yml}, \texttt{docker/} & Conteneurs, images 64 et 32~bits, HTTPS, démarrage \\
 		\texttt{.env.example} & Modèle commenté des réglages du serveur \\
 		\texttt{tests/recette.js} & Recette automatique (94~tests) \\
-		\texttt{tests/telegram.js}, \texttt{tests/banc-bpm.js} & Test du bot (17~tests) ; précision du BPM \\
+		\texttt{tests/telegram.js} & Test du bot (17~tests) \\
+		\texttt{tests/banc-bpm.js}, \texttt{banc-reel.py} & Précision du BPM : sur PC, puis sur la vraie carte \\
+		\texttt{docs/mesures/} & Relevés du matériel réel (LoRa, BPM, ECG) \\
 		\texttt{outils/}, \texttt{recuperer-sauvegarde.cmd} & Récupération et contrôle des sauvegardes chiffrées \\
 		\texttt{docs/} & Cahier des charges, diagrammes et leurs sources, schéma 3D \\
 		\texttt{rapport/}, \texttt{soutenance/} & Sources \LaTeX{} et PDF de ce dossier et du diaporama \\
@@ -1094,6 +1099,8 @@ Le dépôt \href{\depot}{\texttt{github.com/SAE106-CARRE/holter-connecte}} conti
 		\texttt{no\_free\_ch} & Temps d'antenne épuisé & Débrancher puis rebrancher la carte, attendre \\
 		Téléversement impossible & Port série déjà ouvert & Fermer le moniteur série et l'application du simulateur \\
 		\texttt{no matching manifest} sur le Raspberry Pi & Image 64~bits sur un système 32~bits & Utiliser l'image \texttt{Dockerfile.pi32}, sans \texttt{-{}-build} \\
+		Port COM présent, mais impossible à ouvrir & Liaison USB de la carte bloquée & Débrancher la carte 10~s, puis la rebrancher \\
+		\og Sauvegarde ratée\fg{} \texttt{EACCES} & Dossier créé par un autre utilisateur & \texttt{sudo chown 1000:1000 sauvegardes} \\
 		Telegram répond 409 & Deux serveurs écoutent le même bot & N'en garder qu'un seul \\
 		Page inaccessible après un changement de réseau & L'adresse du Raspberry Pi a changé & Lancer \texttt{bash changer-adresse.sh} \\
 		\og Holter débranché\fg{} sur la fiche & Câble ou port USB & Rebrancher ; lire \texttt{docker compose logs lecteur} \\
@@ -1102,6 +1109,93 @@ Le dépôt \href{\depot}{\texttt{github.com/SAE106-CARRE/holter-connecte}} conti
 	\caption[Pannes et solutions]{Pannes rencontrées ou prévues, avec leur cause et leur solution.}
 	\label{tab:pannes}
 \end{table}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\clearpage
+\section{Banc réel}
+\label{sec:Banc3}
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[width=.86\linewidth]{images/photo-banc.jpg}
+	\caption[Photo du banc]{Le banc le 27~décembre. En haut à gauche, le Raspberry Pi~2, qui héberge le serveur. Au centre, le PicoECG-Sim. À droite, la The Things Uno sous une carte d'extension Grove, avec son antenne souple. Le fil jaune porte le signal ECG vers \texttt{A0}, le fil noir relie les masses. Pour ces essais, le holter est branché sur le PC.}
+	\label{fig:photo}
+\end{figure}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\clearpage
+\section{Relevés sur le matériel réel}
+\label{sec:Releves}
+
+\begin{figure}[H]
+	\centering
+	\begin{tikzpicture}
+	\begin{axis}[width=\linewidth,height=48mm,axis lines=left,xmin=0,xmax=6,ymin=0,ymax=3.2,xlabel={temps (s)},ylabel={volts},tick label style={font=\footnotesize},label style={font=\footnotesize}]
+	\addplot[nvCritique,line width=.6pt] table[x=t,y=v]{donnees/ecg-carte.dat};
+	\end{axis}
+	\end{tikzpicture}
+	\caption[ECG lu par la carte]{ECG lu par la carte réelle et reçu par USB : 6~s de l'enregistrement \texttt{NSR-100m-0}, soit 1~500~mesures, le 27~décembre.}
+	\label{fig:ecgCarte}
+\end{figure}
+
+\begin{figure}[H]
+	\centering
+	\begin{tikzpicture}
+	\begin{axis}[width=.96\linewidth,height=44mm,yticklabel style={text width=6mm,align=right},axis lines=left,xmin=0,xmax=70,ymin=-90,ymax=-50,ylabel={RSSI (dBm)},tick label style={font=\footnotesize},label style={font=\footnotesize}]
+	\addplot[dgBleu,mark=*,mark size=1pt,line width=.5pt] table[x=m,y=rssi]{donnees/lora.dat};
+	\end{axis}
+	\end{tikzpicture}\\
+	\begin{tikzpicture}
+	\begin{axis}[width=.96\linewidth,height=38mm,yticklabel style={text width=6mm,align=right},axis lines=left,xmin=0,xmax=70,ymin=5,ymax=14,xlabel={minutes depuis 17~h~47},ylabel={SNR (dB)},tick label style={font=\footnotesize},label style={font=\footnotesize}]
+	\addplot[dgViolet,mark=*,mark size=1pt,line width=.5pt] table[x=m,y=snr]{donnees/lora.dat};
+	\end{axis}
+	\end{tikzpicture}
+	\caption[RSSI et SNR mesurés]{RSSI et SNR des 68~trames reçues du holter réel le 15~décembre. Données : dossier \texttt{docs/mesures}.}
+	\label{fig:lora}
+\end{figure}
+
+\begin{table}[H]
+	\centering
+	\small
+	\renewcommand{\arraystretch}{1.15}
+	\begin{tabular}{l r @{\hspace{8mm}} l r}
+		\toprule
+		\textbf{Rythme} & \textbf{Justes} & \textbf{Rythme} & \textbf{Justes} \\
+		\midrule
+		Fibrillation auriculaire & 124 / 135 & Extrasystoles ventriculaires & 85 / 133 \\
+		Flutter auriculaire & 14 / 20 & Bloc de branche droit & 61 / 62 \\
+		Extrasystoles auriculaires & 60 / 66 & Bloc cardiaque du 2\ieme{} degré & 10 / 10 \\
+		Bigéminisme & 22 / 55 & Tachycardie supraventric. & 11 / 13 \\
+		Battements de fusion & 9 / 11 & Trigéminisme & 10 / 13 \\
+		Idioventriculaire & 8 / 10 & Flutter ventriculaire & 0 / 10 \\
+		Bloc de branche gauche & 72 / 103 & Tachycardie ventriculaire & 1 / 10 \\
+		Sinusal normal & 242 / 283 & Wolff-Parkinson-White & 21 / 21 \\
+		Stimulateur cardiaque & 1 / 45 & \textbf{Total} & \textbf{751 / 1~000} \\
+		\bottomrule
+	\end{tabular}
+	\caption[Détecteur sur 1 000 enregistrements]{Copie du détecteur sur les 1~000~enregistrements du simulateur : nombre de fréquences justes à 3~BPM près. La référence est calculée automatiquement et n'a pas été contrôlée à l'œil ; elle peut elle-même se tromper sur les rythmes ventriculaires rapides et avec un stimulateur.}
+	\label{tab:classes}
+\end{table}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\clearpage
+\section{Captures du téléphone}
+\label{sec:Captures}
+
+\begin{figure}[H]
+	\centering
+	\begin{minipage}[t]{.48\linewidth}
+		\vspace{0pt}\includegraphics[width=\linewidth]{images/telegram-alertes.jpg}
+	\end{minipage}\hfill
+	\begin{minipage}[t]{.48\linewidth}
+		\vspace{0pt}\includegraphics[width=\linewidth]{images/telegram-prise-en-charge.jpg}\par\vspace{6pt}
+		\includegraphics[width=\linewidth]{images/telegram-statut.jpg}
+	\end{minipage}
+	\caption[Messages Telegram]{Messages reçus du vrai service Telegram. À gauche, le 15~décembre : le holter réel émet, puis ses alertes à 131~BPM. À droite, le 26~décembre : une alerte prise en charge, puis la réponse à \texttt{/statut}. Le 15, les messages donnaient encore le nom (fictif) du patient ; depuis, ils ne donnent plus que son numéro.}
+	\label{fig:telegram}
+\end{figure}
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
