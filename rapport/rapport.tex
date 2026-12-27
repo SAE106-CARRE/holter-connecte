@@ -536,7 +536,7 @@ Cette section explique chaque programme en suivant le chemin d'une mesure, de la
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \subsection{Programme du holter}
 \label{sec:Firmware}
-Le programme (\texttt{holter\_ecg.ino}) utilise la bibliothèque TheThingsNetwork~\cite{TTNArduinoLib}. Sa boucle principale lit le signal, détecte les battements, calcule le BPM, gère les alarmes et envoie périodiquement un résumé.
+Le programme (\texttt{holter\_ecg.ino}) utilise la bibliothèque TheThingsNetwork~\cite{TTNArduinoLib}. Sa boucle principale lit le signal, détecte les battements, calcule le BPM, gère les alarmes et envoie périodiquement un résumé (schéma en Annexe~\ref{sec:SchemaProgramme}).
 
 \paragraph{Acquisition.} Le signal est lu toutes les 4~ms, soit 250~Hz, sur 10~bits. Cette fréquence suffit pour repérer le pic R de chaque battement, qui dure quelques dizaines de millisecondes. La date de la lecture suivante est calculée à partir de la précédente, et non de l'heure courante : un léger retard dans une itération ne se cumule pas d'une lecture à l'autre.
 
@@ -653,7 +653,7 @@ Une fois la bonne clé en place, la console de TTN montrait \og Accept join-requ
 \label{sec:Serveur}
 Le serveur compte 368 nœuds répartis en treize onglets, un par fonction : base, ingestion, alertes Telegram, authentification, API, page médecin, seuils à distance, page patient, patients virtuels, administration, ECG des patients, sauvegarde, bot Telegram. Chaque onglet contient des boutons de test, qui vérifient une étape sans matériel : simuler un uplink, une alerte, un holter inconnu, etc.
 
-\paragraph{Ingestion.} Le nœud \texttt{fn\_valider} vérifie chaque message MQTT. Les messages qui ne sont pas des mesures (accusés, demandes d'activation) sont ignorés. Les valeurs sont bornées (le niveau entre 0 et 3, par exemple). Si plusieurs passerelles ont reçu la trame, la meilleure est retenue. La mesure est ensuite rattachée au patient par l'identifiant du holter. Un holter inconnu est journalisé puis ignoré, sans erreur. Un message malformé ne bloque jamais le flow.
+\paragraph{Ingestion (Annexe~\ref{sec:Flows}).} Le nœud \texttt{fn\_valider} vérifie chaque message MQTT. Les messages qui ne sont pas des mesures (accusés, demandes d'activation) sont ignorés. Les valeurs sont bornées (le niveau entre 0 et 3, par exemple). Si plusieurs passerelles ont reçu la trame, la meilleure est retenue. La mesure est ensuite rattachée au patient par l'identifiant du holter. Un holter inconnu est journalisé puis ignoré, sans erreur. Un message malformé ne bloque jamais le flow.
 
 \paragraph{Alertes Telegram.} La Figure~\ref{fig:seqMesure} montre le traitement complet d'une mesure, jusqu'à la notification. Le nœud \texttt{fn\_decider} envoie un message pour une alerte, un niveau critique ou un BPM nul, ainsi qu'au retour à la normale. Un même type de message n'est pas répété pour un patient avant 15~min, sauf en cas d'aggravation. Toutes les 30~s, le nœud \texttt{fn\_muet} cherche les holters silencieux depuis plus de deux périodes plus une minute (3~min en démonstration, 31~min en usage réel). Un tel silence peut venir d'une batterie vide, d'une perte de portée radio ou d'une panne. Une liaison dégradée sur trois messages de suite (RSSI~$< -115$~dBm ou SNR~$< -10$~dB) est aussi signalée. Chaque message envoyé est enregistré dans la base et visible sur la page du médecin. Telegram étant un service tiers, un message ne contient que le numéro du patient (\og Patient n\textsuperscript{o}~3\fg{}) ; le médecin retrouve ce numéro à côté du nom sur sa page.
 
@@ -944,7 +944,9 @@ Cette concordance permet d'utiliser la copie à plus grande échelle. Sur les 1~
 
 \paragraph{ECG complet par USB.} Pendant ces essais, la carte a transmis 99~970~mesures, à 250,0~mesures par seconde, sans en perdre une seule. La radio essayait pourtant de rejoindre le réseau : la mesure pendant l'envoi (Section~\ref{sec:Firmware}) fonctionne. L'Annexe~\ref{sec:FicheReelle} montre cet ECG réel à l'écran, y compris sur le Raspberry Pi.
 
-\paragraph{Liaison radio.} Le 15~décembre, le holter a émis une trame par minute de 17~h~47 à 18~h~56. Le serveur a reçu 68~trames sur 70, soit 97~\%, en SF7. Le RSSI va de $-85$ à $-54$~dBm ($-64{,}5$ en moyenne) et le SNR de 6,75 à 12,5~dB (9,1 en moyenne) : la liaison était très bonne. Le holter rejouait un flutter à 131~BPM ; l'alerte est arrivée sur Telegram dans la minute où il est passé au niveau~2. Toute la chaîne, de la carte au téléphone, a donc fonctionné. Les relevés et les messages sont dans les Annexes~\ref{sec:Releves} et~\ref{sec:Captures}.
+\paragraph{Liaison radio.} Le 15~décembre, le holter a émis une trame par minute de 17~h~47 à 18~h~56. Le serveur a reçu 68~trames sur 70, soit 97~\%, en SF7. L'une des deux manquantes vient sans doute d'un redémarrage du serveur, et non de la radio : l'alerte suivante est repartie avant les 15~min prévues, car ce délai est gardé en mémoire vive. Le RSSI va de $-85$ à $-54$~dBm ($-64{,}5$ en moyenne) et le SNR de 6,75 à 12,5~dB (9,1 en moyenne) : la liaison était très bonne. Le holter rejouait un flutter à 131~BPM ; l'alerte est arrivée sur Telegram dans la minute où il est passé au niveau~2. Toute la chaîne, de la carte au téléphone, a donc fonctionné. Les relevés et les messages sont dans les Annexes~\ref{sec:Releves} et~\ref{sec:Captures}.
+
+\paragraph{Sauvegarde.} Le 27~décembre, le Raspberry Pi a écrit sa première sauvegarde chiffrée, de 488~ko.
 
 \paragraph{Seuils à distance.} Le délai entre \og envoyé\fg{} et \og appliqué\fg{} n'a pas été mesuré sur le holter réel. En théorie, il est d'au plus deux périodes d'envoi, soit 2~min en démonstration (Section~\ref{sec:TTN}).
 
@@ -1112,6 +1114,72 @@ Le dépôt \href{\depot}{\texttt{github.com/SAE106-CARRE/holter-connecte}} conti
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \clearpage
+\section{Programme du holter en un schéma}
+\label{sec:SchemaProgramme}
+La Figure~\ref{fig:activite} résume la boucle de mesure décrite en Section~\ref{sec:Firmware}. La Table~\ref{tab:broches} donne les branchements utilisés par ce programme.
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[width=.8\linewidth]{images/06-activite-detection.pdf}
+	\caption[Boucle de mesure du holter]{Diagramme d'activité de la boucle de mesure, répétée 250~fois par seconde.}
+	\label{fig:activite}
+\end{figure}
+
+\begin{table}[H]
+	\centering
+	\small
+	\renewcommand{\arraystretch}{1.2}
+	\begin{tabular}{l l l}
+		\toprule
+		\textbf{The Things Uno} & \textbf{Relié à} & \textbf{Rôle} \\
+		\midrule
+		\texttt{A0} & Sortie du PicoECG-Sim & Signal ECG, de 0 à 3,3~V \\
+		\texttt{GND} & Masse du PicoECG-Sim & Référence commune des tensions \\
+		\texttt{Serial1} (interne) & Module RN2483 & Radio, à 57~600~bauds \\
+		USB & Raspberry Pi ou PC & Alimentation, ECG (115~200~bauds) \\
+		\bottomrule
+	\end{tabular}
+	\caption[Branchements de la carte]{Branchements de la carte The Things Uno.}
+	\label{tab:broches}
+\end{table}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\clearpage
+\section{Flows Node-RED}
+\label{sec:Flows}
+Ces deux onglets, capturés dans l'éditeur, montrent le trajet d'une mesure, de TTN jusqu'à Telegram. Les nœuds bleus de gauche simulent un message : ils permettent de tester sans matériel. Les treize onglets se trouvent dans \texttt{node-red/flows.json}.
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[width=\linewidth]{images/flow-ingestion.png}
+	\caption[Flow d'ingestion]{Onglet \og Ingestion\fg{} : recevoir l'uplink, vérifier ses valeurs, trouver le patient, enregistrer la mesure.}
+	\label{fig:flowIngestion}
+\end{figure}
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[width=\linewidth]{images/flow-alertes.png}
+	\caption[Flow des alertes]{Onglet \og Alertes Telegram\fg{} : décider s'il faut prévenir le médecin, repérer les holters muets toutes les 30~s, envoyer, journaliser, puis rappeler une alerte sans réponse.}
+	\label{fig:flowAlertes}
+\end{figure}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\clearpage
+\section{Connexion sécurisée}
+\label{sec:SchemaConnexion}
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[width=\linewidth]{images/10-sequence-connexion.pdf}
+	\caption[Séquence de connexion]{Diagramme de séquence de la connexion : passage en HTTPS, vérification du mot de passe, puis contrôle de la session et du rôle à chaque requête (Section~\ref{sec:Securite}).}
+	\label{fig:seqConnexion}
+\end{figure}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\clearpage
 \section{Banc réel}
 \label{sec:Banc3}
 
@@ -1183,20 +1251,19 @@ Le dépôt \href{\depot}{\texttt{github.com/SAE106-CARRE/holter-connecte}} conti
 \clearpage
 \section{ECG réel : interface locale}
 \label{sec:FicheReelle}
-Ces captures du 27~décembre montrent le holter réel, et non un patient virtuel. Sur la Figure~\ref{fig:ecgPi}, il est branché sur le Raspberry Pi, dont le serveur affichait encore l'ECG sur une page à part. La Figure~\ref{fig:ficheReelle} montre la version actuelle, dans la fiche du patient, sur un serveur d'essai installé sur le PC.
+Ces captures du 27~décembre montrent le holter réel. Le simulateur rejoue un ECG enregistré, et la carte le mesure 250~fois par seconde. L'ECG des patients virtuels, lui, est calculé par le serveur, sans aucune carte.
 
 \begin{figure}[H]
 	\centering
-	\includegraphics[width=.74\linewidth]{images/ecg-raspberry.png}
-	\caption[ECG réel sur le Raspberry Pi]{Holter branché sur le Raspberry Pi : ECG en direct, sans perte. Le RSSI et le SNR sont ceux de la dernière trame LoRa reçue, le 15~décembre.}
+	\includegraphics[width=\linewidth]{images/page-medecin-pi.png}
+	\caption[ECG réel sur le Raspberry Pi]{Holter branché en USB sur le Raspberry Pi : sa fiche dans l'espace médecin, avec l'ECG en direct à 78~BPM et sans perte. Le cœur, l'alarme et la liaison radio viennent de la dernière trame LoRa, reçue douze jours plus tôt : le holter est donc marqué muet, et le cœur est gris.}
 	\label{fig:ecgPi}
 \end{figure}
 
 \begin{figure}[H]
 	\centering
-	\includegraphics[width=.74\linewidth]{images/page-ecg-reel-direct.png}\\[5pt]
-	\includegraphics[width=.74\linewidth]{images/page-ecg-reel-enregistre.png}
-	\caption[ECG réel dans la fiche]{Le bloc ECG de la fiche du patient, avec l'enregistrement \texttt{NSR-100m-0} : en direct, sans perte (en haut), puis enregistré (en bas). Le BPM descend de 132 à 77 : le simulateur venait de passer d'un flutter à un rythme normal.}
+	\includegraphics[width=.86\linewidth]{images/page-ecg-reel-enregistre.png}
+	\caption[ECG réel enregistré]{L'ECG enregistré du même holter, sur un serveur d'essai installé sur le PC. Le BPM descend de 132 à 77 : le simulateur venait de passer d'un flutter à un rythme normal.}
 	\label{fig:ficheReelle}
 \end{figure}
 
