@@ -17,6 +17,7 @@
 #include "secrets.h"                                   // appEui, appKey : jamais sur Git
 
 void acquerir();                                       // une mesure de l'ECG, si c'est l'heure (plus bas)
+void mesurer();                                        // son contenu, protégé par un verrou
 
 // --- Module radio RN2483, sur Serial1 ---
 // La bibliothèque TTN attend la réponse du module en appelant read() en boucle (2 à 3 s par envoi,
@@ -267,7 +268,17 @@ void setup() {
 // ---------------------------------------------------------------------
 // Une mesure de l'ECG toutes les 4 ms : détection, alarmes, copie vers l'USB.
 // Appelée par loop(), et par la radio pendant ses attentes.
+// Verrou : une écriture USB qui attend appelle delay(), donc yield(), donc de nouveau acquerir().
+// Sans lui, un port ouvert mais jamais lu empilerait les appels jusqu'à bloquer la carte.
 void acquerir() {
+  static bool enCours = false;
+  if (enCours) return;
+  enCours = true;
+  mesurer();
+  enCours = false;
+}
+
+void mesurer() {
   long retard = (long)(micros() - prochain);
   if (retard < 0) return;
   if (retard > (long)RETARD_MAX_US) {                  // trop tard : on compte les mesures perdues et on repart
@@ -306,8 +317,10 @@ void acquerir() {
       if (bpm < bpmMin) bpmMin = bpm;
       if (bpm > bpmMax) bpmMax = bpm;
 
-      Serial.print("B,");
-      Serial.println(bpm);
+      if (Serial.availableForWrite() >= 8) {           // personne ne lit : on n'attend pas, la mesure passe avant
+        Serial.print("B,");
+        Serial.println(bpm);
+      }
     }
     apresPause = false;
     ignorerRR = false;
