@@ -942,7 +942,7 @@ La carte et sa copie sur PC donnent la même valeur, à 0,1~BPM près. L'écart 
 
 Cette concordance permet d'utiliser la copie à plus grande échelle. Sur les 1~000~enregistrements du simulateur, elle donne la bonne fréquence, à 3~BPM près, dans 751~cas (Annexe~\ref{sec:Releves}). C'est la limite principale du prototype (Section~\ref{sec:Limites}).
 
-\paragraph{ECG complet par USB.} Pendant ces essais, la carte a transmis 99~970~mesures, à 250,0~mesures par seconde, sans en perdre une seule. La radio essayait pourtant de rejoindre le réseau : la mesure pendant l'envoi (Section~\ref{sec:Firmware}) fonctionne. L'Annexe~\ref{sec:FicheReelle} montre cet ECG réel dans la fiche du patient.
+\paragraph{ECG complet par USB.} Pendant ces essais, la carte a transmis 99~970~mesures, à 250,0~mesures par seconde, sans en perdre une seule. La radio essayait pourtant de rejoindre le réseau : la mesure pendant l'envoi (Section~\ref{sec:Firmware}) fonctionne. L'Annexe~\ref{sec:FicheReelle} montre cet ECG réel à l'écran, y compris sur le Raspberry Pi.
 
 \paragraph{Liaison radio.} Le 15~décembre, le holter a émis une trame par minute de 17~h~47 à 18~h~56. Le serveur a reçu 68~trames sur 70, soit 97~\%, en SF7. Le RSSI va de $-85$ à $-54$~dBm ($-64{,}5$ en moyenne) et le SNR de 6,75 à 12,5~dB (9,1 en moyenne) : la liaison était très bonne. Le holter rejouait un flutter à 131~BPM ; l'alerte est arrivée sur Telegram dans la minute où il est passé au niveau~2. Toute la chaîne, de la carte au téléphone, a donc fonctionné. Les relevés et les messages sont dans les Annexes~\ref{sec:Releves} et~\ref{sec:Captures}.
 
@@ -992,7 +992,7 @@ La Table~\ref{tab:conformite} reprend chaque fonctionnalité obligatoire du suje
 \subsection{Limites}
 \label{sec:Limites}
 \begin{itemize}
-	\item \textbf{Interface locale.} L'ECG de la carte est vérifié sur PC, jusqu'à la fiche du patient (Annexe~\ref{sec:FicheReelle}), pendant quelques minutes. Il reste à l'essayer sur le Raspberry Pi et sur une longue durée. L'ECG est affiché sans filtre, en volts lus par la carte et non en millivolts sur la peau.
+	\item \textbf{Interface locale.} Elle fonctionne avec la carte branchée sur le Raspberry Pi (Annexe~\ref{sec:FicheReelle}), mais l'essai n'a duré que quelques minutes : il reste à mesurer les pertes sur une longue durée. L'ECG est affiché sans filtre, en volts lus par la carte et non en millivolts sur la peau.
 	\item \textbf{Détecteur.} Il peut compter une onde~T haute comme un battement et doubler une partie d'un rythme lent : une bradycardie grave peut alors passer inaperçue (Section~\ref{sec:MesuresBanc}). Allonger la période réfractaire ne suffit pas : à 400~ms, le même calcul donne encore 48~BPM au lieu de 36. Comparer la pente d'un pic à celle des précédents aide peu : 787~enregistrements justes sur 1~000 au lieu de 751, et toujours 48~BPM sur ce cas. La piste retenue est de détecter sur la pente elle-même, et non sur la hauteur, comme Pan et Tompkins~\cite{Pan1985}.
 	\item \textbf{Liaison LoRaWAN.} Elle a été mesurée pendant 69~min, avec un signal fort et en SF7 seulement. La portée, les autres facteurs d'étalement et le délai d'application des seuils restent à mesurer.
 	\item \textbf{Signal simulé.} Le détecteur n'a été testé que sur un signal propre. Avec de vraies électrodes, le bruit du secteur (50~Hz), les mouvements et les électrodes décollées le mettront à l'épreuve. L'AD8232 signale une électrode décollée par deux broches, que le programme ne lit pas encore.
@@ -1181,15 +1181,22 @@ Le dépôt \href{\depot}{\texttt{github.com/SAE106-CARRE/holter-connecte}} conti
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \clearpage
-\section{ECG réel dans la fiche du patient}
+\section{ECG réel : interface locale}
 \label{sec:FicheReelle}
-Ces captures du 27~décembre montrent le holter réel, et non un patient virtuel. La carte était branchée sur le PC, avec un serveur d'essai : mêmes flows et même page que sur le Raspberry Pi, seule l'ouverture du port USB a été adaptée à Windows.
+Ces captures du 27~décembre montrent le holter réel, et non un patient virtuel. Sur la Figure~\ref{fig:ecgPi}, il est branché sur le Raspberry Pi, dont le serveur affichait encore l'ECG sur une page à part. La Figure~\ref{fig:ficheReelle} montre la version actuelle, dans la fiche du patient, sur un serveur d'essai installé sur le PC.
 
 \begin{figure}[H]
 	\centering
-	\includegraphics[width=.92\linewidth]{images/page-ecg-reel-direct.png}\\[8pt]
-	\includegraphics[width=.92\linewidth]{images/page-ecg-reel-enregistre.png}
-	\caption[ECG réel dans la fiche]{Le bloc ECG de la fiche du patient, avec l'enregistrement \texttt{NSR-100m-0} : en direct, sans perte (en haut), puis enregistré (en bas). La courbe du BPM descend de 132 à 77 : le simulateur venait de passer d'un flutter à un rythme normal. L'enregistrement commence à 16~h~48, au lancement du serveur.}
+	\includegraphics[width=.74\linewidth]{images/ecg-raspberry.png}
+	\caption[ECG réel sur le Raspberry Pi]{Holter branché sur le Raspberry Pi : ECG en direct, sans perte. Le RSSI et le SNR sont ceux de la dernière trame LoRa reçue, le 15~décembre.}
+	\label{fig:ecgPi}
+\end{figure}
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[width=.74\linewidth]{images/page-ecg-reel-direct.png}\\[5pt]
+	\includegraphics[width=.74\linewidth]{images/page-ecg-reel-enregistre.png}
+	\caption[ECG réel dans la fiche]{Le bloc ECG de la fiche du patient, avec l'enregistrement \texttt{NSR-100m-0} : en direct, sans perte (en haut), puis enregistré (en bas). Le BPM descend de 132 à 77 : le simulateur venait de passer d'un flutter à un rythme normal.}
 	\label{fig:ficheReelle}
 \end{figure}
 
