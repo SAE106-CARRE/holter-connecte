@@ -69,7 +69,7 @@ PicoECG-Sim (simulateur d'ECG, sur A0) → The Things Uno (Leonardo + RN2483) �
 | `docs/diagrammes/` | Diagrammes en PNG et SVG ; à mettre à jour si le comportement change (ex. hystérésis → `05-etats-alarme`). |
 | `docs/captures/`, `docs/schema-3d/` | Captures des pages, schéma 3D (`index.html`) et ses captures (`node docs/schema-3d/capturer.js` ; l'étape 0 est copiée dans `rapport/images/vue-3d.png`). |
 | `rapport/` | Rapport LaTeX (modèle CERI) et son PDF. Compiler dans `rapport/` : `lualatex rapport`, `biber rapport`, puis 2 × `lualatex rapport`. Le dossier `rapport/ceri/` (classe, polices Gilroy) vient d'Overleaf et n'est pas versionné. |
-| `soutenance/` | `diaporama.tex` (15 diapos pour 10 min, puis 12 diapos de secours, A à L ; schémas dessinés en millimètres dans l'environnement `page` ; même plan que le dossier) et `notes-oral.tex` (texte minuté, questions probables ; personnel, non versionné). Compiler : 2 × `lualatex diaporama`. Polices : copier `rapport/ceri/fonts/Gilroy-*.otf` dans `soutenance/polices/` (non versionné). |
+| `soutenance/` | `diaporama.tex` (17 diapos pour 10 min, puis 11 diapos de secours, A à K, sans dates ; schémas dessinés en millimètres dans l'environnement `page` ; même plan que le dossier) et `notes-oral.tex` (texte minuté, questions probables ; personnel, non versionné). Compiler : 2 × `lualatex diaporama`. Polices : copier `rapport/ceri/fonts/Gilroy-*.otf` dans `soutenance/polices/` (non versionné). |
 | `docs/sujet/` | Sujet du prof et doc du PicoECG-Sim (local uniquement, ignoré par Git). |
 
 ## Node-RED

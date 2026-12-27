@@ -1,6 +1,6 @@
 %% Soutenance : holter connecté. Compiler dans soutenance/ : 2 x lualatex diaporama
 %% Polices Gilroy du modèle CERI : à copier de rapport/ceri/fonts vers soutenance/polices (non versionnées ; sinon, police par défaut).
-%% Même plan que le dossier. 15 diapos pour 10 min, puis des diapos de secours pour les 10 min de questions.
+%% Même plan que le dossier. 17 diapos pour 10 min, puis des diapos de secours pour les 10 min de questions.
 \documentclass[aspectratio=169,11pt]{beamer}
 \usepackage[french]{babel}
 \usepackage{fontspec}
@@ -154,7 +154,7 @@
 \node[font=\footnotesize] at (28,47.2) {ECG : \textbf{300 octets par s}};
 \draw[fl,rouge,line width=2.2pt] (53,56.5)--(66,56.5);
 \foreach \i/\n/\s/\c in {0/131/moyen/rouge,1/129/min/rouge,2/135/max/rouge,3/0/alertes/ambre,4/2/niveau/orange,5/0/version/bleu}{\fill[\c!16,draw=\c,line width=.9pt,rounded corners=2pt] (70+\i*14,50) rectangle ++(12.6,15);\node[font=\large\bfseries,text=\c!85!black] at (76.3+\i*14,59.5) {\n};\node[font=\scriptsize,text=\c!70!black] at (76.3+\i*14,53) {\s};}
-\node[font=\small] at (111.7,45.8) {\textbf{6 octets} : une trame reçue le 15 décembre};
+\node[font=\small] at (111.7,45.8) {\textbf{6 octets} : une vraie trame reçue};
 \node[titre] at (6,37) {Temps d'émission par jour (limite du réseau : 30 s)};
 \fill[fond] (6,25) rectangle (154,31);\fill[rouge!80] (6,25) rectangle (136,31);\node[anchor=west,text=white,font=\footnotesize\bfseries] at (62,28) {1 message par minute : 74 s (démonstration)};
 \fill[fond] (6,15) rectangle (154,21);\fill[vert] (6,15) rectangle (14.6,21);\node[anchor=west,font=\footnotesize\bfseries,text=vert] at (62,18) {1 message toutes les 15 min : 4,9 s (usage réel)};
@@ -207,11 +207,11 @@
 \begin{frame}{Le serveur vérifie, enregistre et alerte}
 \begin{page}
 \begin{scope}\clip[rounded corners=4pt] (102,20.6) rectangle (154,71);\node[anchor=north west,inner sep=0] at (102,71) {\includegraphics[width=58mm]{images/telegram-alertes.jpg}};\end{scope}
-\node[font=\scriptsize,text=doux] at (128,17) {Vrais messages reçus le 15 décembre};
+\node[font=\scriptsize,text=doux] at (128,17) {Vrais messages, reçus sur le téléphone};
 \node[titre] at (6,69) {Le chemin d'une mesure dans Node-RED};
 \foreach \x/\c/\i/\t in {13.5/bleu/cloud/{Recevoir\\(MQTT)},34/doux/filter/{Vérifier\\les valeurs},54.5/doux/user/{Trouver\\le patient},75/vert/database/{Enregistrer\\(SQLite)},94/rouge/bell/{Décider\\d'alerter}}{\rond{\x}{56.5}{\c}{\i}\node[leg,font=\scriptsize] at (\x,45.6) {\t};}
 \foreach \x in {21,41.5,62,82.5} \draw[fl,doux] (\x,56.5)--++(5,0);
-\foreach \y/\i/\t in {33/clock/{Un même message ne part pas deux fois en \textbf{15 min}, sauf si l'état s'aggrave},22/hand-paper/{Le médecin appuie sur \textbf{« Je prends en charge »}. Sinon, une alerte critique est rappelée},11/user-secret/{Depuis le 26 décembre, Telegram reçoit le \textbf{numéro} du patient, jamais son nom}}{\node[text=rouge,font=\large] at (10,\y+3) {\faIcon{\i}};\node[anchor=west,text width=80mm,align=left,font=\footnotesize] at (15,\y+3) {\t};}
+\foreach \y/\i/\t in {33/clock/{Un même message ne part pas deux fois en \textbf{15 min}, sauf si l'état s'aggrave},22/hand-paper/{Le médecin appuie sur \textbf{« Je prends en charge »}. Sinon, une alerte critique est rappelée},11/user-secret/{Telegram reçoit maintenant le \textbf{numéro} du patient, et non plus son nom}}{\node[text=rouge,font=\large] at (10,\y+3) {\faIcon{\i}};\node[anchor=west,text width=80mm,align=left,font=\footnotesize] at (15,\y+3) {\t};}
 \end{page}
 \end{frame}
 
@@ -220,7 +220,7 @@
 \begin{page}
 \node[anchor=north west,inner sep=0,draw=doux!40,line width=.6pt] at (6,71) {\includegraphics[width=112mm]{images/page-medecin-pi.png}};
 \num{7}{70}{1}\num{33}{70}{2}\num{86}{70}{3}\num{33}{50.5}{4}
-\foreach \y/\n/\t/\s in {66/1/Ses patients/{triés par gravité},55.5/2/Résumé LoRa/{le dernier : 15 décembre},45/3/Alarme et radio/{niveau, RSSI, SNR},34.5/4/ECG en direct/{par USB, 0 \% de perte}}{\num{122.5}{\y}{\n}\node[anchor=west,align=left,font=\scriptsize] at (126,\y) {{\small\textbf{\t}}\\\s};}
+\foreach \y/\n/\t/\s in {66/1/Ses patients/{triés par gravité},55.5/2/Résumé LoRa/{dernier message reçu},45/3/Alarme et radio/{niveau, RSSI, SNR},34.5/4/ECG en direct/{par USB, 0 \% de perte}}{\num{122.5}{\y}{\n}\node[anchor=west,align=left,font=\scriptsize] at (126,\y) {{\small\textbf{\t}}\\\s};}
 \fill[fvert,rounded corners=4pt] (6,7.5) rectangle (78,23.5);\node[text=vert,font=\LARGE] at (14,15.5) {\faIcon{usb}};
 \node[anchor=west,align=left,font=\footnotesize] at (20,15.5) {\textbf{Holter réel : ECG mesuré}\\le simulateur rejoue un ECG enregistré,\\la carte le mesure à 250 Hz};
 \fill[fond,rounded corners=4pt] (82,7.5) rectangle (154,23.5);\node[text=doux,font=\LARGE] at (90,15.5) {\faIcon{users}};
@@ -229,6 +229,29 @@
 \end{frame}
 
 % ------------------------------------------------------------------ 13
+\begin{frame}{Trois espaces, un par rôle}
+\begin{page}
+\begin{scope}\clip[rounded corners=3pt] (6,29) rectangle (38,71);\node[anchor=north west,inner sep=0] at (6,71) {\includegraphics[width=32mm]{images/page-patient-telephone.png}};\end{scope}
+\draw[bleu,line width=1pt,rounded corners=3pt] (6,29) rectangle (38,71);
+\begin{scope}\clip[rounded corners=3pt] (44,29) rectangle (154,71);\node[anchor=north west,inner sep=0] at (44,71) {\includegraphics[width=110mm]{images/page-admin.png}};\end{scope}
+\draw[ambre,line width=1pt,rounded corners=3pt] (44,29) rectangle (154,71);
+\node[fill=bleu,text=white,rounded corners=2pt,font=\scriptsize\bfseries] at (22,29) {Page patient};
+\node[fill=ambre,text=white,rounded corners=2pt,font=\scriptsize\bfseries] at (99,29) {Page administrateur};
+\foreach \x/\c/\i/\t/\s in {6/bleu/mobile-alt/Patient/{voit ses données,\\et rien d'autre},57/rouge/user-md/Médecin/{suit ses patients, règle\\les seuils, exporte},108/ambre/users-cog/Administrateur/{crée les comptes, affecte\\les médecins, lit le journal}}{
+\fill[\c!10,rounded corners=4pt] (\x,7.5) rectangle ++(46,16.5);\node[text=\c,font=\Large] at (\x+6,15.7) {\faIcon{\i}};\node[anchor=west,align=left,font=\scriptsize] at (\x+11,15.7) {{\small\textbf{\t}}\\\s};}
+\end{page}
+\end{frame}
+
+% ------------------------------------------------------------------ 14
+\begin{frame}{Des données de santé, protégées à chaque étape}
+\begin{page}
+\foreach \x/\y/\i/\t/\s in {6/45/user-shield/Droits/{Vérifiés à chaque requête, côté serveur},57/45/key/Mots de passe/{Hachés avec scrypt, un sel par compte},108/45/lock/HTTPS/{Échanges chiffrés, cookie protégé},6/21/ban/Connexion/{Essais limités par compte et par adresse},57/21/clipboard-list/Journal/{Comptes, exports et mots de passe tracés},108/21/save/Sauvegarde/{Chiffrée en AES-256, chaque nuit}}{
+\fill[fond,rounded corners=4pt] (\x,\y) rectangle ++(46,21);\node[text=rouge,font=\Large] at (\x+7,\y+15.5) {\faIcon{\i}};\node[anchor=west,font=\small\bfseries] at (\x+12.5,\y+15.5) {\t};\node[anchor=north west,text width=41mm,align=left,font=\footnotesize] at (\x+1.5,\y+11) {\s};}
+\node[anchor=west,font=\footnotesize] at (6,13) {Patients fictifs uniquement. En production : hébergeur certifié HDS et second facteur.};
+\end{page}
+\end{frame}
+
+% ------------------------------------------------------------------ 15
 \section{6 · Tests et résultats}
 \begin{frame}{La chaîne fonctionne, avec une limite connue}
 \begin{page}
@@ -240,7 +263,7 @@
 \end{page}
 \end{frame}
 
-% ------------------------------------------------------------------ 14
+% ------------------------------------------------------------------ 16
 \section{7 · Bilan}
 \begin{frame}{Le sujet est couvert, la suite est claire}
 \begin{page}
@@ -252,7 +275,7 @@
 \end{page}
 \end{frame}
 
-% ------------------------------------------------------------------ 15
+% ------------------------------------------------------------------ 17
 {\setbeamertemplate{footline}{}
 \begin{frame}[plain]
 \begin{tikzpicture}[remember picture,overlay]
@@ -321,17 +344,10 @@ La carte réessaie seule. Quelques minutes plus tard, elle a rejoint le réseau 
 \end{frame}
 \begin{frame}{Secours I · L'ECG enregistré, sur la période choisie}
 \centering\includegraphics[width=\textwidth,height=.72\textheight,keepaspectratio]{images/page-ecg-reel-enregistre.png}
-\source{Vrai holter, le 27 décembre. Le BPM descend quand le simulateur passe d'un flutter à un rythme normal.}
+\source{Vrai holter. Le BPM descend quand le simulateur passe d'un flutter à un rythme normal.}
 \end{frame}
 
-\begin{frame}{Secours J · La sécurité des données}
-\begin{page}
-\foreach \x/\y/\i/\t/\s in {6/45/user-shield/Droits/{Vérifiés à chaque requête, côté serveur},57/45/key/Mots de passe/{Hachés avec scrypt, un sel par compte},108/45/lock/HTTPS/{Échanges chiffrés, cookie protégé},6/21/ban/Connexion/{Essais limités par compte et par adresse},57/21/clipboard-list/Journal/{Comptes, exports et mots de passe tracés},108/21/save/Sauvegarde/{Chiffrée en AES-256, chaque nuit}}{
-\fill[fond,rounded corners=4pt] (\x,\y) rectangle ++(46,21);\node[text=rouge,font=\Large] at (\x+7,\y+15.5) {\faIcon{\i}};\node[anchor=west,font=\small\bfseries] at (\x+12.5,\y+15.5) {\t};\node[anchor=north west,text width=41mm,align=left,font=\footnotesize] at (\x+1.5,\y+11) {\s};}
-\node[anchor=west,font=\small] at (6,13) {Patients fictifs uniquement. En production : hébergeur certifié HDS et second facteur.};
-\end{page}
-\end{frame}
-\begin{frame}{Secours K · Pourquoi 54 BPM au lieu de 36}
+\begin{frame}{Secours J · Pourquoi 54 BPM au lieu de 36}
 \centering\begin{minipage}{.8\textwidth}
 \footnotesize\textbf{Une onde T haute compte pour un battement}\par
 \begin{tikzpicture}
@@ -345,7 +361,7 @@ Conséquence : 54 BPM affichés au lieu de 36, donc \alert{\textbf{aucune alarme
 
 \end{minipage}
 \end{frame}
-\begin{frame}{Secours L · Le flow d'ingestion dans Node-RED}
+\begin{frame}{Secours K · Le flow d'ingestion dans Node-RED}
 \centering\includegraphics[width=\textwidth]{images/flow-ingestion.png}\par\medskip
 \raggedright\small L'onglet reçoit chaque message de TTN, vérifie les valeurs, trouve le patient, puis enregistre. Les boutons bleus simulent un message, pour tester sans matériel.
 \end{frame}
